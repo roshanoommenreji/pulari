@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# Raw webcam recordings stay local (privacy). Landmark JSON fixtures ARE committed.
+fixtures/video/
+
+# NEVER add .kiro/ here. It must be committed at the repo root (Kiroween rule).
