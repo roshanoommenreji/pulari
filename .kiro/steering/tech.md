@@ -13,5 +13,6 @@ inclusion: always
 
 - No backend.
 - No analytics.
-- No network calls except loading the pose model.
+- Self-host the MediaPipe WASM files and the Pose Landmarker `.task` model under `public/mediapipe/`. No CDN.
+- No third-party network requests. The game makes no network calls beyond loading its own static files, including the self-hosted model.
 - Pin exact dependency versions (no `^` or `~`) once packages are installed.
