@@ -1,0 +1,13 @@
+﻿{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Log spec task",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec task just finished. Append exactly one new entry to the end of docs/kiro-log.md. Never edit or rewrite earlier entries. Read the file first and use the next entry number (format: '## Entry N: <short title>'). The entry has three to six lines of plain prose covering: the task ID and title; the files changed; the tests run and their result (pass/fail counts, or 'none run'); and any decision or problem worth noting. Do not invent test results: if you did not run tests, say so. Do not change any other file."
+      }
+    }
+  ]
+}
