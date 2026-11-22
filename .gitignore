@@ -1,4 +1,4 @@
-node_modules/
+﻿node_modules/
 dist/
 .vite/
 coverage/
@@ -10,5 +10,8 @@ Thumbs.db
 
 # Raw webcam recordings stay local (privacy). Landmark JSON fixtures ARE committed.
 fixtures/video/
+
+# MediaPipe WASM files are copied from the pinned @mediapipe/tasks-vision package by predev/prebuild.
+public/mediapipe/wasm/
 
 # NEVER add .kiro/ here. It must be committed at the repo root (Kiroween rule).

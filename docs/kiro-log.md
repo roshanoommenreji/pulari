@@ -10,3 +10,19 @@ Created the project steering files in `.kiro/steering/`: `product.md`, `tech.md`
 
 Added Vrikshasana foot placement and chair-or-wall support for balance poses to `safety.md`. Added a rule to `structure.md` to never gitignore `.kiro/`. Changed `tech.md` to self-host the MediaPipe WASM files and Pose Landmarker model under `public/mediapipe/`, so the game makes no third-party network requests.
 
+
+## Entry 3: move-detector requirements, revision 1
+
+Wrote the move-detector requirements, then revised them after review. World_Landmarks are now used for joint angles only. Positions come from Image_Landmarks, measured against the neutral stance in shoulder widths, with aspect-ratio correction. Added the project scaffold and a minimal src/pose/ adapter to the scope. Widened Vrikshasana to calf or inner thigh, with a kickstand variant. Calibration now sets thresholds from the player's neutral joint angles instead of rescaling distances. Events use the player's anatomical side and no longer flag missed alternation. Recorded fixtures are the acceptance tests. Seated variants need only the nose, shoulders, elbows and wrists. Resolved all open questions into requirements and removed the Open Questions section.
+
+## Entry 4: move-detector requirements, revision 2
+
+Fixtures now start with a neutral-stance segment that the recorder prompts for and the replayer calibrates on, and there is no implicit calibration (26.6). Vrikshasana kickstand now needs the lifted heel above the standing heel, so feet together no longer count. MediaPipe WASM files are copied from the pinned package by an npm script, and the model is committed with its source and licence in a README. `src/detector/` gets its own tsconfig without the DOM lib. The mirror property (23.14) is stated as an x flip on both landmark sets. The GPU delegate falls back to CPU once. fast-check is now 4.11.0.
+
+## Entry 5: move-detector requirements, revision 3
+
+The no-jump check now applies to every standing rep move, not only side-dodge (19.4, with criteria in 5, 6, 7 and 8). With no Calibration_Profile the detector emits no rep or hold events for any move (26.6), and the game always calibrates before a session. The mirror property generator keeps values at least 1e-6 from any threshold. The MediaPipe WASM files are copied into git-ignored public/mediapipe/wasm/ by predev and prebuild, GitHub Actions runs the same script, and the model and its README stay committed. Added public/mediapipe/wasm/ to .gitignore.
+
+## Entry 6: move-detector requirements, final
+
+The caller can pass a Calibration_Profile straight into the Move_Detector (16.13), and a malformed profile is rejected with the field named (16.14). Property tests 23.3, 23.7, 23.9 and 23.14 start from a generated profile, and 23.16 checks that Calibration produces a valid profile from generated neutral-stance frames. Each of these properties checks that at least one event, or one valid profile, is produced, so none can pass vacuously. After a failed calibration the detector emits no rep or hold events until a calibration succeeds or a valid profile is supplied. Retrying, and offering seated or keyboard mode after repeated failures, belong to the game spec. Requirement 23.10 now refers to generated Calibration_Profiles. The requirements are final.
