@@ -13,7 +13,26 @@ export default defineConfig({
   test: {
     environment: 'node',
     passWithNoTests: true,
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'dev/**/*.test.ts'],
-    setupFiles: ['./tests/setup.ts'],
+    // Inline projects inherit the root options. `include` and `setupFiles` are
+    // arrays, which are concatenated, so they are set per project only.
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'dev/**/*.test.ts'],
+          exclude: ['tests/properties/**', '**/node_modules/**'],
+          setupFiles: ['./tests/setup.ts'],
+        },
+      },
+      {
+        // Property tests run 100+ cases each and take several seconds, more on CI.
+        test: {
+          name: 'properties',
+          include: ['tests/properties/**/*.test.ts'],
+          setupFiles: ['./tests/setup.ts'],
+          testTimeout: 60000,
+        },
+      },
+    ],
   },
 });

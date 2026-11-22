@@ -5,14 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_THRESHOLDS } from '../../src/detector/config';
 import { MoveDetector } from '../../src/detector/detector';
 import { LM } from '../../src/detector/landmarks';
-import type { CalibrationProfile, DetectorEvent, Landmark, PoseFrame } from '../../src/detector/types';
+import type { CalibrationProfile, DetectorEvent, PoseFrame } from '../../src/detector/types';
 import { profile } from '../generators/profile';
 import { repSequence, type RepSequence } from '../generators/repSequence';
 
 const STRAIGHT_DEG = 180;
 const CENTRE = { x: 0.5, y: 0.45 };
-/** Generated shoulder width is 0.25 of the image height. 0.12 keeps the whole body in view. */
-const SCALE = 0.12 / 0.25;
 /**
  * Smoothing lags the raw angle, so a value just past a threshold may never
  * register. The "at least one rep" check only uses plans that clear both
@@ -21,24 +19,11 @@ const SCALE = 0.12 / 0.25;
 const SETTLE_MARGIN_DEG = 5;
 
 /**
- * Shrinks the generated body about the torso centre. At the generator's
- * default size it is taller than the image and the detector reports it as too
- * close. A uniform scale keeps every joint angle.
- */
-function shrink(frame: PoseFrame): PoseFrame {
-  const scale = (l: Landmark): Landmark => ({
-    ...l,
-    x: CENTRE.x + (l.x - CENTRE.x) * SCALE,
-    y: CENTRE.y + (l.y - CENTRE.y) * SCALE,
-  });
-  return { ...frame, image: frame.image.map(scale) };
-}
-
-/**
- * Starts from a generated profile and replaces the geometry with the body in
- * the frames and the knee neutrals with straight legs. Calibration then keeps
- * the default squat thresholds the sequence was built against. The other
- * neutral angles stay as generated.
+ * The generated profile has random geometry and neutral angles, unrelated to
+ * the body in the frames. Replace the geometry with the frames' body (the
+ * detector checks movement relative to it) and the knee neutrals with straight
+ * legs, so calibration keeps the default squat thresholds the sequence was
+ * built against. The other neutral angles stay as generated.
  */
 function matchFrames(p: CalibrationProfile, frames: readonly PoseFrame[]): CalibrationProfile {
   const first = frames[0]!;
@@ -56,7 +41,7 @@ function matchFrames(p: CalibrationProfile, frames: readonly PoseFrame[]): Calib
 }
 
 function repEvents(p: CalibrationProfile, seq: RepSequence): DetectorEvent[] {
-  const frames = seq.frames.map(shrink);
+  const frames = seq.frames;
   const det = new MoveDetector();
   det.setActiveMove('gaja-vadivu');
   expect(det.setCalibrationProfile(matchFrames(p, frames))).toEqual({ ok: true });

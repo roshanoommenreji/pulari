@@ -24,7 +24,23 @@ const STRAIGHT_DEG = 180;
 const DEG_TO_RAD = Math.PI / STRAIGHT_DEG;
 const DEFAULT_VISIBILITY = 0.99;
 const DEFAULT_IMAGE_SIZE = { width: 640, height: 480 } as const;
-const DEFAULT_SHOULDER_WIDTH = 0.25;
+/** The body is about 5.7 shoulder widths tall, so 0.12 spans 0.68 of the image height and fits at the default centre. */
+const DEFAULT_SHOULDER_WIDTH = 0.12;
+
+/**
+ * Extent of the skeleton from the torso centre, in shoulder widths, over every
+ * knee and elbow angle. Used to pick centres and sizes that keep the whole body
+ * inside the image. Values are rounded up from the proportions below.
+ */
+const EXTENT_UP_SWU = 1.55;
+const EXTENT_DOWN_SWU = 4.2;
+const EXTENT_SIDE_SWU = 3.6;
+const MAX_FIT_SHOULDER_WIDTH = 0.12;
+const FIT_MARGIN = 0.4;
+const MIN_FIT_ASPECT = 0.5;
+const MAX_FIT_ASPECT = 3;
+const MIN_FIT_HEIGHT = 240;
+const MAX_FIT_HEIGHT = 2048;
 const DEFAULT_CENTRE = { x: 0.5, y: 0.45 } as const;
 const WORLD_SHOULDER_WIDTH_M = 0.4;
 
@@ -358,21 +374,70 @@ export interface BodyPoseOptions {
   withWorld?: boolean;
 }
 
-/** Generates a spec for `buildBodyPose` with every control overridable. */
+interface FittedBody {
+  imageSize: { width: number; height: number };
+  shoulderWidth: number;
+  centre: { x: number; y: number };
+}
+
+/**
+ * Image size, shoulder width and centre that keep every landmark inside 0..1
+ * for any knee and elbow angle. Aspect ratios run from 0.5 (portrait) to 3.
+ * The size and centre are derived from unit fractions in a `.map`, so shrinking
+ * cannot produce a body outside the frame.
+ */
+function fittedBody(): fc.Arbitrary<FittedBody> {
+  const unit = fc.double({ min: 0, max: 1, noNaN: true });
+  return fc
+    .tuple(fc.integer({ min: MIN_FIT_HEIGHT, max: MAX_FIT_HEIGHT }), unit, unit, unit, unit)
+    .map(([height, aspectUnit, widthUnit, xUnit, yUnit]) => {
+      const width = Math.round(height * (MIN_FIT_ASPECT + aspectUnit * (MAX_FIT_ASPECT - MIN_FIT_ASPECT)));
+      const aspect = width / height;
+      const minWidth = DEFAULT_THRESHOLDS.geometry.minShoulderWidth + THRESHOLD_EPSILON;
+      const maxWidth = Math.min(MAX_FIT_SHOULDER_WIDTH, (FIT_MARGIN * aspect) / EXTENT_SIDE_SWU, 1 / (EXTENT_UP_SWU + EXTENT_DOWN_SWU));
+      const shoulderWidth = Math.max(minWidth, awayFromThresholds(minWidth + widthUnit * (maxWidth - minWidth), [DEFAULT_THRESHOLDS.geometry.minShoulderWidth]));
+      const halfX = (EXTENT_SIDE_SWU * shoulderWidth) / aspect;
+      const yLo = EXTENT_UP_SWU * shoulderWidth;
+      const yHi = 1 - EXTENT_DOWN_SWU * shoulderWidth;
+      return {
+        imageSize: { width, height },
+        shoulderWidth,
+        centre: { x: halfX + xUnit * (1 - 2 * halfX), y: yLo + yUnit * (yHi - yLo) },
+      };
+    });
+}
+
+/**
+ * Generates a spec for `buildBodyPose` with every control overridable. When
+ * `imageSize`, `shoulderWidth` and `centre` are all left at their defaults, the
+ * body fits inside the frame. If you override any of them you also choose
+ * whether the body fits.
+ */
 export function bodyPoseSpec(opts: BodyPoseOptions = {}): fc.Arbitrary<BodyPoseSpec> {
   const angle = angleDeg({ avoid: opts.avoid ?? [] });
-  return fc.record({
-    kneeLeftDeg: opts.kneeLeftDeg ?? angle,
-    kneeRightDeg: opts.kneeRightDeg ?? angle,
-    elbowLeftDeg: opts.elbowLeftDeg ?? angle,
-    elbowRightDeg: opts.elbowRightDeg ?? angle,
-    centre: opts.centre ?? fc.record({ x: fc.double({ min: 0.3, max: 0.7, noNaN: true }), y: fc.double({ min: 0.3, max: 0.6, noNaN: true }) }),
-    shoulderWidth: opts.shoulderWidth ?? shoulderWidthFraction({ max: 0.15 }),
-    imageSize: opts.imageSize ?? imageSize(),
-    visibility: opts.visibility ?? visibilityValue('visible'),
-    withWorld: opts.withWorld === undefined ? fc.boolean() : fc.constant(opts.withWorld),
-    timestampMs: fc.constant(0),
-  });
+  const fitted =
+    opts.imageSize === undefined && opts.shoulderWidth === undefined && opts.centre === undefined ? fittedBody() : undefined;
+  const placement: fc.Arbitrary<FittedBody> =
+    fitted ??
+    fc.record({
+      imageSize: opts.imageSize ?? imageSize(),
+      shoulderWidth: opts.shoulderWidth ?? shoulderWidthFraction({ max: MAX_FIT_SHOULDER_WIDTH }),
+      centre:
+        opts.centre ??
+        fc.record({ x: fc.double({ min: 0.3, max: 0.7, noNaN: true }), y: fc.double({ min: 0.3, max: 0.6, noNaN: true }) }),
+    });
+  return fc
+    .record({
+      kneeLeftDeg: opts.kneeLeftDeg ?? angle,
+      kneeRightDeg: opts.kneeRightDeg ?? angle,
+      elbowLeftDeg: opts.elbowLeftDeg ?? angle,
+      elbowRightDeg: opts.elbowRightDeg ?? angle,
+      placement,
+      visibility: opts.visibility ?? visibilityValue('visible'),
+      withWorld: opts.withWorld === undefined ? fc.boolean() : fc.constant(opts.withWorld),
+      timestampMs: fc.constant(0),
+    })
+    .map(({ placement: p, ...rest }) => ({ ...rest, ...p }));
 }
 
 /** Generates a 33-landmark PoseFrame. */

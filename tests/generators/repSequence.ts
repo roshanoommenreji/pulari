@@ -22,15 +22,21 @@ import { buildBodyPose, THRESHOLD_EPSILON } from './bodyPose';
  * - A gap at rest never changes the count.
  * - `startInMove` begins in the bent position. That first partial cycle never
  *   counts.
- * - Jitter is at most `jitterDeg`, which must be below `hysteresis.marginDeg`.
- *   Dwell values stay `jitterDeg` plus 1e-6 away from the thresholds, so
- *   jitter never changes which side of a threshold a dwell frame is on.
- *   Jitter during ramps may cross thresholds, which is the point.
+ * - Jitter is at most `jitterDeg`, which must be below `hysteresis.marginDeg`
+ *   (or zero). Dwell values stay `jitterDeg` plus 1e-6 away from the
+ *   thresholds, so jitter never changes which side of a threshold a dwell
+ *   frame is on. Jitter during ramps may cross thresholds, which is the point.
  *
  * Smoothing lags the raw angles, so dwell times are long (hundreds of ms) to
  * let the filtered value settle. A depth within a few degrees of a threshold
  * may still not register after smoothing, so tests should treat `expectedCycles`
  * as an upper bound unless they use a margin.
+ *
+ * The arbitrary (`repPlan`, `repSequence`) draws unit fractions (0 to 1) and
+ * derives every angle range from them inside a `.map`, so every value it can
+ * produce, including every shrunk value, is a valid plan. `buildRepSequence`
+ * only throws `RangeError` for hand-written plans, and `repPlan` throws one at
+ * construction for a config that leaves no valid range.
  */
 
 const FRAME_INTERVAL_MS = 33;
@@ -44,9 +50,12 @@ const LONG_GAP_EXTRA_MS = 2000;
 const REST_GAP_MAX_MS = 3000;
 const TOO_FAST_PHASES = 3;
 const JITTER_FRACTION = 0.9;
+/** Largest share of a free angle range that jitter may take up, so partial ranges never close. */
+const RANGE_SHARE = 0.45;
 const MAX_CYCLES = 4;
 const MAX_EXTRA_SEGMENTS = 6;
 const SEED_MAX = 0xffffffff;
+const MIN_PARTIAL_GAP_DEG = 4 * THRESHOLD_EPSILON;
 
 /** A full cycle or a too-fast attempt. `bottomGapMs` inserts a measurement gap in the bottom position. */
 export interface CycleSegment {
@@ -75,7 +84,7 @@ export interface RepPlan {
   segments: readonly RepSegment[];
   /** Rest knee angle. Above `squat.straightDeg` by at least the jitter. */
   restDeg: number;
-  /** Largest jitter added to each knee angle, in degrees. Below `hysteresis.marginDeg`. */
+  /** Largest jitter added to each knee angle, in degrees. Zero, or below `hysteresis.marginDeg`. */
   jitterDeg: number;
   /** Seed for the jitter. The same plan always gives the same frames. */
   seed: number;
@@ -120,11 +129,16 @@ function clampAngle(v: number): number {
   return Math.min(MAX_ANGLE_DEG, Math.max(0, v));
 }
 
+/** `lo + unit * (hi - lo)`, kept inside `lo..hi` despite rounding. */
+function lerp(lo: number, hi: number, unit: number): number {
+  return Math.min(hi, Math.max(lo, lo + unit * (hi - lo)));
+}
+
 function checkPlan(plan: RepPlan, cfg: ThresholdConfig): void {
   const { bentDeg, straightDeg } = cfg.squat;
   const eps = THRESHOLD_EPSILON;
-  if (!(plan.jitterDeg >= 0 && plan.jitterDeg < cfg.hysteresis.marginDeg)) {
-    throw new RangeError('jitterDeg must be from 0 up to (not including) hysteresis.marginDeg');
+  if (!(plan.jitterDeg >= 0 && (plan.jitterDeg === 0 || plan.jitterDeg < cfg.hysteresis.marginDeg))) {
+    throw new RangeError('jitterDeg must be zero or from 0 up to (not including) hysteresis.marginDeg');
   }
   if (plan.restDeg < straightDeg + plan.jitterDeg + eps || plan.restDeg > MAX_ANGLE_DEG) {
     throw new RangeError('restDeg must be above squat.straightDeg by more than the jitter');
@@ -185,7 +199,7 @@ export function buildRepSequence(plan: RepPlan, { config = DEFAULT_THRESHOLDS }:
 
   if (plan.startInMove) {
     const firstDepth = plan.segments.find((s): s is CycleSegment => s.kind === 'cycle')?.depthDeg;
-    const bent = firstDepth ?? config.squat.bentDeg - plan.jitterDeg - THRESHOLD_EPSILON - 1;
+    const bent = firstDepth ?? Math.max(0, config.squat.bentDeg - plan.jitterDeg - THRESHOLD_EPSILON - 1);
     last = bent;
     dwell(bent, bottomFrames);
     ramp(plan.restDeg, rampFrames);
@@ -246,7 +260,37 @@ export interface RepSequenceOptions extends RepSequenceConfig {
   withWorld?: boolean;
 }
 
-/** A plan with a chosen mix of cycles, partial excursions, jitter and gaps. */
+/** A segment before its angles are known: angles are unit fractions of the range allowed by the jitter. */
+type RawSegment =
+  | { kind: 'cycle'; depthUnit: number; bottomGapMs: number | undefined }
+  | { kind: 'partial'; peakUnit: number }
+  | { kind: 'restGap'; gapMs: number };
+
+/** Largest jitter for a config, or a `RangeError` when the config leaves no room for a valid plan. */
+function jitterLimit(cfg: ThresholdConfig, partials: boolean): number {
+  const { bentDeg, straightDeg } = cfg.squat;
+  const eps = THRESHOLD_EPSILON;
+  if (bentDeg <= 2 * eps) throw new RangeError('squat.bentDeg is too small to build a cycle below it');
+  if (straightDeg + eps > MAX_ANGLE_DEG) throw new RangeError('squat.straightDeg leaves no angle above it for rest');
+  if (partials && straightDeg - bentDeg < MIN_PARTIAL_GAP_DEG) {
+    throw new RangeError('squat.straightDeg is too close to squat.bentDeg for partial excursions');
+  }
+  return Math.max(
+    0,
+    Math.min(
+      cfg.hysteresis.marginDeg * JITTER_FRACTION,
+      RANGE_SHARE * (straightDeg - bentDeg),
+      RANGE_SHARE * (MAX_ANGLE_DEG - straightDeg),
+      RANGE_SHARE * bentDeg,
+    ),
+  );
+}
+
+/**
+ * A plan with a chosen mix of cycles, partial excursions, jitter and gaps.
+ * Every angle is derived from unit fractions inside a `.map`, so the jitter and
+ * the ranges that depend on it stay consistent through shrinking.
+ */
 export function repPlan(opts: RepSequenceOptions = {}): fc.Arbitrary<RepPlan> {
   const cfg = opts.config ?? DEFAULT_THRESHOLDS;
   const { bentDeg, straightDeg } = cfg.squat;
@@ -255,80 +299,89 @@ export function repPlan(opts: RepSequenceOptions = {}): fc.Arbitrary<RepPlan> {
   const maxCycles = Math.max(minCycles, opts.cycles?.max ?? MAX_CYCLES);
   const withJitter = opts.jitter ?? true;
   const withGaps = opts.gaps ?? true;
-  const jitterMax = cfg.hysteresis.marginDeg * JITTER_FRACTION;
+  const withPartials = opts.partials ?? true;
+  const tooFast = opts.tooFast ?? false;
+  const jitterCap = jitterLimit(cfg, withPartials);
+  const jitterMax = withJitter ? jitterCap : 0;
+  if (tooFast && cfg.rep.minDurationMs <= TOO_FAST_PHASES * FRAME_INTERVAL_MS) {
+    throw new RangeError('rep.minDurationMs is too small to build a too-fast cycle');
+  }
+
+  const unit = fc.double({ min: 0, max: 1, noNaN: true });
+  const bottomGap: fc.Arbitrary<number | undefined> = withGaps
+    ? fc.oneof(
+        { weight: 3, arbitrary: fc.constant(undefined) },
+        {
+          weight: 1,
+          arbitrary: fc.integer({
+            min: FRAME_INTERVAL_MS + 1,
+            max: Math.max(FRAME_INTERVAL_MS + 1, cfg.rep.graceMs - GAP_SAFETY_FRAMES * FRAME_INTERVAL_MS),
+          }),
+        },
+        {
+          weight: 1,
+          arbitrary: fc.integer({
+            min: cfg.rep.graceMs + GAP_SAFETY_FRAMES * FRAME_INTERVAL_MS,
+            max: cfg.rep.graceMs + LONG_GAP_EXTRA_MS,
+          }),
+        },
+      )
+    : fc.constant(undefined);
+  const cycle: fc.Arbitrary<RawSegment> = fc
+    .record({ depthUnit: unit, bottomGapMs: bottomGap })
+    .map((r) => ({ kind: 'cycle', ...r }));
+  const partial: fc.Arbitrary<RawSegment> = unit.map((peakUnit) => ({ kind: 'partial', peakUnit }));
+  const restGap: fc.Arbitrary<RawSegment> = fc
+    .integer({ min: FRAME_INTERVAL_MS + 1, max: REST_GAP_MAX_MS })
+    .map((gapMs) => ({ kind: 'restGap', gapMs }));
+  const others: Array<fc.Arbitrary<RawSegment>> = [];
+  if (withPartials) others.push(partial);
+  if (withGaps) others.push(restGap);
+
+  const cycles = fc.array(cycle, { minLength: minCycles, maxLength: maxCycles });
+  const extras = others.length === 0 ? fc.constant<RawSegment[]>([]) : fc.array(fc.oneof(...others), { maxLength: MAX_EXTRA_SEGMENTS });
 
   return fc
     .record({
-      jitterDeg: withJitter ? fc.double({ min: 0, max: jitterMax, noNaN: true }) : fc.constant(0),
+      jitterUnit: withJitter ? unit : fc.constant(0),
+      restUnit: unit,
       seed: fc.integer({ min: 0, max: SEED_MAX }),
       startInMove: opts.startInMove === false ? fc.constant(false) : fc.boolean(),
       withWorld: opts.withWorld === undefined ? fc.boolean() : fc.constant(opts.withWorld),
       startMs: fc.integer({ min: 0, max: 100000 }),
+      cycles,
+      extras,
+      picks: fc.array(fc.nat(), { minLength: MAX_EXTRA_SEGMENTS, maxLength: MAX_EXTRA_SEGMENTS }),
     })
-    .chain(({ jitterDeg, ...rest }) => {
-      const depth = fc.double({ min: MIN_DEPTH_DEG, max: bentDeg - jitterDeg - eps, noNaN: true });
-      const bottomGap = withGaps
-        ? fc.oneof(
-            { weight: 3, arbitrary: fc.constant(undefined) },
-            {
-              weight: 1,
-              arbitrary: fc.integer({
-                min: FRAME_INTERVAL_MS + 1,
-                max: cfg.rep.graceMs - GAP_SAFETY_FRAMES * FRAME_INTERVAL_MS,
-              }),
-            },
-            {
-              weight: 1,
-              arbitrary: fc.integer({
-                min: cfg.rep.graceMs + GAP_SAFETY_FRAMES * FRAME_INTERVAL_MS,
-                max: cfg.rep.graceMs + LONG_GAP_EXTRA_MS,
-              }),
-            },
-          )
-        : fc.constant(undefined);
-      const cycle: fc.Arbitrary<CycleSegment> = fc
-        .record({ depthDeg: depth, bottomGapMs: bottomGap })
-        .map(({ depthDeg, bottomGapMs }) =>
-          bottomGapMs === undefined ? { kind: 'cycle', depthDeg } : { kind: 'cycle', depthDeg, bottomGapMs },
-        );
-      const partial: fc.Arbitrary<PartialSegment> = fc
-        .double({ min: bentDeg + jitterDeg + eps, max: straightDeg - jitterDeg - eps, noNaN: true })
-        .map((peakDeg) => ({ kind: 'partial', peakDeg }));
-      const restGap: fc.Arbitrary<RestGapSegment> = fc
-        .integer({ min: FRAME_INTERVAL_MS + 1, max: REST_GAP_MAX_MS })
-        .map((gapMs) => ({ kind: 'restGap', gapMs }));
-      const others: Array<fc.Arbitrary<RepSegment>> = [];
-      if (opts.partials ?? true) others.push(partial);
-      if (withGaps) others.push(restGap);
-      const segments =
-        others.length === 0
-          ? fc.array(cycle, { minLength: minCycles, maxLength: maxCycles })
-          : fc
-              .tuple(
-                fc.array(cycle, { minLength: minCycles, maxLength: maxCycles }),
-                fc.array(fc.oneof(...others), { maxLength: MAX_EXTRA_SEGMENTS }),
-                fc.infiniteStream(fc.nat()),
-              )
-              .map(([cycles, extras, picks]) => {
-                // Interleave: each extra goes to a random position among the cycles.
-                const out: RepSegment[] = [...cycles];
-                const it = picks[Symbol.iterator]();
-                for (const extra of extras) {
-                  const at = (it.next().value as number) % (out.length + 1);
-                  out.splice(at, 0, extra);
-                }
-                return out;
-              });
-      return fc.record({
-        segments,
-        restDeg: fc.double({ min: straightDeg + jitterDeg + eps, max: MAX_ANGLE_DEG, noNaN: true }),
-        jitterDeg: fc.constant(jitterDeg),
-        seed: fc.constant(rest.seed),
-        startInMove: fc.constant(rest.startInMove),
-        tooFast: fc.constant(opts.tooFast ?? false),
-        withWorld: fc.constant(rest.withWorld),
-        startMs: fc.constant(rest.startMs),
+    .map((r): RepPlan => {
+      const jitterDeg = r.jitterUnit * jitterMax;
+      const raw: RawSegment[] = [...r.cycles];
+      // Interleave: each extra goes to a random position among the cycles.
+      r.extras.forEach((extra, i) => {
+        raw.splice((r.picks[i] ?? 0) % (raw.length + 1), 0, extra);
       });
+      const depthHi = bentDeg - jitterDeg - eps;
+      const depthLo = Math.min(MIN_DEPTH_DEG, depthHi);
+      const peakLo = bentDeg + jitterDeg + eps;
+      const peakHi = straightDeg - jitterDeg - eps;
+      const segments = raw.map((s): RepSegment => {
+        if (s.kind === 'cycle') {
+          const depthDeg = lerp(depthLo, depthHi, s.depthUnit);
+          return s.bottomGapMs === undefined ? { kind: 'cycle', depthDeg } : { kind: 'cycle', depthDeg, bottomGapMs: s.bottomGapMs };
+        }
+        if (s.kind === 'partial') return { kind: 'partial', peakDeg: lerp(peakLo, peakHi, s.peakUnit) };
+        return s;
+      });
+      return {
+        segments,
+        restDeg: lerp(straightDeg + jitterDeg + eps, MAX_ANGLE_DEG, r.restUnit),
+        jitterDeg,
+        seed: r.seed,
+        startInMove: r.startInMove,
+        tooFast,
+        withWorld: r.withWorld,
+        startMs: r.startMs,
+      };
     });
 }
 
