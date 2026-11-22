@@ -1,0 +1,494 @@
+{
+  "pbtResults": {
+    "3.5 Write property test for fixture round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795352195834
+    },
+    "5.20 Write property test for calibrated thresholds never deeper": {
+      "status": "passed",
+      "lastRunTimestamp": 1795354855944
+    },
+    "5.32 Write property test for hold timer accounting": {
+      "status": "passed",
+      "lastRunTimestamp": 1795355403948
+    },
+    "5.25 Write property test for rep count bounded by full cycles": {
+      "status": "passed",
+      "lastRunTimestamp": 1795355686041
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `package.json`, install pinned dependencies, and update `.gitignore`": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351058374
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351250952
+      }
+    ],
+    "1.2 Create the two tsconfig files": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351308895
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351564226
+      }
+    ],
+    "1.3 Configure Vite and Vitest and add the test setup": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351309065
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351564727
+      }
+    ],
+    "1.4 Configure ESLint (flat config)": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351309348
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351564936
+      }
+    ],
+    "1.5 Write the `copy-mediapipe-wasm` script": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351309948
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351565390
+      }
+    ],
+    "1.6 Add the model file and `public/mediapipe/README.md`": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351310745
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351566093
+      }
+    ],
+    "1.7 Add the CI workflow": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351598515
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351629494
+      }
+    ],
+    "1. Phase 1: Project scaffold and CI": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351629698
+      }
+    ],
+    "2. Checkpoint - scaffold": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351641096
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351735373
+      }
+    ],
+    "3.1 Create the core types and landmark constants": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351751106
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351825676
+      }
+    ],
+    "3.2 Create the first part of `src/detector/config.ts`": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351842802
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351899370
+      }
+    ],
+    "3.3 Implement the Fixture type, serializer and parser": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351912622
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352032759
+      }
+    ],
+    "3.7 Implement the Pose_Adapter": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795351912786
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352033635
+      }
+    ],
+    "3.4 Write the Fixture generators": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352042011
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352133827
+      }
+    ],
+    "3.8 Implement the recorder logic module": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352042247
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352134545
+      }
+    ],
+    "3.5 Write property test for fixture round trip": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352148541
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352208300
+      }
+    ],
+    "3.11 Build the recorder page": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352214425
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352329690
+      }
+    ],
+    "3. Phase 2: Core types, fixture format, Pose_Adapter and dev recorder": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352329986
+      }
+    ],
+    "4. Checkpoint - recorder ready": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352337089
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352378197
+      }
+    ],
+    "5.1 Extend `config.ts` with the Phase 3 groups and validation": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352384114
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352621563
+      }
+    ],
+    "5.3 Implement geometry": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352636803
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352749009
+      }
+    ],
+    "5.4 Write property test for angle range, symmetry and invariances": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352755612
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352876214
+      }
+    ],
+    "5.7 Implement frame validation, sanitizing and `measure.ts`": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352756710
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352875757
+      }
+    ],
+    "5.13 Implement the Smoother": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352757270
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352875272
+      }
+    ],
+    "5.8 Write the pose and profile generators": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352884893
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795353192702
+      }
+    ],
+    "5.16 Implement the Framing_Checker": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795352885451
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795353193293
+      }
+    ],
+    "5.18 Implement calibration": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795353206773
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354788437
+      }
+    ],
+    "5.20 Write property test for calibrated thresholds never deeper": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354795231
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354958441
+      }
+    ],
+    "5.21 Implement the RepMachine, RepCounter and standing gaja-vadivu": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354797260
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354957706
+      }
+    ],
+    "5.22 Implement the HoldTracker and pranamasana": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354797724
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354958041
+      }
+    ],
+    "5.23 Wire the `MoveDetector` class": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354972238
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355279368
+      }
+    ],
+    "5.24 Write the rep sequence generator": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354972985
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355279210
+      }
+    ],
+    "5.31 Write the hold sequence generator": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795354973369
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355277575
+      }
+    ],
+    "5.25 Write property test for rep count bounded by full cycles": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355296102
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355877316
+      }
+    ],
+    "5.27 Write property test for jitter below hysteresis": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355296320
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355876495
+      }
+    ],
+    "5.32 Write property test for hold timer accounting": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355296497
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355876004
+      }
+    ],
+    "5.33 Write property test for hold completion": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355297104
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355877774
+      }
+    ],
+    "5.34 Write property test for hold break and restart": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355297503
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355876240
+      }
+    ],
+    "5.43 Implement the Fixture_Replayer and acceptance tests": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795355888471
+      },
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795356027202
+      }
+    ],
+    "5. Phase 3: Minimal detector path (gaja-vadivu reps and pranamasana holds)": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795356027504
+      }
+    ],
+    "6. Checkpoint - STOP for go/no-go on recorded squat and Pranamasana fixtures": [
+      {
+        "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795356034394
+      }
+    ]
+  }
+}

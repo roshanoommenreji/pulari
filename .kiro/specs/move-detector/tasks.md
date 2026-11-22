@@ -10,66 +10,66 @@ Test file convention: each property test lives in its own file `tests/properties
 
 ## Tasks
 
-- [ ] 1. Phase 1: Project scaffold and CI
-  - [ ] 1.1 Create `package.json`, install pinned dependencies, and update `.gitignore`
+- [x] 1. Phase 1: Project scaffold and CI
+  - [x] 1.1 Create `package.json`, install pinned dependencies, and update `.gitignore`
     - Pin exactly (no `^` or `~`): `vite` 8.3.8, `typescript` 6.0.3, `vitest` 5.1.1, `eslint` 10.15.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.73.0, `fast-check` 4.11.0, `@mediapipe/tasks-vision` 1.2.3, `@types/node` 24.19.2. Use `typescript` 6.0.3, not 7.0.2.
     - Add scripts `dev`, `build`, `typecheck`, `lint`, `test` (`vitest run`), `copy-mediapipe-wasm`, `predev`, `prebuild`. Set `engines` to the Node versions the pinned tools support. Commit the lockfile.
     - Make sure `.gitignore` lists `fixtures/video/`, `public/mediapipe/wasm/` and never `.kiro/`.
     - If `npm install` rejects a pinned version, stop and report it. Do not change the pin silently.
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.9, 24.12, 24.14, 25.19_
 
-  - [ ] 1.2 Create the two tsconfig files
+  - [x] 1.2 Create the two tsconfig files
     - Root `tsconfig.json` with `strict: true`. `src/detector/tsconfig.json` with `lib: ["ES2022"]` and no `DOM`.
     - Make the `typecheck` script run `tsc --noEmit` on both, so DOM use in `src/detector/` fails.
     - _Requirements: 24.6, 24.13, 1.7_
 
-  - [ ] 1.3 Configure Vite and Vitest and add the test setup
+  - [x] 1.3 Configure Vite and Vitest and add the test setup
     - `vite.config.ts` with `index.html` as the only build input. Minimal `index.html` without CDN links or analytics.
     - Vitest in the Node environment, `passWithNoTests`, and a setup file that calls `fc.configureGlobal` with `numRuns: 100` and a fixed seed that is logged on failure.
     - _Requirements: 24.8, 24.10, 24.11, 23.11, 22.9_
 
-  - [ ] 1.4 Configure ESLint (flat config)
+  - [x] 1.4 Configure ESLint (flat config)
     - `no-restricted-imports` for `src/pose`, `src/game`, `src/ui`, `phaser` and `@mediapipe/*` inside `src/detector/`.
     - `no-magic-numbers` in `src/detector/` (ignore 0, 1, 2, 180 and named unit constants) with `config.ts` exempt. Forbid network and storage globals in `src/detector/`.
     - _Requirements: 24.7, 1.7, 1.8, 17.2_
 
-  - [ ] 1.5 Write the `copy-mediapipe-wasm` script
+  - [x] 1.5 Write the `copy-mediapipe-wasm` script
     - Node script `scripts/copy-mediapipe-wasm.mjs` that copies `node_modules/@mediapipe/tasks-vision/wasm/*` into `public/mediapipe/wasm/`. Run it once to confirm it works.
     - _Requirements: 24.14, 25.16, 25.19_
 
-  - [ ] 1.6 Add the model file and `public/mediapipe/README.md`
+  - [x] 1.6 Add the model file and `public/mediapipe/README.md`
     - Download `pose_landmarker_full.task` once into `public/mediapipe/` and commit it. Record the source URL and licence in `public/mediapipe/README.md`. The WASM folder stays uncommitted.
     - _Requirements: 25.17, 25.18, 25.19, 24.10_
 
-  - [ ] 1.7 Add the CI workflow
+  - [x] 1.7 Add the CI workflow
     - Create `.github/workflows/ci.yml`, triggered on every `push` and `pull_request`, on Node 24 (`actions/setup-node` with `node-version: 24`). Steps: checkout, `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`. The `build` step runs `prebuild`, which copies the WASM files from the pinned package, so CI does not depend on committed WASM files.
     - No deployment, no secrets and no Pages settings. The later deploy spec adds GitHub Pages.
     - _Requirements: 25.20, 24.4, 24.5, 24.9, 24.12, 24.14, 25.19_
 
-- [ ] 2. Checkpoint - scaffold
+- [x] 2. Checkpoint - scaffold
   - Run `npm run typecheck`, `npm run lint` and `npm test`. Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Phase 2: Core types, fixture format, Pose_Adapter and dev recorder
-  - [ ] 3.1 Create the core types and landmark constants
+- [x] 3. Phase 2: Core types, fixture format, Pose_Adapter and dev recorder
+  - [x] 3.1 Create the core types and landmark constants
     - `src/detector/types.ts` (`PoseFrame`, `Landmark`, `MoveId`, `PlayMode`, `Side`, `DetectorEvent`, `GuidanceKind`, `CalibrationProfile`, `HoldStartOptions`, `ProfileResult`), `src/detector/landmarks.ts` (index constants and groups) and `src/detector/index.ts` exports.
     - Events carry data only and have no display text and no failure or severity field.
     - _Requirements: 1.1, 19.1, 19.5, 27.4, 15.8_
 
-  - [ ] 3.2 Create the first part of `src/detector/config.ts`
+  - [x] 3.2 Create the first part of `src/detector/config.ts`
     - Typed read-only `ThresholdConfig` with a documented unit on each key, and `DEFAULT_THRESHOLDS` with the `calibration` group (`durationMs` and the other calibration keys), so the recorder can read the calibration duration. Phase 3 extends this file.
     - _Requirements: 17.3, 17.8, 20.13_
 
-  - [ ] 3.3 Implement the Fixture type, serializer and parser
+  - [x] 3.3 Implement the Fixture type, serializer and parser
     - `src/detector/fixture.ts` with `serializeFixture` and `parseFixture` in the compact layout from the design (one line per frame, fixed key order, 5 decimals for coordinates, 3 for timestamps, `\n` endings). The parser uses plain `JSON.parse` and returns `{ok:false, error:{field, message}}` and never throws.
     - Validate required fields, 33 landmarks per frame, Image_Size, and `neutralSegmentEnd` as a whole number from 1 to the frame count. No name or identity field.
     - Add `fixtures/poses/README.md` documenting the format, the rounding and the privacy rule.
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.8, 21.9, 20.6, 20.12_
 
-  - [ ] 3.4 Write the Fixture generators
+  - [x] 3.4 Write the Fixture generators
     - `tests/generators/fixture.ts` with `fixture()` and `corruptedFixture()`.
     - _Requirements: 23.8_
 
-  - [ ] 3.5 Write property test for fixture round trip
+  - [x] 3.5 Write property test for fixture round trip
     - **Property 38: Fixture round trip and idempotence**
     - **Validates: Requirements 21.1, 21.2, 21.5, 21.6, 21.7, 23.8**
 
@@ -77,12 +77,12 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 39: Fixture parser errors**
     - **Validates: Requirements 21.3, 21.4, 21.9**
 
-  - [ ] 3.7 Implement the Pose_Adapter
+  - [x] 3.7 Implement the Pose_Adapter
     - `src/pose/poseAdapter.ts`: the only importer of `@mediapipe/tasks-vision`. Explicit `start()` and `stop()`, `numPoses: 1`, `VIDEO` mode, GPU delegate first and one CPU retry. Loads WASM and the model from `${BASE_URL}mediapipe/`. Emits one unmirrored Pose_Frame per detection with a strictly increasing timestamp, none when nobody is detected. Reports `camera-denied` and `model-load-failed` (naming the file). Imports the `PoseFrame` type from `src/detector/`. Stores and sends nothing.
     - Camera and model loading are checked by hand in the browser (network panel shows origin-only requests).
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 1.8_
 
-  - [ ] 3.8 Implement the recorder logic module
+  - [x] 3.8 Implement the recorder logic module
     - `dev/recorder/recorderState.ts`: the state machine `idle`, `neutral`, `move`, `stopped`, label validation (Move_Id required), the "stand still" or "sit still" prompt for `calibration.durationMs`, refusal to save when stopped early, `neutralSegmentEnd` set to the neutral frame count, default expected hold counts, and the fixture builder that uses `serializeFixture`. No name input, no image data.
     - _Requirements: 20.3, 20.4, 20.5, 20.6, 20.9, 20.10, 20.12, 20.13, 20.14, 20.15, 20.16_
 
@@ -94,15 +94,15 @@ Test file convention: each property test lives in its own file `tests/properties
     - Cover labels, missing Move_Id, stand or sit prompt, early stop refusal, frame count and duration, no name field.
     - _Requirements: 20.4, 20.9, 20.10, 20.12, 20.13, 20.14, 20.16_
 
-  - [ ] 3.11 Build the recorder page
+  - [x] 3.11 Build the recorder page
     - `dev/recorder.html` and `dev/recorder/main.ts`: labels UI, start and stop, Blob download, frame count, duration and byte size display, the privacy reminder, and a "camera permission denied" message. Make no network requests besides its own static files. Confirm `npm run build` output has no recorder page.
     - _Requirements: 20.1, 20.2, 20.7, 20.8, 20.10, 20.11, 20.5, 24.11_
 
-- [ ] 4. Checkpoint - recorder ready
+- [x] 4. Checkpoint - recorder ready
   - Ensure all tests pass, ask the user if questions arise. The user can start recording `gaja-vadivu` and `pranamasana` fixtures into `fixtures/poses/` from now on, in parallel with Phase 3.
 
-- [ ] 5. Phase 3: Minimal detector path (gaja-vadivu reps and pranamasana holds)
-  - [ ] 5.1 Extend `config.ts` with the Phase 3 groups and validation
+- [x] 5. Phase 3: Minimal detector path (gaja-vadivu reps and pranamasana holds)
+  - [x] 5.1 Extend `config.ts` with the Phase 3 groups and validation
     - Add `visibility`, `geometry`, `smoothing`, `hysteresis`, `rep`, `squat`, `arm`, `hold`, `pranamasana` (`{entry, keep}` pairs), `framing`, `safety`, `calibration` keys, the metadata table (unit, min, max), `resolveConfig` (deep merge) and `ConfigError` with the dotted `key`. Pair rules: enter and exit margin, entry narrower than keep, supported not narrower than normal. Include the 10000 ms default target and the 800 ms and 1500 ms grace values. Later phases append their keys here.
     - _Requirements: 17.1, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 9.9, 9.13, 9.14, 4.3, 5.2, 19.2_
 
@@ -111,11 +111,11 @@ Test file convention: each property test lives in its own file `tests/properties
     - Generate valid overrides from the metadata table, so keys added later are covered automatically.
     - **Validates: Requirements 4.3, 9.9, 17.4, 17.5, 17.6, 23.12**
 
-  - [ ] 5.3 Implement geometry
+  - [x] 5.3 Implement geometry
     - `src/detector/geometry.ts`: `angleAt` with `atan2(|cross(ba, bc)|, dot(ba, bc))` and `undefined` for a zero-length arm, vector helpers and `toAspectCorrected`.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7, 26.2_
 
-  - [ ] 5.4 Write property test for angle range, symmetry and invariances
+  - [x] 5.4 Write property test for angle range, symmetry and invariances
     - **Property 1: Angle range, symmetry and invariances**
     - **Validates: Requirements 2.1, 2.2, 2.3, 2.5**
 
@@ -127,11 +127,11 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 3: Image angle equals pixel angle**
     - **Validates: Requirements 2.7, 2.8, 26.2**
 
-  - [ ] 5.7 Implement frame validation, sanitizing and `measure.ts`
+  - [x] 5.7 Implement frame validation, sanitizing and `measure.ts`
     - Frame validator (33 landmarks, world count, Image_Size, increasing timestamps, non-finite coordinates to visibility 0). `Measurements`: knee and elbow angles (world landmarks when present, else aspect-corrected image), shoulder width (fraction of image height), `hipRise`, wrist distance and chest-height band, all positions in Shoulder_Width_Units from Image_Landmarks only, unavailable below the visibility threshold or minimum shoulder width.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.9, 2.6, 2.7, 10.2, 10.3, 26.1, 26.2, 26.3, 26.4, 26.5, 16.12_
 
-  - [ ] 5.8 Write the pose and profile generators
+  - [x] 5.8 Write the pose and profile generators
     - `tests/generators/bodyPose.ts` (skeleton to 33-landmark frame with controlled angles, shoulder width, centre and Image_Size, values kept at least 1e-6 from thresholds) and `tests/generators/profile.ts` (`profile()`, `invalidProfile()`).
     - _Requirements: 23.3, 23.14_
 
@@ -152,7 +152,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Cover the Phase 3 measures. Later phases add their measures to the same test.
     - **Validates: Requirements 8.3, 10.2, 14.9, 18.15, 23.13, 26.3, 26.4, 26.5, 26.7**
 
-  - [ ] 5.13 Implement the Smoother
+  - [x] 5.13 Implement the Smoother
     - `src/detector/smoother.ts`: `OneEuroFilter` with timestamp-based coefficients and `SignalSmoother` (keep the previous output when unavailable, reset after the grace).
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
@@ -164,7 +164,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 37: Smoother matches a reference One Euro filter and uses timestamps**
     - **Validates: Requirements 3.1, 3.6**
 
-  - [ ] 5.16 Implement the Framing_Checker
+  - [x] 5.16 Implement the Framing_Checker
     - `src/detector/framing.ts`: standing required-landmark sets for gaja-vadivu, pranamasana and calibration. `body-not-in-view`, `too-close`, `low-visibility` with delay, single emit, repeat interval and `guidance-cleared`, a gating flag, and a generic immediate-onset condition API for the non-gating kinds (`keep-feet-grounded`, `foot-near-knee`). Events carry only a kind.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.7, 15.8_
 
@@ -172,7 +172,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 26: Guidance lifecycle**
     - **Validates: Requirements 15.1, 15.2, 15.3, 15.4, 15.5, 15.6**
 
-  - [ ] 5.18 Implement calibration
+  - [x] 5.18 Implement calibration
     - `src/detector/calibration.ts`: `Calibrator` (accepts only frames with all required landmarks and no active guidance, stillness restart, minimum frames and timeout, `calibration-complete` and a single `calibration-failed`), `validateProfile` (names the invalid field), and `applyCalibration` with the binding table rows for `squat.straightDeg` and `arm.straightDeg`. Only relax thresholds, revert a pair that violates the hysteresis margin, never scale distances. The profile is plain data kept in memory.
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12, 16.13, 16.14_
 
@@ -180,27 +180,27 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 28: Calibration produces a valid profile**
     - **Validates: Requirements 16.1, 16.2, 16.3, 16.6, 16.7, 16.9, 16.12, 23.16**
 
-  - [ ] 5.20 Write property test for calibrated thresholds never deeper
+  - [x] 5.20 Write property test for calibrated thresholds never deeper
     - **Property 29: Calibrated thresholds are never deeper than defaults**
     - **Validates: Requirements 16.4, 16.5, 16.10, 16.11, 23.10**
 
-  - [ ] 5.21 Implement the RepMachine, RepCounter and standing gaja-vadivu
+  - [x] 5.21 Implement the RepMachine, RepCounter and standing gaja-vadivu
     - `src/detector/repCounter.ts` (states Unarmed, Rest, Moved, hysteresis, minimum duration, grace reset, running count, gating, reset on move change) and `src/detector/moves/gajaVadivu.ts` (both knees below `squat.bentDeg`, then both above `squat.straightDeg`, six landmarks visible, partial-bend threshold). Add the no-jump check for this move: `enterAllowed` and `qualifies` from `hipRise`, and the `keep-feet-grounded` guidance condition. The counter emits no rep target and no failed-rep event.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8, 4.9, 4.10, 4.11, 5.1, 5.2, 5.3, 5.4, 5.5, 19.1, 19.4_
 
-  - [ ] 5.22 Implement the HoldTracker and pranamasana
+  - [x] 5.22 Implement the HoldTracker and pranamasana
     - `src/detector/holdTracker.ts` (Seeking, Holding, Complete, entry and keep tolerance, grace, `maxFrameGapMs` credit, `hold-progress`, `hold-complete`, `hold-broken`, restart without a game reset, game-supplied target, supported grace) and `src/detector/moves/pranamasana.ts` (wrist distance, chest-height band, elbow range).
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 9.14, 9.15, 10.1, 10.2, 10.3, 10.4, 19.5_
 
-  - [ ] 5.23 Wire the `MoveDetector` class
+  - [x] 5.23 Wire the `MoveDetector` class
     - `src/detector/detector.ts` and exports: `processFrame`, `tick`, `setPlayMode`, `setActiveMove`, `startHold`, `startCalibration`, `setCalibrationProfile`, `getCalibrationProfile`, a `SUPPORTED_MOVES` list, and the pipeline (validate, sanitize, measure, framing, calibrate, smooth, rep or hold). No rep or hold events without a profile. Reject `startHold` for a rep move and `setActiveMove` for a hold move with `TypeError`. Event timestamps come from the frame or tick that caused them.
     - _Requirements: 1.1, 1.4, 1.5, 1.7, 1.8, 4.10, 15.7, 16.6, 16.13, 16.14, 17.4, 18.5, 26.6, 27.1, 27.4_
 
-  - [ ] 5.24 Write the rep sequence generator
+  - [x] 5.24 Write the rep sequence generator
     - `tests/generators/repSequence.ts`: a known number of full cycles, partial excursions, noise and gaps, returning the expected cycle count.
     - _Requirements: 23.3_
 
-  - [ ] 5.25 Write property test for rep count bounded by full cycles
+  - [x] 5.25 Write property test for rep count bounded by full cycles
     - **Property 8: Rep count bounded by full cycles**
     - **Validates: Requirements 4.1, 4.2, 4.5, 4.7, 23.3**
 
@@ -208,7 +208,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 9: Values between thresholds never count**
     - **Validates: Requirements 4.4, 23.4**
 
-  - [ ] 5.27 Write property test for jitter below hysteresis
+  - [x] 5.27 Write property test for jitter below hysteresis
     - **Property 10: Jitter smaller than hysteresis adds no events**
     - **Validates: Requirements 4.3, 23.5**
 
@@ -224,19 +224,19 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 13: Squat needs both knees**
     - **Validates: Requirements 5.1, 5.3, 5.4**
 
-  - [ ] 5.31 Write the hold sequence generator
+  - [x] 5.31 Write the hold sequence generator
     - `tests/generators/holdSequence.ts`: valid and invalid spans with known timing.
     - _Requirements: 23.6, 23.7_
 
-  - [ ] 5.32 Write property test for hold timer accounting
+  - [x] 5.32 Write property test for hold timer accounting
     - **Property 18: Hold timer accounting**
     - **Validates: Requirements 9.1, 9.2, 9.4, 9.11**
 
-  - [ ] 5.33 Write property test for hold completion
+  - [x] 5.33 Write property test for hold completion
     - **Property 19: Hold completion**
     - **Validates: Requirements 9.3, 9.8, 9.12, 9.15, 23.7**
 
-  - [ ] 5.34 Write property test for hold break and restart
+  - [x] 5.34 Write property test for hold break and restart
     - **Property 20: Hold break and restart**
     - **Validates: Requirements 9.5, 9.6, 9.7, 19.5, 23.6**
 
@@ -275,7 +275,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 41: Calibration never reduces reps**
     - **Validates: Requirements 16.5, 16.10, 23.10**
 
-  - [ ] 5.43 Implement the Fixture_Replayer and acceptance tests
+  - [x] 5.43 Implement the Fixture_Replayer and acceptance tests
     - `tests/helpers/replayer.ts` (calibrate on the Neutral_Segment until a profile exists, fail naming the file on `calibration-failed` or no profile, then `setActiveMove` or `startHold` with the fixture's `replay` options, and feed the move frames) and `tests/acceptance/fixtures.test.ts` using `describe.each` over `fixtures/poses/*.json`.
     - Assert exact rep counts, the hold result with exact `hold-complete` and `hold-broken` counts, and expected guidance events. A parse failure fails with the file name.
     - Missing fixtures skip with a printed message naming the missing fixture, and never fail the run: each Move_Id, an incomplete or jittery rep movement, vrikshasana foot-on-knee, and each guidance kind. Moves not in `SUPPORTED_MOVES` skip with a "not implemented yet" message. Runs in Node with no webcam or network.
@@ -285,7 +285,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Cover calibration failure naming the file, a parse failure, and a skip when the fixture is missing. A Synthetic_Sequence does not replace the recorded fixture as the acceptance test.
     - _Requirements: 22.5, 22.10, 22.11, 22.12_
 
-- [ ] 6. Checkpoint - STOP for go/no-go on recorded squat and Pranamasana fixtures
+- [-] 6. Checkpoint - STOP for go/no-go on recorded squat and Pranamasana fixtures
   - Do not continue to Phase 4 automatically. Run `npm test`, then report to the user: which fixtures exist in `fixtures/poses/`, which acceptance tests passed, failed or skipped (with the skip messages), and the event counts for each gaja-vadivu and pranamasana fixture.
   - Ask the user, with the user_input tool, whether the result is go or no-go, and wait for the answer. On go, continue with task 7. On no-go, tune values in `src/detector/config.ts` only (or fix the Phase 3 code the user points to), rerun, and ask again.
 

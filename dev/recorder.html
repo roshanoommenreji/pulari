@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Pulari fixture recorder (dev only)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+      fieldset { margin: 1rem 0; }
+      label { display: block; margin: 0.5rem 0; }
+      .hidden { display: none; }
+      .notice { border: 1px solid #888; padding: 0.75rem; margin: 1rem 0; }
+      #error { color: #b00020; font-weight: bold; }
+      #prompt { font-size: 1.5rem; font-weight: bold; min-height: 2rem; }
+      dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Pulari fixture recorder</h1>
+    <p>Dev tool. It is served only by <code>npm run dev</code> and is not part of the production build.</p>
+
+    <div class="notice" id="privacy">
+      <p>
+        Pose tracking runs in this browser. Nothing leaves it: no video and no landmarks are sent anywhere.
+        A fixture contains landmark numbers, the image size and timestamps only. It contains no video and no
+        image data.
+      </p>
+      <p>
+        A fixture holds the body landmarks of a real person. Commit only fixtures of yourself and of family
+        members who agreed.
+      </p>
+    </div>
+
+    <fieldset>
+      <legend>Labels</legend>
+      <label>
+        Move_Id
+        <select id="moveId">
+          <option value="">(select a move)</option>
+          <option value="gaja-vadivu">gaja-vadivu</option>
+          <option value="ashva-vadivu">ashva-vadivu</option>
+          <option value="kalari-leg-swing">kalari-leg-swing</option>
+          <option value="side-dodge">side-dodge</option>
+          <option value="pranamasana">pranamasana</option>
+          <option value="hasta-uttanasana">hasta-uttanasana</option>
+          <option value="standing-forward-bend">standing-forward-bend</option>
+          <option value="virabhadrasana-ii">virabhadrasana-ii</option>
+          <option value="vrikshasana">vrikshasana</option>
+        </select>
+      </label>
+      <label>
+        Play_Mode
+        <select id="playMode">
+          <option value="standing">standing</option>
+          <option value="seated">seated</option>
+        </select>
+      </label>
+      <label id="repsRow">
+        Expected rep count
+        <input id="expectedReps" type="number" min="0" step="1" value="0" />
+      </label>
+      <label id="holdRow" class="hidden">
+        Expected hold result
+        <select id="expectedHold">
+          <option value="complete">complete</option>
+          <option value="broken">broken</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <p>
+      <button id="start" type="button">Start recording</button>
+      <button id="stop" type="button" disabled>Stop recording</button>
+    </p>
+
+    <p id="prompt" role="status" aria-live="polite"></p>
+    <p id="error" role="alert"></p>
+
+    <dl>
+      <dt>Frames</dt>
+      <dd id="frames">0</dd>
+      <dt>Duration</dt>
+      <dd id="duration">0.0 s</dd>
+      <dt>Size</dt>
+      <dd id="size">-</dd>
+    </dl>
+
+    <p><button id="download" type="button" disabled>Download fixture JSON</button></p>
+    <p>Save the downloaded file into <code>fixtures/poses/</code>.</p>
+
+    <script type="module" src="./recorder/main.ts"></script>
+  </body>
+</html>
