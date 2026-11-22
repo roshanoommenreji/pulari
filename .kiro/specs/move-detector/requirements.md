@@ -217,10 +217,10 @@ This spec covers the project scaffold (Vite, TypeScript strict, Vitest, ESLint, 
 
 #### Acceptance Criteria
 
-1. WHEN the hip flexion Joint_Angle between shoulder, hip and knee falls below the forward-bend threshold in Threshold_Config, and both wrists are below the hip Landmarks in Image_Landmarks, THE Hold_Tracker SHALL treat the standing-forward-bend pose shape as valid.
+1. WHEN both hipFlexion values exceed forwardBend.minFlexionDeg in Threshold_Config, and both wrists are below the hip Landmarks in Image_Landmarks, THE Hold_Tracker SHALL treat the standing-forward-bend pose shape as valid, where hipFlexion is 180 minus the Joint_Angle at the hip between the shoulder and knee Landmarks of the same side, and is 0 degrees when the player is upright.
 2. THE Move_Detector SHALL accept hands at shin height as a valid standing-forward-bend pose shape.
-3. THE Move_Detector SHALL define no minimum depth beyond the forward-bend threshold and SHALL define no requirement that the hands reach the floor or the feet.
-4. WHILE the knee Joint_Angles are below the forward-bend knee-bend limit in Threshold_Config, THE Hold_Tracker SHALL treat the standing-forward-bend pose shape as valid, so that bent knees are accepted.
+3. THE Move_Detector SHALL define no minimum depth beyond forwardBend.minFlexionDeg and SHALL define no requirement that the hands reach the floor or the feet.
+4. THE Hold_Tracker SHALL evaluate the standing-forward-bend pose shape without any knee Joint_Angle test, so that bent knees are always accepted.
 5. WHEN the standing-forward-bend pose shape has been valid for the standing-forward-bend Hold_Target, THE Hold_Tracker SHALL emit a hold-complete event for standing-forward-bend.
 
 ### Requirement 13: Virabhadrasana II
@@ -467,7 +467,7 @@ This spec covers the project scaffold (Vite, TypeScript strict, Vitest, ESLint, 
 17. THE repository SHALL contain the `pose_landmarker_full.task` model committed in `public/mediapipe/`.
 18. THE repository SHALL record the source URL and the licence of the `pose_landmarker_full.task` model in `public/mediapipe/README.md`, and SHALL commit that file.
 19. THE repository SHALL NOT commit the WASM files in `public/mediapipe/wasm/`, and `.gitignore` SHALL list `public/mediapipe/wasm/` while never listing `.kiro/`.
-20. WHEN the GitHub Actions deployment workflow builds the site, THE workflow SHALL run the `build` script so that `prebuild` copies the WASM files from the pinned package, and SHALL NOT depend on committed WASM files.
+20. WHEN the CI workflow or a later deployment workflow builds the site, THE workflow SHALL run the `build` script so that `prebuild` copies the WASM files from the pinned package, and SHALL NOT depend on committed WASM files.
 
 ### Requirement 26: Position measurement and aspect ratio
 
