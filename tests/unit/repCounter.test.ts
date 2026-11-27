@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THRESHOLDS } from '../../src/detector/config';
+import { emptyMeasurements } from '../../src/detector/measure';
 import type { Measurements } from '../../src/detector/measure';
 import { getRepMove } from '../../src/detector/moves/repMoves';
 import { RepCounter } from '../../src/detector/repCounter';
@@ -8,15 +9,12 @@ const STEP_MS = 100;
 
 function frame(knee: number, hipRise = 0): Measurements {
   return {
+    ...emptyMeasurements(),
     kneeLeft: knee,
     kneeRight: knee,
-    elbowLeft: undefined,
-    elbowRight: undefined,
     shoulderWidth: 0.2,
     positionsAvailable: true,
     hipRise,
-    wristDistance: undefined,
-    chestBand: { left: undefined, right: undefined },
   };
 }
 

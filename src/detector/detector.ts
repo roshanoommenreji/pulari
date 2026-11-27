@@ -16,10 +16,11 @@ import { FramingChecker, requiredLandmarks } from './framing';
 import type { FramingTarget } from './framing';
 import { HoldTracker } from './holdTracker';
 import { measureFrame } from './measure';
-import type { Measurements } from './measure';
+import type { FootPlacement, Measurements, SideValues } from './measure';
 import { supportedHoldMoves } from './moves/holdMoves';
 import { isJumping } from './moves/noJump';
 import { getRepMove } from './moves/repMoves';
+import { isFootNearKnee } from './moves/vrikshasana';
 import { RepCounter } from './repCounter';
 import type { RepMoveDef } from './repCounter';
 import { SignalSmoother } from './smoother';
@@ -165,6 +166,7 @@ export class MoveDetector {
     const required = requiredLandmarks(this.mode, target, clean.image, this.config.visibility.min);
     events.push(...this.framing.evaluateFrame({ image: clean.image, required, mode: this.mode, timestampMs: now }));
     events.push(...this.framing.setCondition('keep-feet-grounded', this.isJumpingNow(measurements, calibrating), now));
+    events.push(...this.framing.setCondition('foot-near-knee', this.isFootNearKneeNow(measurements, calibrating), now));
 
     if (calibrating) {
       this.handleCalibrationEvents(this.calibrator.accept(clean), events);
@@ -253,6 +255,13 @@ export class MoveDetector {
     return isJumping(m, this.effectiveConfig) === true;
   }
 
+  /** Non-gating Vrikshasana guidance. Only for the active standing vrikshasana hold. */
+  private isFootNearKneeNow(m: Measurements, calibrating: boolean): boolean {
+    if (calibrating || this.profile === undefined || this.mode !== 'standing') return false;
+    if (this.holdOpts?.moveId !== 'vrikshasana') return false;
+    return isFootNearKnee(m, this.effectiveConfig, this.holdOpts.supportAid === true);
+  }
+
   private holdGraceMs(): number {
     return this.holdOpts?.supportAid === true
       ? this.effectiveConfig.hold.supportedGraceMs
@@ -263,15 +272,38 @@ export class MoveDetector {
   private smooth(m: Measurements, now: number, graceMs: number): Measurements {
     const s = (id: string, value: number | undefined): number | undefined =>
       this.smoother.update(id, value, now, graceMs);
+    const sides = (id: string, v: SideValues): SideValues => ({
+      left: s(`${id}.left`, v.left),
+      right: s(`${id}.right`, v.right),
+    });
+    const foot = (id: string, f: FootPlacement): FootPlacement => ({
+      calfDistance: s(`${id}.calfDistance`, f.calfDistance),
+      thighDistance: s(`${id}.thighDistance`, f.thighDistance),
+      ankleKneeHeight: s(`${id}.ankleKneeHeight`, f.ankleKneeHeight),
+      heelToAnkle: s(`${id}.heelToAnkle`, f.heelToAnkle),
+      toeHeight: s(`${id}.toeHeight`, f.toeHeight),
+      heelLift: s(`${id}.heelLift`, f.heelLift),
+    });
     return {
       ...m,
       kneeLeft: s('kneeLeft', m.kneeLeft),
       kneeRight: s('kneeRight', m.kneeRight),
       elbowLeft: s('elbowLeft', m.elbowLeft),
       elbowRight: s('elbowRight', m.elbowRight),
+      hipFlexionLeft: s('hipFlexionLeft', m.hipFlexionLeft),
+      hipFlexionRight: s('hipFlexionRight', m.hipFlexionRight),
+      shoulderLeft: s('shoulderLeft', m.shoulderLeft),
+      shoulderRight: s('shoulderRight', m.shoulderRight),
       hipRise: s('hipRise', m.hipRise),
+      torsoShift: s('torsoShift', m.torsoShift),
       wristDistance: s('wristDistance', m.wristDistance),
-      chestBand: { left: s('chestBand.left', m.chestBand.left), right: s('chestBand.right', m.chestBand.right) },
+      chestBand: sides('chestBand', m.chestBand),
+      wristHeight: sides('wristHeight', m.wristHeight),
+      wristBelowHip: sides('wristBelowHip', m.wristBelowHip),
+      footPlacement: {
+        left: foot('footPlacement.left', m.footPlacement.left),
+        right: foot('footPlacement.right', m.footPlacement.right),
+      },
     };
   }
 }

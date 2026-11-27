@@ -10,6 +10,12 @@ export const COORDINATE_DECIMALS = 5;
 /** Decimal places kept for frame timestamps, in milliseconds. */
 export const TIMESTAMP_DECIMALS = 3;
 
+/** Longest notes text a fixture may carry, in characters. */
+export const MAX_NOTES_LENGTH = 500;
+
+/** Smallest Hold_Target a replay block may carry, in milliseconds. */
+const MIN_TARGET_MS = 1000;
+
 /** Numbers in one landmark entry: x, y, z, visibility. */
 const LANDMARK_TUPLE_LENGTH = 4;
 
@@ -47,8 +53,14 @@ export interface FixtureFrame {
   world?: readonly FixtureLandmark[];
 }
 
+/** Rep counts per side. For side-dodge the side is the direction. */
+export interface FixturePerSide {
+  left: number;
+  right: number;
+}
+
 export type FixtureExpected =
-  | { kind: 'reps'; count: number }
+  | { kind: 'reps'; count: number; perSide?: FixturePerSide }
   | {
       kind: 'hold';
       result: 'complete' | 'broken';
@@ -115,8 +127,13 @@ function serializeFrame(frame: FixtureFrame): string {
 
 function orderedExpected(expected: FixtureExpected): unknown {
   switch (expected.kind) {
-    case 'reps':
-      return { kind: expected.kind, count: expected.count };
+    case 'reps': {
+      const out: Record<string, unknown> = { kind: expected.kind, count: expected.count };
+      if (expected.perSide !== undefined) {
+        out.perSide = { left: expected.perSide.left, right: expected.perSide.right };
+      }
+      return out;
+    }
     case 'hold':
       return {
         kind: expected.kind,
@@ -154,7 +171,7 @@ export function serializeFixture(fixture: Fixture): string {
     ['expected', orderedExpected(fixture.expected)],
   ];
   if (fixture.replay !== undefined) top.push(['replay', orderedReplay(fixture.replay)]);
-  if (fixture.notes !== undefined) top.push(['notes', fixture.notes]);
+  if (fixture.notes !== undefined && fixture.notes !== '') top.push(['notes', fixture.notes]);
   top.push(['neutralSegmentEnd', fixture.neutralSegmentEnd]);
 
   for (const [key, value] of top) {
@@ -261,7 +278,18 @@ function parseExpected(v: unknown): FixtureExpected {
   const rec = requireRecord(v, 'expected');
   const kind = requireOneOf(rec.kind, ['reps', 'hold', 'guidance'] as const, 'expected.kind');
   if (kind === 'reps') {
-    return { kind, count: requireCount(rec.count, 'expected.count') };
+    const count = requireCount(rec.count, 'expected.count');
+    if (rec.perSide === undefined) return { kind, count };
+    const sides = requireRecord(rec.perSide, 'expected.perSide');
+    const left = requireCount(sides.left, 'expected.perSide.left');
+    const right = requireCount(sides.right, 'expected.perSide.right');
+    if (left + right !== count) {
+      return fail(
+        'expected.perSide',
+        `expected.perSide counts add up to ${left + right}, but expected.count is ${count}`,
+      );
+    }
+    return { kind, count, perSide: { left, right } };
   }
   if (kind === 'hold') {
     return {
@@ -294,7 +322,12 @@ function parseReplay(v: unknown): FixtureReplay {
   }
   if (rec.targetMs !== undefined) {
     const target = requireFinite(rec.targetMs, 'replay.targetMs');
-    if (target <= 0) return fail('replay.targetMs', 'replay.targetMs must be above 0');
+    if (!Number.isInteger(target) || target < MIN_TARGET_MS) {
+      return fail(
+        'replay.targetMs',
+        `replay.targetMs must be a whole number of at least ${MIN_TARGET_MS}`,
+      );
+    }
     out.targetMs = target;
   }
   return out;
@@ -315,7 +348,10 @@ function parseFixtureValue(raw: unknown): Fixture {
   let notes: string | undefined;
   if (rec.notes !== undefined) {
     if (typeof rec.notes !== 'string') return fail('notes', 'notes must be text');
-    notes = rec.notes;
+    if (rec.notes.length > MAX_NOTES_LENGTH) {
+      return fail('notes', `notes must be at most ${MAX_NOTES_LENGTH} characters`);
+    }
+    if (rec.notes !== '') notes = rec.notes;
   }
 
   if (!Array.isArray(rec.frames) || rec.frames.length === 0) {

@@ -127,9 +127,9 @@ export class HoldTracker {
     const evaluate = this.evaluators[this.opts.moveId];
     if (evaluate === undefined) return false;
     const tolerance = this.state === 'holding' ? 'keep' : 'entry';
-    const result = evaluate(measurements, this.config, tolerance, this.opts.supportAid === true);
-    if (!result.valid) return false;
     const wanted = this.opts.side ?? this.side;
+    const result = evaluate(measurements, this.config, tolerance, this.opts.supportAid === true, wanted);
+    if (!result.valid) return false;
     if (wanted !== undefined && result.side !== undefined && result.side !== wanted) return false;
     if (this.state === 'seeking' && result.side !== undefined) this.side = result.side;
     return true;

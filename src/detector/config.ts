@@ -87,7 +87,12 @@ export interface HoldThresholds {
 
 /** Pranamasana pose tolerances. */
 export interface PranamasanaThresholds {
-  /** Largest wrist-to-wrist distance. Unit: Shoulder_Width_Units. */
+  /**
+   * Largest wrist-to-wrist distance. Unit: Shoulder_Width_Units.
+   * Default entry 0.6, keep 0.8. A missed Pranamasana is worse for players than a rare
+   * crossed-arms false hold. Tuned at checkpoint 6 from four fixtures of one body;
+   * recheck with more bodies.
+   */
   readonly palmsTogether: TolerancePair;
   /** Lowest allowed wrist position in the chest band, as a fraction of shoulder-to-hip distance. Unit: fraction. */
   readonly chestBandLo: TolerancePair;
@@ -97,6 +102,105 @@ export interface PranamasanaThresholds {
   readonly elbowMin: TolerancePair;
   /** Largest elbow angle. Unit: degrees. */
   readonly elbowMax: TolerancePair;
+}
+
+/** Ashva vadivu (lunge) knee angles. Each side is counted on its own knee. */
+export interface LungeThresholds {
+  /** The working knee angle must fall below this. Unit: degrees. */
+  readonly bentDeg: number;
+  /** The working knee angle must rise above this to finish the rep. Unit: degrees. */
+  readonly straightDeg: number;
+}
+
+/** Gentle Kalari leg swing. Hip flexion is 0 when upright and grows as the thigh rises. */
+export interface SwingThresholds {
+  /** Hip flexion above this reaches the swing. A higher swing counts the same. Unit: degrees (hip flexion). */
+  readonly forwardDeg: number;
+  /** Hip flexion below this ends the swing. Unit: degrees (hip flexion). */
+  readonly restDeg: number;
+  /** Knee angle above this counts as a straight leg. Unit: degrees (knee angle). */
+  readonly straightLegDeg: number;
+}
+
+/** Side dodge, measured on the torso shift. */
+export interface DodgeThresholds {
+  /** Torso shift above this starts a dodge. Unit: Shoulder_Width_Units. */
+  readonly shiftSwu: number;
+  /** Torso shift below this is back at the centre. Unit: Shoulder_Width_Units. */
+  readonly centreSwu: number;
+  /** Torso shift is clamped to this before it is compared. Unit: Shoulder_Width_Units. */
+  readonly limitSwu: number;
+}
+
+/** Hasta Uttanasana pose tolerances. */
+export interface HastaUttanasanaThresholds {
+  /** Smallest shoulder angle (hip, shoulder, elbow) that counts as arms overhead. Unit: degrees. */
+  readonly overheadDeg: TolerancePair;
+}
+
+/** Standing forward bend pose tolerances. */
+export interface ForwardBendThresholds {
+  /**
+   * Smallest hip flexion (0 when upright). Bent knees are always accepted, so this is the only depth value.
+   * Unit: degrees (hip flexion). Entry 70, keep 55 equals a raw hip angle below 110 and 125.
+   */
+  readonly minFlexionDeg: TolerancePair;
+}
+
+/** Virabhadrasana II tolerances that can differ when a Support_Aid is declared. */
+export interface VirabhadraTolerances {
+  /** Smallest front knee angle. Unit: degrees. */
+  readonly frontKneeMin: TolerancePair;
+  /** Largest front knee angle. A partial bend is enough. Unit: degrees. */
+  readonly frontKneeMax: TolerancePair;
+  /** Back knee angle above this counts as a straight leg. Unit: degrees. */
+  readonly backLegStraightDeg: number;
+  /** Largest wrist distance from its own shoulder height. Unit: Shoulder_Width_Units. */
+  readonly armHorizontalTolSwu: TolerancePair;
+  /** Smallest shoulder angle for abducted arms. Unit: degrees. */
+  readonly abductMin: TolerancePair;
+  /** Largest shoulder angle for abducted arms. Unit: degrees. */
+  readonly abductMax: TolerancePair;
+}
+
+/** Virabhadrasana II pose tolerances, with the supported variant. */
+export interface VirabhadraThresholds extends VirabhadraTolerances {
+  /** Values used when a Support_Aid is declared. Never narrower than the normal values. */
+  readonly supported: VirabhadraTolerances;
+}
+
+/** Vrikshasana kickstand alternative (heel resting against the standing ankle, toe on the floor). */
+export interface KickstandTolerances {
+  /** Largest distance from the lifted heel to the standing ankle. Unit: Shoulder_Width_Units. */
+  readonly heelTolSwu: TolerancePair;
+  /** Largest height difference between the lifted toe and the standing toe. Unit: Shoulder_Width_Units. */
+  readonly toeTolSwu: TolerancePair;
+  /** Smallest height of the lifted heel above the standing heel. Unit: Shoulder_Width_Units. */
+  readonly liftSwu: TolerancePair;
+}
+
+/** Vrikshasana tolerances that can differ when a Support_Aid is declared. */
+export interface VrikshasanaTolerances {
+  /** Largest distance from the lifted ankle to the standing calf or inner-thigh segment. Unit: Shoulder_Width_Units. */
+  readonly footTolSwu: TolerancePair;
+  /** Smallest lifted knee angle. Unit: degrees. */
+  readonly liftedKneeMin: TolerancePair;
+  /** Largest lifted knee angle. Unit: degrees. */
+  readonly liftedKneeMax: TolerancePair;
+  /** The kickstand alternative. */
+  readonly kickstand: KickstandTolerances;
+}
+
+/** Vrikshasana pose tolerances, with the supported variant. */
+export interface VrikshasanaThresholds extends VrikshasanaTolerances {
+  /**
+   * Knee-exclusion band. A lifted ankle whose height is within this distance of the standing knee is
+   * invalid. Entry is the wider band. The supported variant never narrows it, so it has no supported value.
+   * Unit: Shoulder_Width_Units.
+   */
+  readonly kneeBandSwu: TolerancePair;
+  /** Values used when a Support_Aid is declared. Never narrower than the normal values. */
+  readonly supported: VrikshasanaTolerances;
 }
 
 /** Framing guidance. */
@@ -145,9 +249,16 @@ export interface ThresholdConfig {
   readonly hysteresis: HysteresisThresholds;
   readonly rep: RepThresholds;
   readonly squat: SquatThresholds;
+  readonly lunge: LungeThresholds;
+  readonly swing: SwingThresholds;
+  readonly dodge: DodgeThresholds;
   readonly arm: ArmThresholds;
   readonly hold: HoldThresholds;
   readonly pranamasana: PranamasanaThresholds;
+  readonly hastaUttanasana: HastaUttanasanaThresholds;
+  readonly forwardBend: ForwardBendThresholds;
+  readonly virabhadra: VirabhadraThresholds;
+  readonly vrikshasana: VrikshasanaThresholds;
   readonly framing: FramingThresholds;
   readonly safety: SafetyThresholds;
   readonly calibration: CalibrationThresholds;
@@ -175,6 +286,9 @@ const DEFAULTS: ThresholdConfig = {
   hysteresis: { marginDeg: 10, marginSwu: 0.08 },
   rep: { minDurationMs: 400, graceMs: 800 },
   squat: { bentDeg: 135, straightDeg: 160 },
+  lunge: { bentDeg: 130, straightDeg: 160 },
+  swing: { forwardDeg: 30, restDeg: 15, straightLegDeg: 160 },
+  dodge: { shiftSwu: 0.5, centreSwu: 0.2, limitSwu: 1.2 },
   arm: { straightDeg: 150 },
   hold: {
     graceMs: 800,
@@ -189,11 +303,50 @@ const DEFAULTS: ThresholdConfig = {
     },
   },
   pranamasana: {
-    palmsTogether: { entry: 0.35, keep: 0.6 },
+    palmsTogether: { entry: 0.6, keep: 0.8 },
     chestBandLo: { entry: 0.1, keep: 0 },
     chestBandHi: { entry: 0.5, keep: 0.65 },
     elbowMin: { entry: 30, keep: 20 },
     elbowMax: { entry: 110, keep: 130 },
+  },
+  hastaUttanasana: { overheadDeg: { entry: 130, keep: 115 } },
+  forwardBend: { minFlexionDeg: { entry: 70, keep: 55 } },
+  virabhadra: {
+    frontKneeMin: { entry: 100, keep: 90 },
+    frontKneeMax: { entry: 135, keep: 145 },
+    backLegStraightDeg: 160,
+    armHorizontalTolSwu: { entry: 0.25, keep: 0.4 },
+    abductMin: { entry: 70, keep: 60 },
+    abductMax: { entry: 120, keep: 130 },
+    supported: {
+      frontKneeMin: { entry: 90, keep: 80 },
+      frontKneeMax: { entry: 140, keep: 145 },
+      backLegStraightDeg: 155,
+      armHorizontalTolSwu: { entry: 0.35, keep: 0.5 },
+      abductMin: { entry: 60, keep: 50 },
+      abductMax: { entry: 130, keep: 140 },
+    },
+  },
+  vrikshasana: {
+    footTolSwu: { entry: 0.3, keep: 0.45 },
+    kneeBandSwu: { entry: 0.25, keep: 0.2 },
+    liftedKneeMin: { entry: 30, keep: 20 },
+    liftedKneeMax: { entry: 130, keep: 145 },
+    kickstand: {
+      heelTolSwu: { entry: 0.3, keep: 0.45 },
+      toeTolSwu: { entry: 0.2, keep: 0.3 },
+      liftSwu: { entry: 0.15, keep: 0.1 },
+    },
+    supported: {
+      footTolSwu: { entry: 0.4, keep: 0.55 },
+      liftedKneeMin: { entry: 20, keep: 10 },
+      liftedKneeMax: { entry: 145, keep: 155 },
+      kickstand: {
+        heelTolSwu: { entry: 0.4, keep: 0.55 },
+        toeTolSwu: { entry: 0.3, keep: 0.4 },
+        liftSwu: { entry: 0.1, keep: 0.05 },
+      },
+    },
   },
   framing: {
     inViewMinFraction: 0.8,
@@ -241,6 +394,10 @@ function pairMeta(path: string, unit: ConfigUnit, min: number, max: number): Con
   return [meta(`${path}.entry`, unit, min, max), meta(`${path}.keep`, unit, min, max)];
 }
 
+/** Path prefixes of a tolerance set: the normal values and the supported variant. */
+const VIRABHADRA_PREFIXES = ['virabhadra', 'virabhadra.supported'] as const;
+const VRIKSHASANA_PREFIXES = ['vrikshasana', 'vrikshasana.supported'] as const;
+
 const HOLD_MOVES: readonly HoldMoveId[] = Object.keys(DEFAULTS.hold.targetMs) as HoldMoveId[];
 
 /** Valid range for every numeric key in the configuration. Property tests generate overrides from this table. */
@@ -257,6 +414,14 @@ export const CONFIG_METADATA: readonly ConfigMetadata[] = Object.freeze([
   meta('rep.graceMs', 'ms', 100, 10000),
   meta('squat.bentDeg', 'deg', 60, MAX_DEG),
   meta('squat.straightDeg', 'deg', 60, MAX_DEG),
+  meta('lunge.bentDeg', 'deg', 60, MAX_DEG),
+  meta('lunge.straightDeg', 'deg', 60, MAX_DEG),
+  meta('swing.forwardDeg', 'deg', 0, MAX_DEG),
+  meta('swing.restDeg', 'deg', 0, MAX_DEG),
+  meta('swing.straightLegDeg', 'deg', 60, MAX_DEG),
+  meta('dodge.shiftSwu', 'swu', 0, MAX_SWU),
+  meta('dodge.centreSwu', 'swu', 0, MAX_SWU),
+  meta('dodge.limitSwu', 'swu', 0, MAX_SWU),
   meta('arm.straightDeg', 'deg', 90, MAX_DEG),
   meta('hold.graceMs', 'ms', 0, 10000),
   meta('hold.supportedGraceMs', 'ms', 0, 10000),
@@ -267,6 +432,25 @@ export const CONFIG_METADATA: readonly ConfigMetadata[] = Object.freeze([
   ...pairMeta('pranamasana.chestBandHi', 'fraction', -1, 2),
   ...pairMeta('pranamasana.elbowMin', 'deg', 0, MAX_DEG),
   ...pairMeta('pranamasana.elbowMax', 'deg', 0, MAX_DEG),
+  ...pairMeta('hastaUttanasana.overheadDeg', 'deg', 0, MAX_DEG),
+  ...pairMeta('forwardBend.minFlexionDeg', 'deg', 0, MAX_DEG),
+  ...VIRABHADRA_PREFIXES.flatMap((p) => [
+    ...pairMeta(`${p}.frontKneeMin`, 'deg', 0, MAX_DEG),
+    ...pairMeta(`${p}.frontKneeMax`, 'deg', 0, MAX_DEG),
+    meta(`${p}.backLegStraightDeg`, 'deg', 60, MAX_DEG),
+    ...pairMeta(`${p}.armHorizontalTolSwu`, 'swu', 0, MAX_SWU),
+    ...pairMeta(`${p}.abductMin`, 'deg', 0, MAX_DEG),
+    ...pairMeta(`${p}.abductMax`, 'deg', 0, MAX_DEG),
+  ]),
+  ...pairMeta('vrikshasana.kneeBandSwu', 'swu', 0, MAX_SWU),
+  ...VRIKSHASANA_PREFIXES.flatMap((p) => [
+    ...pairMeta(`${p}.footTolSwu`, 'swu', 0, MAX_SWU),
+    ...pairMeta(`${p}.liftedKneeMin`, 'deg', 0, MAX_DEG),
+    ...pairMeta(`${p}.liftedKneeMax`, 'deg', 0, MAX_DEG),
+    ...pairMeta(`${p}.kickstand.heelTolSwu`, 'swu', 0, MAX_SWU),
+    ...pairMeta(`${p}.kickstand.toeTolSwu`, 'swu', 0, MAX_SWU),
+    ...pairMeta(`${p}.kickstand.liftSwu`, 'swu', 0, MAX_SWU),
+  ]),
   meta('framing.inViewMinFraction', 'fraction', 0, 1),
   meta('framing.tooCloseFraction.standing', 'fraction', 0, 1),
   meta('framing.tooCloseFraction.seated', 'fraction', 0, 1),
@@ -300,9 +484,68 @@ function entryKeepRule(path: string, limit: 'min' | 'max'): PairRule {
   return { kind: 'entryKeep', entry: `${path}.entry`, keep: `${path}.keep`, limit };
 }
 
+function supportedRule(path: string, supportedPath: string, limit: 'min' | 'max'): PairRule[] {
+  return (['entry', 'keep'] as const).map(
+    (k): PairRule => ({ kind: 'supported', normal: `${path}.${k}`, supported: `${supportedPath}.${k}`, limit }),
+  );
+}
+
+/** Rules for the tolerances of one Virabhadrasana II set (normal or supported). */
+function virabhadraRules(p: string): PairRule[] {
+  return [
+    entryKeepRule(`${p}.frontKneeMin`, 'min'),
+    entryKeepRule(`${p}.frontKneeMax`, 'max'),
+    entryKeepRule(`${p}.armHorizontalTolSwu`, 'max'),
+    entryKeepRule(`${p}.abductMin`, 'min'),
+    entryKeepRule(`${p}.abductMax`, 'max'),
+    { kind: 'order', low: `${p}.frontKneeMin.keep`, high: `${p}.frontKneeMax.keep` },
+    { kind: 'order', low: `${p}.frontKneeMin.entry`, high: `${p}.frontKneeMax.entry` },
+    { kind: 'order', low: `${p}.abductMin.keep`, high: `${p}.abductMax.keep` },
+    { kind: 'order', low: `${p}.abductMin.entry`, high: `${p}.abductMax.entry` },
+    { kind: 'margin', low: `${p}.frontKneeMax.keep`, high: `${p}.backLegStraightDeg`, margin: 'hysteresis.marginDeg' },
+  ];
+}
+
+/** Rules for the tolerances of one Vrikshasana set (normal or supported). */
+function vrikshasanaRules(p: string): PairRule[] {
+  return [
+    entryKeepRule(`${p}.footTolSwu`, 'max'),
+    entryKeepRule(`${p}.liftedKneeMin`, 'min'),
+    entryKeepRule(`${p}.liftedKneeMax`, 'max'),
+    entryKeepRule(`${p}.kickstand.heelTolSwu`, 'max'),
+    entryKeepRule(`${p}.kickstand.toeTolSwu`, 'max'),
+    entryKeepRule(`${p}.kickstand.liftSwu`, 'min'),
+    { kind: 'order', low: `${p}.liftedKneeMin.keep`, high: `${p}.liftedKneeMax.keep` },
+    { kind: 'order', low: `${p}.liftedKneeMin.entry`, high: `${p}.liftedKneeMax.entry` },
+  ];
+}
+
 /** Pair rules for the keys above. Later phases append their rules. */
 export const CONFIG_PAIR_RULES: readonly PairRule[] = Object.freeze([
   { kind: 'margin', low: 'squat.bentDeg', high: 'squat.straightDeg', margin: 'hysteresis.marginDeg' },
+  { kind: 'margin', low: 'lunge.bentDeg', high: 'lunge.straightDeg', margin: 'hysteresis.marginDeg' },
+  { kind: 'margin', low: 'swing.restDeg', high: 'swing.forwardDeg', margin: 'hysteresis.marginDeg' },
+  { kind: 'margin', low: 'dodge.centreSwu', high: 'dodge.shiftSwu', margin: 'hysteresis.marginSwu' },
+  { kind: 'order', low: 'dodge.shiftSwu', high: 'dodge.limitSwu' },
+  entryKeepRule('hastaUttanasana.overheadDeg', 'min'),
+  entryKeepRule('forwardBend.minFlexionDeg', 'min'),
+  entryKeepRule('vrikshasana.kneeBandSwu', 'min'),
+  ...virabhadraRules('virabhadra'),
+  ...virabhadraRules('virabhadra.supported'),
+  ...supportedRule('virabhadra.frontKneeMin', 'virabhadra.supported.frontKneeMin', 'min'),
+  ...supportedRule('virabhadra.frontKneeMax', 'virabhadra.supported.frontKneeMax', 'max'),
+  ...supportedRule('virabhadra.armHorizontalTolSwu', 'virabhadra.supported.armHorizontalTolSwu', 'max'),
+  ...supportedRule('virabhadra.abductMin', 'virabhadra.supported.abductMin', 'min'),
+  ...supportedRule('virabhadra.abductMax', 'virabhadra.supported.abductMax', 'max'),
+  { kind: 'supported', normal: 'virabhadra.backLegStraightDeg', supported: 'virabhadra.supported.backLegStraightDeg', limit: 'min' },
+  ...vrikshasanaRules('vrikshasana'),
+  ...vrikshasanaRules('vrikshasana.supported'),
+  ...supportedRule('vrikshasana.footTolSwu', 'vrikshasana.supported.footTolSwu', 'max'),
+  ...supportedRule('vrikshasana.liftedKneeMin', 'vrikshasana.supported.liftedKneeMin', 'min'),
+  ...supportedRule('vrikshasana.liftedKneeMax', 'vrikshasana.supported.liftedKneeMax', 'max'),
+  ...supportedRule('vrikshasana.kickstand.heelTolSwu', 'vrikshasana.supported.kickstand.heelTolSwu', 'max'),
+  ...supportedRule('vrikshasana.kickstand.toeTolSwu', 'vrikshasana.supported.kickstand.toeTolSwu', 'max'),
+  ...supportedRule('vrikshasana.kickstand.liftSwu', 'vrikshasana.supported.kickstand.liftSwu', 'min'),
   { kind: 'supported', normal: 'hold.graceMs', supported: 'hold.supportedGraceMs', limit: 'max' },
   { kind: 'order', low: 'calibration.minAngleDeg', high: 'calibration.maxAngleDeg' },
   entryKeepRule('pranamasana.palmsTogether', 'max'),

@@ -59,6 +59,15 @@ export function distance(a: Vec3, b: Vec3): number {
   return length(sub(a, b));
 }
 
+/** Shortest distance from point `p` to the segment `a`-`b`. A zero-length segment is the point `a`. */
+export function distanceToSegment(p: Vec3, a: Vec3, b: Vec3): number {
+  const ab = sub(b, a);
+  const lenSq = dot(ab, ab);
+  if (lenSq === 0) return distance(p, a);
+  const t = Math.min(1, Math.max(0, dot(sub(p, a), ab) / lenSq));
+  return distance(p, add(a, scale(ab, t)));
+}
+
 /**
  * Interior angle at `b` between arms b->a and b->c, in degrees, range [0, 180].
  * Returns undefined when either arm has length at most `minArm`

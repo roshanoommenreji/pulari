@@ -28,11 +28,16 @@ A fixture holds landmark numbers only. It has no video, no image data, and no fi
 | `formatVersion` | Always `1`. |
 | `moveId` | One of the nine Move_Ids. |
 | `playMode` | `standing` or `seated`. |
-| `expected` | `{kind:"reps", count}`, `{kind:"hold", result:"complete"\|"broken", completeCount, brokenCount}` or `{kind:"guidance", events:[{kind}]}`. |
-| `replay` | Optional. `supportAid`, `side` and `targetMs` passed to `startHold`. |
-| `notes` | Optional text. |
+| `expected` | `{kind:"reps", count, perSide?}`, `{kind:"hold", result:"complete"\|"broken", completeCount, brokenCount}` or `{kind:"guidance", events:[{kind}]}`. |
+| `expected.perSide` | Optional, on `reps` only (ashva-vadivu, kalari-leg-swing, side-dodge). `{"left":n,"right":n}`, whole numbers from 0 whose sum equals `count`. For side-dodge the side is the direction. |
+| `replay` | Optional, for hold moves. Passed to `startHold`. Each key is written only when set: `side` (`"left"` or `"right"`, sided holds), `supportAid` (boolean, balance poses) and `targetMs` (whole number of at least 1000). |
+| `notes` | Optional free text, at most 500 characters. Omitted when empty. Not an identity field: never put a name in it. |
 | `neutralSegmentEnd` | Index of the first move frame, a whole number from 1 to the frame count. Frames before it are the neutral segment used for calibration. |
 | `frames` | Ordered list. `t` is the timestamp in ms, `w` and `h` the image size in pixels, `image` 33 landmarks `[x, y, z, visibility]` (normalised, unmirrored), `world` an optional 33 landmarks in metres. |
+
+## Convention: a hold that must not start
+
+A hold fixture with `completeCount` 0 and `brokenCount` 0 means no hold may start (for example a pranamasana take with crossed arms; put "crossed" in `notes`). The acceptance test then asserts zero `hold-progress`, `hold-complete` and `hold-broken` events. `result` is required by the format, so write `"broken"`; it is ignored for these fixtures.
 
 ## Layout and rounding
 
@@ -42,4 +47,4 @@ A fixture holds landmark numbers only. It has no video, no image data, and no fi
 
 ## Errors
 
-`parseFixture` never throws. It returns `{ok:false, error:{field, message}}` for bad JSON (`field` is `$`), a missing or invalid field, a frame without 33 image landmarks, an invalid image size, or a `neutralSegmentEnd` that is missing, not a whole number, or outside 1 to the frame count.
+`parseFixture` never throws. It returns `{ok:false, error:{field, message}}` for bad JSON (`field` is `$`), a missing or invalid field, a frame without 33 image landmarks, an invalid image size, a bad `replay.side`, `replay.supportAid` or `replay.targetMs`, an invalid `expected.perSide` (negative or fractional count, or a sum that differs from `count`), `notes` that are not text or are over 500 characters, or a `neutralSegmentEnd` that is missing, not a whole number, or outside 1 to the frame count.

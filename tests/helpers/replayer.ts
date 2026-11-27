@@ -39,6 +39,19 @@ export function isHoldMove(moveId: string): moveId is HoldMoveId {
   return HOLD_MOVES.includes(moveId);
 }
 
+/**
+ * Builds the `startHold` options for a hold fixture (22.13). Passes the replay
+ * block's side, supportAid and targetMs, each only when present.
+ */
+export function buildHoldOptions(fixture: Fixture, moveId: HoldMoveId): HoldStartOptions {
+  const opts: HoldStartOptions = { moveId };
+  const replay = fixture.replay;
+  if (replay?.side !== undefined) opts.side = replay.side;
+  if (replay?.supportAid !== undefined) opts.supportAid = replay.supportAid;
+  if (replay?.targetMs !== undefined) opts.targetMs = replay.targetMs;
+  return opts;
+}
+
 function toPoseFrame(frame: FixtureFrame): PoseFrame {
   const toLandmarks = (list: NonNullable<FixtureFrame['world']>) =>
     list.map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
@@ -78,8 +91,7 @@ export function replayFixture(fixture: Fixture, fileName: string): ReplayResult 
   }
 
   if (isHoldMove(fixture.moveId)) {
-    const opts: HoldStartOptions = { moveId: fixture.moveId, ...fixture.replay };
-    detector.startHold(opts);
+    detector.startHold(buildHoldOptions(fixture, fixture.moveId));
   } else {
     detector.setActiveMove(fixture.moveId as RepMoveId);
   }

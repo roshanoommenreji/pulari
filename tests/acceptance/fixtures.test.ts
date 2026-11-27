@@ -14,6 +14,7 @@ import { SUPPORTED_MOVES } from '../../src/detector/detector';
 import { parseFixture } from '../../src/detector/fixture';
 import type { Fixture, FixtureExpected } from '../../src/detector/fixture';
 import type { DetectorEvent, GuidanceKind, MoveId } from '../../src/detector/types';
+import { isCrossedArms, isFootOnKnee, isIncompleteOrJittery, isNoHold } from '../helpers/classify';
 import { replayFixture } from '../helpers/replayer';
 
 const POSES_DIR = fileURLToPath(new URL('../../fixtures/poses/', import.meta.url));
@@ -104,12 +105,25 @@ if (loaded.length > 0) {
       if (expected.kind === 'reps') {
         // 22.2, 22.6: exact count. An incomplete or jittery movement has 0 or a lower exact count.
         expect(count(moveEvents, 'rep-completed'), `${file} rep-completed count`).toBe(expected.count);
+        if (expected.perSide !== undefined) {
+          // 22.14: exact rep-completed count for each side.
+          for (const side of ['left', 'right'] as const) {
+            const n = moveEvents.filter((e) => e.type === 'rep-completed' && e.side === side).length;
+            expect(n, `${file} rep-completed count for side ${side}`).toBe(expected.perSide[side]);
+          }
+        }
       } else if (expected.kind === 'hold') {
         // 22.3, 22.7: final outcome and exact counts.
-        expect(holdOutcome(moveEvents), `${file} hold outcome`).toBe(expected.result);
+        if (isNoHold(fixture)) {
+          // No hold at all: no progress, completion or break event.
+          expect(count(moveEvents, 'hold-progress'), `${file} hold-progress count`).toBe(0);
+          expect(holdOutcome(moveEvents), `${file} hold outcome`).toBe('none');
+        } else {
+          expect(holdOutcome(moveEvents), `${file} hold outcome`).toBe(expected.result);
+        }
         expect(count(moveEvents, 'hold-complete'), `${file} hold-complete count`).toBe(expected.completeCount);
         expect(count(moveEvents, 'hold-broken'), `${file} hold-broken count`).toBe(expected.brokenCount);
-        if (fixture.moveId === 'vrikshasana' && /knee/i.test(fixture.notes ?? '')) {
+        if (isFootOnKnee(fixture)) {
           expect(expected.result, `${file} foot-on-knee must not complete`).not.toBe('complete');
         }
       } else {
@@ -141,17 +155,31 @@ const categories: Category[] = [
   })),
   {
     label: 'an incomplete or jittery rep movement (rep fixture with notes mentioning "incomplete" or "jitter")',
-    covered: fixtures.some(
-      (f) => f.fixture.expected.kind === 'reps' && /incomplete|jitter/i.test(f.fixture.notes ?? ''),
-    ),
+    covered: fixtures.some((f) => isIncompleteOrJittery(f.fixture)),
   },
   {
     label: 'vrikshasana with the foot on the knee (notes mentioning "knee", or a foot-near-knee guidance fixture)',
-    covered: fixtures.some(
-      (f) =>
-        f.fixture.moveId === 'vrikshasana' &&
-        (/knee/i.test(f.fixture.notes ?? '') || guidanceKinds(f.fixture.expected).includes('foot-near-knee')),
-    ),
+    covered: fixtures.some((f) => isFootOnKnee(f.fixture)),
+  },
+  {
+    label: 'a sided hold fixture (replay.side set)',
+    covered: fixtures.some((f) => f.fixture.expected.kind === 'hold' && f.fixture.replay?.side !== undefined),
+  },
+  {
+    label: 'a hold fixture with a support aid (replay.supportAid true)',
+    covered: fixtures.some((f) => f.fixture.replay?.supportAid === true),
+  },
+  {
+    label: 'a hold fixture with a custom target (replay.targetMs set)',
+    covered: fixtures.some((f) => f.fixture.expected.kind === 'hold' && f.fixture.replay?.targetMs !== undefined),
+  },
+  {
+    label: 'a rep fixture with per-side counts (expected.perSide set)',
+    covered: fixtures.some((f) => f.fixture.expected.kind === 'reps' && f.fixture.expected.perSide !== undefined),
+  },
+  {
+    label: 'a pranamasana crossed-arms fixture (no hold started: counts 0 and 0, notes mention "crossed")',
+    covered: fixtures.some((f) => isCrossedArms(f.fixture)),
   },
   ...ALL_GUIDANCE.map((kind) => ({
     label: `a guidance fixture for ${kind}`,

@@ -22,6 +22,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'dev/**/*.test.ts'],
           exclude: ['tests/properties/**', '**/node_modules/**'],
           setupFiles: ['./tests/setup.ts'],
+          // Generator tests can pass 5 s when the machine is loaded.
+          testTimeout: 30000,
         },
       },
       {

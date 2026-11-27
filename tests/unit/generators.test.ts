@@ -8,7 +8,17 @@ describe('generators', () => {
   it('buildRepSequence never throws for a plan the arbitrary produces', () => {
     const configs = [
       undefined,
-      resolveConfig({ hysteresis: { marginDeg: 45 }, squat: { bentDeg: 100, straightDeg: 150 } }),
+      // A 45 degree margin also needs room in the other angle pairs.
+      resolveConfig({
+        hysteresis: { marginDeg: 45 },
+        squat: { bentDeg: 100, straightDeg: 150 },
+        lunge: { bentDeg: 100, straightDeg: 150 },
+        swing: { restDeg: 10, forwardDeg: 60 },
+        virabhadra: {
+          frontKneeMax: { entry: 100, keep: 110 },
+          supported: { frontKneeMax: { entry: 100, keep: 110 } },
+        },
+      }),
       resolveConfig({ hysteresis: { marginDeg: 0 }, squat: { bentDeg: 90, straightDeg: 175 } }),
       resolveConfig({ squat: { bentDeg: 60, straightDeg: 105 }, rep: { minDurationMs: 100 } }),
     ];

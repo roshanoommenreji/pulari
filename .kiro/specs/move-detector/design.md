@@ -226,7 +226,7 @@ Required sets:
 | Standing | virabhadrasana-ii | nose, shoulders, elbows, wrists, hips, knees, ankles |
 | Standing | vrikshasana | the above plus heels and foot indices |
 | Standing | calibration | nose, shoulders, elbows, wrists, hips, knees, ankles |
-| Seated | any move, calibration | nose, shoulders, elbows, wrists, plus hips only in frames where both hips are visible (15.6) |
+| Seated (deferred, not in the standing-only submission) | any move, calibration | nose, shoulders, elbows, wrists, plus hips only in frames where both hips are visible (15.6) |
 
 A landmark is visible when its Visibility_Score is at least `visibility.min`.
 
@@ -298,6 +298,8 @@ Rep events carry the Anatomical_Side of the landmark that caused them. Side-dodg
 
 ### Move definitions: seated rep moves (Requirement 18)
 
+> **Deferred:** seated mode is not part of the standing-only submission. This section and every seated column or row in this document stay as the design for later work and are not implemented in the current plan (tasks 9 and 10 are marked optional).
+
 | Move | Measurement | Enter | Exit |
 |---|---|---|---|
 | gaja-vadivu | `shoulderDrop` | `> seated.leanDropSwu` | `< seated.leanReturnSwu` |
@@ -332,7 +334,7 @@ Rules:
 - An invalid frame in Holding starts the invalid clock if it is not running. When `now - invalidSince > grace`, emit one `hold-broken`, reset the timer and return to Seeking (9.5 to 9.7). A frame arriving after a gap longer than the grace with no accepted frame in between counts as grace exceeded. `tick` applies the same rule when no frames arrive.
 - In Seeking there is nothing to break, so invalid frames emit nothing.
 - Grace is `hold.graceMs` (800) or `hold.supportedGraceMs` (1500) (9.14). Default targets are `hold.targetMs[moveId]`, 10000 for each pose (9.13). `opts.targetMs` overrides (9.15).
-- Sided holds (virabhadrasana-ii, vrikshasana): the evaluator reports the detected side. If `opts.side` is given, only that side is valid. If not, the first valid frame locks the side until the hold completes or breaks, and a frame showing the other side is invalid. To hold both sides, the game calls `startHold` twice (9.13). In seated mode the side is ignored and no side appears in events (18.17).
+- Sided holds (virabhadrasana-ii, vrikshasana): the evaluator reports the detected side. If `opts.side` is given, only that side is valid. If not, the first valid frame locks the side until the hold completes or breaks, and a frame showing the other side is invalid. To hold both sides, the game calls `startHold` twice (9.13). In seated mode the side is ignored and no side appears in events (18.17). Seated mode is deferred (standing-only submission).
 
 ### Pose evaluators
 
@@ -345,6 +347,10 @@ All distances are in Shoulder_Width_Units and all angles in degrees. Each thresh
 | standing-forward-bend | `hipFlexion` of both hips `> forwardBend.minFlexionDeg`, and both wrists below the hip line. No minimum depth and no knee test (12.3, 12.4). | `shoulderDrop > seated.foldSwu` and both wrists below their elbows (18.12). |
 | virabhadrasana-ii | one knee angle in `[frontKneeMin, frontKneeMax]`, the other knee `> backLegStraightDeg`; both wrists within `armHorizontalTolSwu` of own shoulder height; both shoulder angles in `[abductMin, abductMax]`. Side = the bent knee's side. | Arms only (wrist height and shoulder angles), no side (18.13). |
 | vrikshasana | Try each assignment of lifted and standing leg. Valid when the lifted ankle is within `footTolSwu` of the standing calf segment (ankle to knee) or inner-thigh segment (knee to hip); the ankle height is outside the knee-exclusion band (`abs(ankleY - kneeY) / shoulderWidth > kneeBandSwu`); the lifted knee is in `[liftedKneeMin, liftedKneeMax]`. Inside the band the pose is invalid and the `foot-near-knee` guidance is raised. Kickstand alternative: lifted heel within `kickstand.heelTolSwu` of the standing ankle, lifted toe within `kickstand.toeTolSwu` of the standing toe height, lifted heel higher than the standing heel by at least `kickstand.liftSwu`. The kickstand needs no bent-knee check (14.8). If both assignments are valid, the one with the larger ankle height difference wins. Side = standing leg. | Wrists within `palmsTogether`, both wrists above shoulders, shoulder height difference `<= shoulderLevelTolSwu`, no foot test (18.14). |
+
+Pranamasana `palmsTogether` is entry 0.6 and keep 0.8 Shoulder_Width_Units. Rationale: a missed Pranamasana costs the player more than a rare crossed-arms false hold. The value comes from the first four recordings of one body and must be re-checked as more bodies are recorded. The chest band and the elbow range still reject raised or low hands. Crossed arms are separated only by this gate: wrists 0.3 shoulder widths past the midline still pass at 0.6, and hands on opposite shoulders (about 1.0) still fail.
+
+Seated variants in this table are deferred: seated mode is not part of the standing-only submission.
 
 ### Calibrator (Requirement 16)
 
@@ -409,7 +415,10 @@ Illustrative defaults. These are starting points to be tuned against recorded fi
 | framing | `inViewMinFraction`, `tooCloseFraction.standing`, `.seated`, `lowVisibilityMean`, `guidanceDelayMs`, `guidanceRepeatMs` | 0.8, 0.95, 0.95, 0.6, 700, 5000 |
 | safety | `noJumpTolerance` | 0.25 |
 | calibration | `durationMs`, `minFrames`, `timeoutMs`, `stillnessSwu`, `angleMarginDeg`, `minAngleDeg`, `maxAngleDeg` | 2000, 30, 8000, 0.15, 5, 90, 175 |
+| pranamasana | `palmsTogether` (swu, `{ entry, keep }`) | entry 0.6, keep 0.8 |
 | fixture | `coordinateDecimals` is fixed at 5 in the format, not here | |
+
+`pranamasana.palmsTogether` was 0.35 / 0.6 in the first draft. It was tuned at checkpoint 6 (task 6) to entry 0.6, keep 0.8 and the value is final for the first submission. See the rationale under Pose evaluators and Open Issues, item 15.
 
 Seated, supported-hold and pose-shape tolerances follow the same pattern and are listed in `config.ts`. Each pose tolerance is a `{ entry, keep }` pair, with a parallel `supported` object for virabhadrasana-ii and vrikshasana (17.7).
 
@@ -436,7 +445,9 @@ Seated, supported-hold and pose-shape tolerances follow the same pattern and are
 
 - The example above is laid out for reading. The serializer writes each frame object on a single line, as described below.
 - `expected` is one of `{kind:'reps', count}`, `{kind:'hold', result:'complete'|'broken', completeCount, brokenCount}` or `{kind:'guidance', events:[{kind}]}`. This lets the replayer assert exact event counts (22.3) and guidance events (22.8).
-- `replay` is optional and gives the replayer the `startHold` options. It is an extension to the field list in 21.1 (Open Issues, item 5).
+- `replay` is optional and gives the replayer the `startHold` options. It is an extension to the field list in 21.1 (Open Issues, item 5). It is written only for hold moves, with each of `side` (`left` or `right`, sided holds only), `supportAid` (boolean, balance poses only) and `targetMs` (whole number of at least 1000, only when the developer gave one) present only when set. The replayer spreads it into `startHold` (22.13).
+- `expected` of kind `reps` may carry `perSide: { left, right }` (whole numbers from 0) whose sum equals `count`. It is used for ashva-vadivu, kalari-leg-swing and side-dodge (the side of a side-dodge is its direction). The replayer counts `rep-completed` events by `side` and asserts both numbers (21.11, 22.14). The parser rejects a bad `replay` or `perSide` with the field path (21.12). The type change is `{ kind: 'reps'; count: number; perSide?: { left: number; right: number } }`.
+- `notes` is free text of at most 500 characters. It is omitted when empty (21.10). It is not an identity field and the recorder's privacy reminder tells the developer not to put names in it. The acceptance tests currently read keywords in `notes` ("incomplete", "jitter", "knee") to classify categories, so notes are part of the test data and must stay free of names.
 - `neutralSegmentEnd` is the index of the first move frame. It must be a whole number from 1 to `frames.length` (21.9). Frames before it are the Neutral_Segment. The recorder sets it to the number of frames up to and including the frame on which its own detector produced the Calibration_Profile, so the first move frame is the next one (20.14, 20.15). Replaying frames `0 .. neutralSegmentEnd - 1` through a fresh detector therefore always yields a profile. The Neutral_Segment has no fixed duration. Fixtures recorded before this rule (a fixed 2000 ms neutral period) do not satisfy it and must be re-recorded.
 - There is no field for a name or identity, and no image or video data (20.6, 20.12, 21.8).
 - Coordinates are rounded to 5 decimals, timestamps to 3. The serializer writes keys in a fixed order, so the same Fixture always gives the same text (21.5, 21.7).
@@ -476,8 +487,24 @@ A single static page with one script. It uses the Pose_Adapter for frames and `s
 - Cues (`dev/recorder/cues.ts`, 20.22, 20.23): `createCues(ctx: AudioContextLike)` returns `{ countdownTick(), moveStart(), stopped() }`. `AudioContextLike` is the small part of `AudioContext` used (`currentTime`, `createOscillator`, `createGain`, `destination`), so tests pass a fake. A pure helper `countdownBeepSeconds(total)` returns the whole-second marks (3, 2, 1 remaining) at which a beep plays, and is clamped when the countdown is shorter than 3 s. Tones: countdown tick 660 Hz, move start 1320 Hz, stop is two 880 Hz beeps 150 ms apart. Oscillator only, no audio files, no network. The context is created or resumed on the "Start camera" click to satisfy browser autoplay rules.
 - Preview (`dev/recorder/preview.ts`, 20.20, 20.21): `createPreview(video, canvas)`. The `<video>` is the element exposed by the Pose_Adapter (or has the adapter's `MediaStream` as `srcObject`), so there is no second `getUserMedia` call. CSS `transform: scaleX(-1)` on the video and on the canvas mirrors the display. The canvas size follows the video size. `drawLandmarks(frame)` draws the image landmarks and main skeleton connections at `x * width` mapped through the same mirrored transform. The drawing mirrors only its own output (`x → width - x`, or the CSS transform on the canvas), and never writes to the frame, so the recorded landmark data stays unmirrored (25.8).
 - Large text (20.22): the prompt and the countdown number use a font size of about 20vw for the number and 6vw for the prompt, high contrast, readable from 3 m.
-- Labels: Move_Id, Play_Mode, expected rep count (rep moves), expected hold result (hold moves). Default hold counts are `complete → {1, 0}` and `broken → {0, 1}`; the developer can edit the JSON for other counts.
-- It shows a privacy reminder, frame count and duration, a "camera permission denied" message (20.8) and has no name input (20.12). The Fixture is offered as a download (`Blob` + anchor), so the developer saves it into `fixtures/poses/` by hand (20.5).
+- Labels (Recording_Labels): Move_Id, Play_Mode, the expected outcome, and the extra inputs below. Default hold counts are `complete → {1, 0}` and `broken → {0, 1}`, shown as editable number fields (20.31). Seated Play_Mode is deferred, so the Play_Mode selector offers only standing.
+- Fields the recorder sets for the Phase 4 moves (20.29 to 20.33). Each is shown only where it applies and `RecorderState` validates it at `start()`:
+
+  | Input | Shown for | Written to | Validation at start |
+  |---|---|---|---|
+  | Side (left / right) | virabhadrasana-ii, vrikshasana (standing) | `replay.side` | required, error names "side" (20.30) |
+  | Support aid checkbox | virabhadrasana-ii, vrikshasana | `replay.supportAid` | none |
+  | Hold target (ms, optional) | every hold pose | `replay.targetMs` | whole number >= 1000 when given (20.31) |
+  | Hold counts (complete, broken) | every hold pose | `expected.completeCount`, `expected.brokenCount` | whole numbers from 0 |
+  | Per-side counts (left, right, optional) | ashva-vadivu, kalari-leg-swing, side-dodge | `expected.perSide` | both given, whole numbers, sum equals `count` (20.32) |
+  | Guidance kinds (ordered list) | expected outcome "guidance" | `expected.events` | at least one of the five kinds (20.33) |
+  | Notes (optional, max 500 chars) | all | `notes` | at most 500 characters, omitted when empty (20.29) |
+
+  The `replay` block is omitted for rep and guidance moves.
+- Label display (20.25): during the countdown, the neutral period and the move period, the page shows the Move_Id, the Play_Mode and the expected result (rep count, or "hold complete" or "hold broken") in large text. Reason: two of four takes were saved with the previous recording's labels, and the developer standing 3 m from the screen could not see which labels were set.
+- Label snapshot (20.26, 20.27): `start(labels, now)` deep-copies the labels. `toFixture()` and the displayed labels read only the copy, so a change to the inputs mid-recording has no effect, and the label inputs are disabled while a recording runs. When the Fixture is offered, the page shows the snapshot next to the download.
+- Stale labels (20.28): the design resets the Move_Id, expected-result, side, Support_Aid, Hold_Target and notes inputs to unselected or empty after a save, instead of asking the developer to re-confirm. A reset needs no extra click and no dialog, and it reuses the existing rule that a recording without a Move_Id is refused (20.9), so a forgotten label is an error and not a wrong file. Re-confirmation would add a step to every recording and can be clicked through without reading. The snapshot is displayed before the reset, so the saved labels stay visible next to the download. The Play_Mode selector keeps standing, the only enabled option.
+- It shows a privacy reminder (which also says: no names in notes), frame count and duration, a "camera permission denied" message (20.8) and has no name input (20.12). The Fixture is offered as a download (`Blob` + anchor), so the developer saves it into `fixtures/poses/` by hand (20.5).
 
 ### Pose_Adapter (`src/pose/poseAdapter.ts`, Requirement 25)
 
@@ -837,3 +864,6 @@ These are places where the requirements were hard to design or are inconsistent.
 12. **Fixture text layout.** Requirements 21.1, 21.5 and 21.7 require JSON, a fixed precision and identical text for identical input, but say nothing about indentation. The design fixes a compact layout (one frame per line, no whitespace inside a frame) to keep files near 1 MB. No requirement text conflicts with it.
 13. **Seated hips and world landmarks.** For seated angles that need hips (shoulder angle in hasta-uttanasana), the design falls back to image space with the image-vertical when hips are not visible, because World_Landmarks of a hidden hip are estimates.
 14. **Recorder neutral period.** The first recorder ended the neutral period exactly `calibration.durationMs` (2000 ms) after the click. The calibrator needs at least `calibration.minFrames` (30) still frames spanning `calibration.durationMs` from its first accepted sample, restarts on movement, and the camera and model loaded inside that window, so replay found no profile. The design makes the detector decide: the neutral period ends on the frame that produces the profile. No threshold or detector logic changes. Tasks 3.8 and 3.11 are superseded on this point by tasks 3.12 to 3.17, and existing fixtures recorded under the old rule must be re-recorded.
+15. **Pranamasana `palmsTogether`.** The first draft had entry 0.35 and keep 0.6. Checkpoint 6 tuned them to entry 0.6 and keep 0.8 (rationale under Pose evaluators). The value rests on the first four recordings of one body and must be re-checked when more bodies are recorded.
+16. **Seated mode deferred.** The submission is standing only. Requirement 18 and the seated parts of Requirements 15, 16, 17 and 20 and the seated sections of this design are kept but not implemented (tasks 9 and 10 optional).
+17. **Recorder fixture inputs for Phase 4.** The first recorder labelled only the Move_Id, Play_Mode, rep count and hold result. Phase 4 moves also need `replay.side`, `replay.supportAid`, `replay.targetMs`, per-side rep counts and guidance kinds, so the recorder sets them (20.25 to 20.33) and the Fixture type gains `expected.perSide` (21.10 to 21.12).

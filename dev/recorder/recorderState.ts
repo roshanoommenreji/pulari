@@ -15,17 +15,25 @@
  * does, and the frame that produces `calibration-complete` is the last neutral
  * frame (20.14, 20.24).
  */
-import { FIXTURE_FORMAT_VERSION, MoveDetector, serializeFixture } from '../../src/detector';
+import {
+  FIXTURE_FORMAT_VERSION,
+  MAX_NOTES_LENGTH,
+  MoveDetector,
+  serializeFixture,
+} from '../../src/detector';
 import type {
   DetectorEvent,
   Fixture,
   FixtureExpected,
   FixtureFrame,
+  FixtureReplay,
+  GuidanceKind,
   Landmark,
   MoveId,
   PartialThresholdConfig,
   PlayMode,
   PoseFrame,
+  Side,
 } from '../../src/detector';
 
 export type RecorderPhase = 'idle' | 'countdown' | 'neutral' | 'move' | 'stopped';
@@ -73,6 +81,42 @@ export interface RecorderLabels {
   expectedReps?: number;
   /** Expected hold result, for hold moves. */
   expectedHoldResult?: 'complete' | 'broken';
+  /** Expected hold-complete count. Defaults from the result (complete 1, broken 0). */
+  completeCount?: number;
+  /** Expected hold-broken count. Defaults from the result (complete 0, broken 1). */
+  brokenCount?: number;
+  /** Expected left and right rep counts. Both must be given to be used. */
+  perSide?: { left?: number; right?: number };
+  /** Ordered guidance kinds. When defined, the outcome is guidance and the list must not be empty. */
+  expectedGuidance?: readonly GuidanceKind[];
+  /** Side for sided holds in standing mode. */
+  side?: Side | '';
+  /** Support_Aid for sided holds in standing mode. */
+  supportAid?: boolean;
+  /** Optional Hold_Target in milliseconds, for hold moves. */
+  targetMs?: number;
+  /** Free text, trimmed, omitted when empty, at most 500 characters. */
+  notes?: string;
+}
+
+/** Rep moves that can carry per-side counts. */
+export const PER_SIDE_MOVE_IDS: readonly MoveId[] = ['ashva-vadivu', 'kalari-leg-swing', 'side-dodge'];
+
+/** Holds that need a side and a Support_Aid value in standing mode. */
+export const SIDED_HOLD_MOVE_IDS: readonly MoveId[] = ['virabhadrasana-ii', 'vrikshasana'];
+
+/** Smallest Hold_Target the recorder accepts, in milliseconds. */
+export const MIN_TARGET_MS = 1000;
+
+/** Normalised copy of the labels taken when a recording starts. */
+export interface RecordingLabelsSnapshot {
+  moveId: MoveId;
+  playMode: PlayMode;
+  expected: FixtureExpected;
+  /** Same text as the expected result shown on the page. */
+  expectedText: string;
+  replay?: FixtureReplay;
+  notes?: string;
 }
 
 export type RecorderError =
@@ -80,13 +124,20 @@ export type RecorderError =
   | { kind: 'invalid-move-id'; message: string }
   | { kind: 'invalid-play-mode'; message: string }
   | { kind: 'invalid-expected'; message: string }
+  | { kind: 'missing-side'; message: string }
+  | { kind: 'invalid-target-ms'; message: string }
+  | { kind: 'invalid-hold-counts'; message: string }
+  | { kind: 'invalid-per-side'; message: string }
+  | { kind: 'per-side-mismatch'; message: string }
+  | { kind: 'missing-guidance'; message: string }
+  | { kind: 'notes-too-long'; message: string }
   | { kind: 'invalid-state'; message: string }
   | { kind: 'stopped-early'; message: string }
   | { kind: 'calibration-failed'; message: string }
   | { kind: 'no-frames'; message: string };
 
 export type LabelValidation =
-  | { ok: true; moveId: MoveId; playMode: PlayMode }
+  | { ok: true; moveId: MoveId; playMode: PlayMode; snapshot: RecordingLabelsSnapshot }
   | { ok: false; error: RecorderError };
 
 export type StartResult = { ok: true } | { ok: false; error: RecorderError };
@@ -150,38 +201,163 @@ export function validateLabels(labels: RecorderLabels): LabelValidation {
       error: { kind: 'invalid-play-mode', message: 'Play_Mode must be standing or seated.' },
     };
   }
+  const notes = (labels.notes ?? '').trim();
+  if (notes.length > MAX_NOTES_LENGTH) {
+    return fail('notes-too-long', `Notes must be at most ${MAX_NOTES_LENGTH} characters.`);
+  }
+  const expected = buildExpected(moveId, labels);
+  if (!expected.ok) return expected;
+
+  const replay = buildReplay(moveId, labels);
+  if (!replay.ok) return replay;
+
+  const snapshot: RecordingLabelsSnapshot = {
+    moveId,
+    playMode: labels.playMode,
+    expected: expected.expected,
+    expectedText: describeExpected(expected.expected),
+  };
+  if (replay.replay !== undefined) snapshot.replay = replay.replay;
+  if (notes !== '') snapshot.notes = notes;
+  return { ok: true, moveId, playMode: labels.playMode, snapshot };
+}
+
+type Failure = { ok: false; error: RecorderError };
+
+function fail(kind: RecorderError['kind'], message: string): Failure {
+  return { ok: false, error: { kind, message } };
+}
+
+function isCount(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
+}
+
+function buildExpected(
+  moveId: MoveId,
+  labels: RecorderLabels,
+): { ok: true; expected: FixtureExpected } | Failure {
+  if (labels.expectedGuidance !== undefined) {
+    if (labels.expectedGuidance.length === 0) {
+      return fail('missing-guidance', 'Choose at least one expected guidance kind.');
+    }
+    return {
+      ok: true,
+      expected: { kind: 'guidance', events: labels.expectedGuidance.map((kind) => ({ kind })) },
+    };
+  }
   if (isHoldMove(moveId)) {
     const result = labels.expectedHoldResult;
     if (result !== 'complete' && result !== 'broken') {
-      return {
-        ok: false,
-        error: {
-          kind: 'invalid-expected',
-          message: 'Choose an expected hold result: complete or broken.',
-        },
-      };
+      return fail('invalid-expected', 'Choose an expected hold result: complete or broken.');
     }
-  } else {
-    const count = labels.expectedReps;
-    if (count === undefined || !Number.isInteger(count) || count < 0) {
-      return {
-        ok: false,
-        error: {
-          kind: 'invalid-expected',
-          message: 'Enter an expected rep count as a whole number of 0 or more.',
-        },
-      };
+    const defaults = defaultHoldCounts(result);
+    const completeCount = labels.completeCount ?? defaults.completeCount;
+    const brokenCount = labels.brokenCount ?? defaults.brokenCount;
+    if (!isCount(completeCount) || !isCount(brokenCount)) {
+      return fail(
+        'invalid-hold-counts',
+        'Expected hold-complete and hold-broken counts must be whole numbers of 0 or more.',
+      );
     }
+    return { ok: true, expected: { kind: 'hold', result, completeCount, brokenCount } };
   }
-  return { ok: true, moveId, playMode: labels.playMode };
+  const count = labels.expectedReps;
+  if (count === undefined || !isCount(count)) {
+    return fail('invalid-expected', 'Enter an expected rep count as a whole number of 0 or more.');
+  }
+  const perSide = labels.perSide;
+  if (PER_SIDE_MOVE_IDS.includes(moveId) && perSide !== undefined) {
+    const { left, right } = perSide;
+    if (left === undefined && right === undefined) return { ok: true, expected: { kind: 'reps', count } };
+    if (!isCount(left) || !isCount(right)) {
+      return fail(
+        'invalid-per-side',
+        'Give both the left and the right rep count, as whole numbers of 0 or more.',
+      );
+    }
+    if (left + right !== count) {
+      return fail(
+        'per-side-mismatch',
+        `Per-side counts add up to ${left + right}, but the expected rep count is ${count}.`,
+      );
+    }
+    return { ok: true, expected: { kind: 'reps', count, perSide: { left, right } } };
+  }
+  return { ok: true, expected: { kind: 'reps', count } };
+}
+
+/** `replay` is written for hold moves only, and only with the values that are present. */
+function buildReplay(
+  moveId: MoveId,
+  labels: RecorderLabels,
+): { ok: true; replay: FixtureReplay | undefined } | Failure {
+  if (!isHoldMove(moveId) || labels.expectedGuidance !== undefined) {
+    return { ok: true, replay: undefined };
+  }
+  const replay: FixtureReplay = {};
+  if (labels.playMode === 'standing' && SIDED_HOLD_MOVE_IDS.includes(moveId)) {
+    if (labels.side !== 'left' && labels.side !== 'right') {
+      return fail('missing-side', 'Select the side before recording.');
+    }
+    replay.side = labels.side;
+    if (labels.supportAid !== undefined) replay.supportAid = labels.supportAid;
+  }
+  if (labels.targetMs !== undefined) {
+    if (!Number.isInteger(labels.targetMs) || labels.targetMs < MIN_TARGET_MS) {
+      return fail(
+        'invalid-target-ms',
+        `Hold_Target must be a whole number of at least ${MIN_TARGET_MS} ms.`,
+      );
+    }
+    replay.targetMs = labels.targetMs;
+  }
+  return { ok: true, replay: Object.keys(replay).length === 0 ? undefined : replay };
+}
+
+/** Text for the label panel: the expected result of the recording. */
+export function describeExpected(expected: FixtureExpected): string {
+  switch (expected.kind) {
+    case 'reps': {
+      const base = `${expected.count} ${expected.count === 1 ? 'rep' : 'reps'}`;
+      return expected.perSide === undefined
+        ? base
+        : `${base} (left ${expected.perSide.left}, right ${expected.perSide.right})`;
+    }
+    case 'hold':
+      return `hold ${expected.result}`;
+    case 'guidance':
+      return `guidance: ${expected.events.map((e) => e.kind).join(', ')}`;
+  }
+}
+
+/** Labels with nothing chosen and Play_Mode standing (20.28). */
+export function blankLabels(): RecorderLabels {
+  return { moveId: '', playMode: 'standing' };
+}
+
+function copyLabels(labels: RecorderLabels): RecorderLabels {
+  const copy: RecorderLabels = { ...labels };
+  if (labels.perSide !== undefined) copy.perSide = { ...labels.perSide };
+  if (labels.expectedGuidance !== undefined) copy.expectedGuidance = [...labels.expectedGuidance];
+  return copy;
+}
+
+function copySnapshot(s: RecordingLabelsSnapshot): RecordingLabelsSnapshot {
+  const out: RecordingLabelsSnapshot = {
+    moveId: s.moveId,
+    playMode: s.playMode,
+    expected: JSON.parse(JSON.stringify(s.expected)) as FixtureExpected,
+    expectedText: s.expectedText,
+  };
+  if (s.replay !== undefined) out.replay = { ...s.replay };
+  if (s.notes !== undefined) out.notes = s.notes;
+  return out;
 }
 
 function toExpected(moveId: MoveId, labels: RecorderLabels): FixtureExpected {
-  if (isHoldMove(moveId)) {
-    const result = labels.expectedHoldResult === 'broken' ? 'broken' : 'complete';
-    return { kind: 'hold', result, ...defaultHoldCounts(result) };
-  }
-  return { kind: 'reps', count: labels.expectedReps ?? 0 };
+  const result = buildExpected(moveId, labels);
+  if (!result.ok) throw new Error(result.error.message);
+  return result.expected;
 }
 
 function toFixtureLandmarks(list: readonly Landmark[]): FixtureFrame['image'] {
@@ -215,7 +391,10 @@ export interface FixtureBuildInput {
  * and no image data.
  */
 export function buildFixture(input: FixtureBuildInput): Fixture {
-  return {
+  const replay = buildReplay(input.moveId, input.labels);
+  if (!replay.ok) throw new Error(replay.error.message);
+  const notes = (input.labels.notes ?? '').trim();
+  const fixture: Fixture = {
     formatVersion: FIXTURE_FORMAT_VERSION,
     moveId: input.moveId,
     playMode: input.playMode,
@@ -223,6 +402,9 @@ export function buildFixture(input: FixtureBuildInput): Fixture {
     neutralSegmentEnd: input.neutralFrames.length,
     frames: [...input.neutralFrames, ...input.moveFrames].map(toFixtureFrame),
   };
+  if (replay.replay !== undefined) fixture.replay = replay.replay;
+  if (notes !== '') fixture.notes = notes;
+  return fixture;
 }
 
 export interface RecorderOptions {
@@ -246,6 +428,7 @@ export class RecorderState {
   private detector: MoveDetector | undefined;
   private validated: { moveId: MoveId; playMode: PlayMode } | undefined;
   private labels: RecorderLabels | undefined;
+  private snapshot: RecordingLabelsSnapshot | undefined;
   private countdownEndMs = 0;
   private lastNowMs = 0;
   private neutralFrames: PoseFrame[] = [];
@@ -260,6 +443,25 @@ export class RecorderState {
 
   get phase(): RecorderPhase {
     return this.phaseValue;
+  }
+
+  /**
+   * Labels taken when the recording started (Move_Id, Play_Mode, expected
+   * result text, replay, notes), or `undefined` before the first start. Stays
+   * available after a stop so the page can show it next to the download.
+   * Returns a copy.
+   */
+  get savedLabels(): RecordingLabelsSnapshot | undefined {
+    return this.snapshot === undefined ? undefined : copySnapshot(this.snapshot);
+  }
+
+  /**
+   * Labels the page puts back into its inputs after a save: nothing chosen,
+   * Play_Mode standing (20.28). Does not touch the snapshot, which the page
+   * shows first.
+   */
+  resetLabels(): RecorderLabels {
+    return blankLabels();
   }
 
   /** How the last recording ended, or `undefined` while idle or running. */
@@ -361,7 +563,9 @@ export class RecorderState {
     const check = validateLabels(labels);
     if (!check.ok) return check;
     this.validated = { moveId: check.moveId, playMode: check.playMode };
-    this.labels = labels;
+    // Deep copy: later changes to the caller's labels cannot reach the recording (20.26).
+    this.labels = copyLabels(labels);
+    this.snapshot = copySnapshot(check.snapshot);
     this.outcomeValue = undefined;
     this.messageValue = undefined;
     this.detector = undefined;
@@ -533,6 +737,7 @@ export class RecorderState {
     this.messageValue = undefined;
     this.validated = undefined;
     this.labels = undefined;
+    this.snapshot = undefined;
     this.detector = undefined;
     this.neutralFrames = [];
     this.moveFrames = [];

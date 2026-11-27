@@ -67,6 +67,9 @@ const count = fc.integer({ min: 0, max: 1000 });
 const expected: fc.Arbitrary<FixtureExpected> = fc.oneof(
   count.map((c): FixtureExpected => ({ kind: 'reps', count: c })),
   fc
+    .tuple(fc.integer({ min: 0, max: 500 }), fc.integer({ min: 0, max: 500 }))
+    .map(([left, right]): FixtureExpected => ({ kind: 'reps', count: left + right, perSide: { left, right } })),
+  fc
     .record({
       result: fc.constantFrom('complete' as const, 'broken' as const),
       completeCount: count,
@@ -82,7 +85,7 @@ const replay: fc.Arbitrary<FixtureReplay> = fc.record(
   {
     supportAid: fc.boolean(),
     side: fc.constantFrom('left' as const, 'right' as const),
-    targetMs: fc.double({ min: 1, max: 1e7, noNaN: true }),
+    targetMs: fc.integer({ min: 1000, max: 10_000_000 }),
   },
   { requiredKeys: [] },
 );
@@ -100,7 +103,8 @@ export function fixture(): fc.Arbitrary<Fixture> {
         playMode: fc.constantFrom(...PLAY_MODES),
         expected,
         replay,
-        notes: fc.string({ maxLength: 40 }),
+        // Non-empty: the serializer omits empty notes, so an empty string would not round trip.
+        notes: fc.oneof(fc.string({ minLength: 1, maxLength: 40 }), fc.string({ minLength: 500, maxLength: 500 })),
         frames: fc.array(frame, { minLength: 1, maxLength: MAX_FRAMES }),
         neutralPick: fc.nat(),
       },
@@ -238,5 +242,75 @@ export function corruptedFixture(): fc.Arbitrary<CorruptedFixture> {
       };
     });
 
-  return fc.oneof(notJson, missingField, wrongLandmarkCount, badImageSize, badNeutralEnd);
+  // Bad `replay` values. The generated fixture's replay block is replaced.
+  const badReplay = fc
+    .tuple(
+      fixture(),
+      fc.oneof(
+        fc
+          .string({ maxLength: 8 })
+          .filter((s) => s !== 'left' && s !== 'right')
+          .map((v) => ({ field: 'replay.side', value: v as unknown, key: 'side' })),
+        fc
+          .oneof(fc.constant(null), fc.integer(), fc.constantFrom('true', 'false'))
+          .map((v) => ({ field: 'replay.supportAid', value: v as unknown, key: 'supportAid' })),
+        fc
+          .oneof(
+            fc.integer({ min: -5000, max: 999 }),
+            fc.integer({ min: 1000, max: 100000 }).map((n) => n + 0.5),
+            fc.constantFrom('10000', null),
+          )
+          .map((v) => ({ field: 'replay.targetMs', value: v as unknown, key: 'targetMs' })),
+      ),
+    )
+    .map(([f, bad]): CorruptedFixture => {
+      const obj = toJson(f);
+      obj.replay = { [bad.key]: bad.value };
+      return {
+        text: JSON.stringify(obj),
+        field: bad.field,
+        corruption: `${bad.field} is ${JSON.stringify(bad.value)}`,
+      };
+    });
+
+  // Bad `expected.perSide` on a reps fixture.
+  const badPerSide = fc
+    .tuple(
+      fc.integer({ min: 0, max: 50 }),
+      fc.oneof(
+        fc.integer({ min: -50, max: -1 }).map((v) => ({ left: v, field: 'expected.perSide.left' })),
+        fc.integer({ min: 0, max: 50 }).map((v) => ({ left: v + 0.5, field: 'expected.perSide.left' })),
+        fc.integer({ min: 1, max: 50 }).map((v) => ({ left: v, field: 'expected.perSide', sumOff: true })),
+      ),
+      fixture(),
+    )
+    .map(([right, bad, f]): CorruptedFixture => {
+      const obj = toJson(f);
+      const count = 'sumOff' in bad ? right + bad.left + 1 : right + 1;
+      obj.expected = { kind: 'reps', count, perSide: { left: bad.left, right } };
+      return {
+        text: JSON.stringify(obj),
+        field: bad.field,
+        corruption: `perSide left ${bad.left}, right ${right}, count ${count}`,
+      };
+    });
+
+  const badNotes = fc
+    .tuple(fixture(), fc.integer({ min: 501, max: 800 }), fc.boolean())
+    .map(([f, length, asNumber]): CorruptedFixture => {
+      const obj = toJson(f);
+      obj.notes = asNumber ? length : 'n'.repeat(length);
+      return { text: JSON.stringify(obj), field: 'notes', corruption: `notes is ${asNumber ? 'a number' : `${length} characters`}` };
+    });
+
+  return fc.oneof(
+    notJson,
+    missingField,
+    wrongLandmarkCount,
+    badImageSize,
+    badNeutralEnd,
+    badReplay,
+    badPerSide,
+    badNotes,
+  );
 }

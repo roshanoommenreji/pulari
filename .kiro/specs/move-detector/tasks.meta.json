@@ -498,6 +498,11 @@
         "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795419076027
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790558566
       }
     ],
     "3.12 Rework `RecorderState` (countdown, neutral by calibration, move with auto-stop, failure, stopped-early)": [
@@ -570,6 +575,301 @@
         "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795419057598
+      }
+    ],
+    "3.18 Add the Fixture fields for Phase 4 moves to the Fixture type, serializer and parser": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790582848
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790601558
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790924075
+      }
+    ],
+    "3.19 Extend `RecorderState` with the label snapshot, notes and Phase 4 fixture fields": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790583157
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790934238
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791254382
+      }
+    ],
+    "3.20 Update the recorder page for labels display, snapshot, notes and Phase 4 inputs": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790583442
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791263877
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791558124
+      }
+    ],
+    "3.21 Update the Fixture_Replayer and acceptance tests to read the new fields": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790583609
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790934617
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791254891
+      }
+    ],
+    "3.22 Write unit tests for the recorder changes": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790583786
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791264102
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791558478
+      }
+    ],
+    "7.1 Extend `config.ts` with Phase 4 keys and calibration bindings": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790583990
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795791600855
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795792125843
+      }
+    ],
+    "7.2 Extend `measure.ts` for Phase 4": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790584287
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795792133706
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795792608780
+      }
+    ],
+    "7.3 Implement ashva-vadivu": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790584531
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795792617701
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795793842507
+      }
+    ],
+    "7.5 Implement kalari-leg-swing": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790584889
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795793861433
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794227933
+      }
+    ],
+    "7.7 Implement side-dodge": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790585203
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794237169
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794894306
+      }
+    ],
+    "7.10 Implement hasta-uttanasana": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790585376
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795792618239
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795793843069
+      }
+    ],
+    "7.11 Implement standing-forward-bend": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790585690
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795793862756
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794227023
+      }
+    ],
+    "7.12 Implement virabhadrasana-ii and side handling in the HoldTracker": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790586031
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794238513
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794894749
+      }
+    ],
+    "7.13 Implement vrikshasana and the foot-near-knee guidance": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790586312
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795794902584
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795795705484
+      }
+    ],
+    "7.17 Extend the acceptance tests for the Phase 4 categories": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790586548
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795795717373
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795796762720
+      }
+    ],
+    "8. Checkpoint - Phase 4": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790586918
+      },
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795796786216
+      }
+    ],
+    "10. Checkpoint - Phase 5": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790587217
+      }
+    ],
+    "11.7 Clean up lint and typecheck": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790587554
+      }
+    ],
+    "12. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795790587859
+      }
+    ],
+    "7. Phase 4: Other seven standing moves": [
+      {
+        "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795796762911
       }
     ]
   }

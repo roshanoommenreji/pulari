@@ -210,3 +210,75 @@ Task 3.17, Write the recorder-to-replayer regression test. Added tests/recorder/
 ## Entry 52: Task 3.15 recorder page and wiring
 
 Task 3.15, Rework the recorder page and wiring. Changed dev/recorder.html and dev/recorder/main.ts (Start and Stop camera, mirrored preview with landmarks, countdown and Record for fields, large prompt and countdown text, beep cues, calibration-failure message, auto-stop handling, 100 ms tick) and made recorderState.ts emit move-started on entering the move phase. Lint and build were clean and the build has no recorder page; a full test run during the task failed only in the then-unfinished 3.16 file. The page has not been opened in a browser, and stopping early or a failed calibration plays no cue.
+
+## Entry 53: Checkpoint 6 run on the first four recorded fixtures
+
+Task 6, Checkpoint - go/no-go on recorded squat and Pranamasana fixtures. No files changed and no threshold changed; task 6 stays open. npm test passed with 19 files, 108 tests passed, 14 skipped (all missing-fixture coverage skips) and 0 failed. Replay matched all four fixtures: two gaja-vadivu takes with 5 reps each, a pranamasana take with 1 hold-complete (150 progress events, 10032 ms) and a pranamasana take with 1 hold-broken (82 progress events, 5499 ms). The finding is that the 0.35 palmsTogether entry is fragile: the complete take only started its hold on brief dips of the smoothed wrist distance (median 0.374), and a discarded take reading 0.36 to 0.48 would never start one. An entry of 0.6 with keep 0.8 was proposed and passed all four fixtures and a synthetic copy of the discarded take in memory, but it is awaiting approval. The fixtures cover only two of nine moves, standing mode only, with no guidance, seated or jitter fixture.
+
+## Entry 54: Task 6 closed, palmsTogether approved, spec revised
+
+Task 6, Checkpoint, closed after the go decision. Changed src/detector/config.ts (pranamasana.palmsTogether from 0.35 and 0.6 to 0.6 entry and 0.8 keep, with the rationale in the doc comment), tests/unit/holdTracker.test.ts (one test used a wrist distance of 0.5 that sat between the old values, now 0.7) and .github/workflows/ci.yml (actions/checkout and actions/setup-node moved from v4 to v7, which the agent reports run on Node 24 per each action.yml; the workflow itself has not run on GitHub). npm test passed with 19 files, 108 tests passed and 14 skipped, and typecheck, lint and build passed. The spec was revised first: design.md carries the new values, seated mode (tasks 9 and 10) is deferred, and new recorder tasks 3.18 to 3.22 add a labels display, notes and the replay and per-side fields.
+
+## Entry 55: Task 3.18 Fixture fields for Phase 4 moves
+
+Task 3.18, Add the Fixture fields for Phase 4 moves to the Fixture type, serializer and parser. Changed src/detector/fixture.ts and index.ts (expected.perSide, replay side, supportAid and targetMs, notes written only when non-empty), tests/generators/fixture.ts and fixtures/poses/README.md. typecheck, lint and npm test passed (108 passed, 14 skipped), including Property 38. The parser enforces a targetMs of at least 1000 and a perSide sum equal to count, per requirement 21.12. Byte-identical re-serialization of the four recorded fixtures was not checked directly (the agent's attempt timed out); the acceptance tests still parse them.
+
+## Entry 56: Task 3.21 replayer and acceptance tests read the new fields
+
+Task 3.21, Update the Fixture_Replayer and acceptance tests to read the new fields. Changed tests/helpers/replayer.ts (buildHoldOptions passes side, supportAid and targetMs to startHold) and tests/acceptance/fixtures.test.ts (per-side rep assertions), and added tests/helpers/classify.ts and tests/unit/replayerFixtureFields.test.ts. npm test passed with 20 files, 112 passed and 14 skipped. The per-side assertion is untested against a real fixture, because none with perSide exists yet. The notes keywords incomplete, jitter and knee still classify fixtures, with structural fallbacks added.
+
+## Entry 57: Task 3.19 RecorderState labels, notes and Phase 4 fields
+
+Task 3.19, Extend RecorderState with the label snapshot, notes and Phase 4 fixture fields. Changed dev/recorder/recorderState.ts and added tests/recorder/recorderLabels.test.ts. Labels are deep-copied at start() and exposed as savedLabels; start() validates side, targetMs, hold counts, per-side counts, guidance and notes length with separate error codes. typecheck, lint and npm test passed (117 passed, 14 skipped). The recorder keeps its own small table of moves with sides, because src/detector has none, and a guidance outcome writes no replay block.
+
+## Entry 58: Task 3.22 recorder unit tests
+
+Task 3.22, Write unit tests for the recorder changes. Added 7 tests to tests/recorder/recorderLabels.test.ts (notes omitted and limits, hold counts, replay fields, missing side, resetLabels, serialize and parse round trip). typecheck and lint passed and the recorder folder passed alone (26 tests), but the agent's full npm test run had 2 property tests time out at 60 s, probably from the machine being busy with a parallel task; this was not confirmed by a rerun. No bug was found in dev/recorder or src/detector.
+
+## Entry 59: Task 3.20 recorder page labels and new inputs
+
+Task 3.20, Update the recorder page for labels display, snapshot, notes and Phase 4 inputs. Changed dev/recorder.html and dev/recorder/main.ts: a large label panel during countdown, neutral and move, labels read once at Start recording, saved labels shown next to the download, form reset after a save, a Notes field, and side, support aid, hold target, per-side count and guidance inputs. typecheck, lint, npm test (124 passed, 14 skipped) and build passed; the build has no recorder page. The page has not been opened in a browser. Guidance kinds are checkboxes, so a fixture expecting a non-screen order cannot be recorded from the page.
+
+## Entry 60: Task 7.1 Phase 4 config keys and calibration bindings
+
+Task 7.1, Extend config.ts with Phase 4 keys and calibration bindings. Changed src/detector/config.ts (lunge, swing, dodge, hastaUttanasana, forwardBend, virabhadra and vrikshasana groups with metadata and pair rules), src/detector/calibration.ts (a binding table with a general revert check), and the config, p29 and generators tests. typecheck, lint and npm test passed (128 passed, 14 skipped). Defaults for hasta-uttanasana, virabhadra and vrikshasana are the agent's own starting values because the design lists none, so they need tuning on recordings. One deviation from the design: resting thresholds clamp at the upper limit only, since hip flexion near 0 would otherwise always become 90 and revert.
+
+## Entry 61: Task 7.2 Phase 4 measures
+
+Task 7.2, Extend measure.ts for Phase 4. Added hip flexion, shoulder angle, torsoShift, wristHeight, wristBelowHip and per-side footPlacement measures plus emptyMeasurements and distanceToSegment, smoothed them in detector.ts, and made the Calibrator record hip flexion neutral angles. Added tests/unit/measure.test.ts (21 tests). typecheck, lint and npm test passed (149 passed, 14 skipped). Raw hip, knee, ankle, heel and foot positions were not added as fields; the foot-placement distances are what the moves need.
+
+## Entry 62: Task 7.3 ashva-vadivu
+
+Task 7.3, Implement ashva-vadivu. Added src/detector/moves/ashvaVadivu.ts (one channel per side, the other knee bent voids the cycle, no-jump check) and tests/unit/ashvaVadivu.test.ts, and registered it in repMoves.ts. npm test passed (164 passed, 14 skipped). Built as designed with no depth workaround, although the lunge moves toward the camera where depth is least reliable.
+
+## Entry 63: Task 7.10 hasta-uttanasana
+
+Task 7.10, Implement hasta-uttanasana. Added src/detector/moves/hastaUttanasana.ts (both shoulder angles above the overhead threshold, elbows straight, wrists above shoulders, no backbend measure) and tests/unit/hastaUttanasana.test.ts, and registered it in holdMoves.ts. npm test passed (164 passed, 14 skipped). The measured shoulder angle runs a few degrees above the set abduction angle because the hip sits slightly inward of the shoulder.
+
+## Entry 64: Task 7.5 kalari-leg-swing
+
+Task 7.5, Implement kalari-leg-swing. Added src/detector/moves/kalariLegSwing.ts (per-side channel from hip flexion, straight swinging leg, straight support leg, no-jump check) and tests/unit/kalariLegSwing.test.ts, and registered it in repMoves.ts. npm test passed (182 passed, 14 skipped). Built as designed with no depth workaround; if its recordings fail, the swing is the thing to change.
+
+## Entry 65: Task 7.11 standing-forward-bend
+
+Task 7.11, Implement standing-forward-bend. Added src/detector/moves/standingForwardBend.ts (both hip flexions above minFlexionDeg, wrists below the hips, no knee check and no depth limit) and tests/unit/standingForwardBend.test.ts, and registered it in holdMoves.ts. npm test passed (182 passed, 14 skipped).
+
+## Entry 66: Task 7.7 side-dodge
+
+Task 7.7, Implement side-dodge. Added src/detector/moves/sideDodge.ts with two channels, one per direction, so the event carries the direction as its side without editing repCounter.ts, plus tests/unit/sideDodge.test.ts, and registered it in repMoves.ts. npm test passed (207 passed, 14 skipped). One earlier full run failed in a property test that was not captured, and two later runs passed.
+
+## Entry 67: Task 7.12 virabhadrasana-ii and HoldTracker side handling
+
+Task 7.12, Implement virabhadrasana-ii and side handling in the HoldTracker. Added src/detector/moves/virabhadrasanaII.ts and tests/unit/virabhadrasanaII.test.ts, registered it in holdMoves.ts, and passed the locked side into the evaluator in holdTracker.ts (an optional fifth parameter). npm test passed (207 passed, 14 skipped). A failure in sideDodge.test.ts in the first full run passed on the second run.
+
+## Entry 68: Task 7.13 vrikshasana and foot-near-knee guidance
+
+Task 7.13, Implement vrikshasana and the foot-near-knee guidance. Added src/detector/moves/vrikshasana.ts, tests/helpers/vrikshasanaFrames.ts and two test files, registered it in holdMoves.ts, and set the foot-near-knee condition in detector.ts, non-gating and for vrikshasana only. npm test passed (228 passed, 14 skipped). Guidance uses the narrower knee band (0.2), so a foot between 0.2 and 0.25 from the knee height is invalid at entry without guidance. One earlier run timed out in generators.test.ts under load.
+
+## Entry 69: Task 7.17 Phase 4 acceptance tests
+
+Task 7.17, Extend the acceptance tests for the Phase 4 categories. Changed tests/acceptance/fixtures.test.ts, tests/helpers/classify.ts, fixtures/poses/README.md and vite.config.ts (testTimeout 30000 on the unit project only). npm test passed three times in a row (30 files, 228 passed, 19 skipped, no flaky test), and typecheck, lint and build passed. The fixture format cannot assert zero hold-progress events, so a hold fixture with complete 0 and broken 0 means no hold may start, and a crossed-arms fixture needs the word crossed in its notes.
+
+## Entry 70: Checkpoint 8 reached, recording list prepared
+
+Task 8, Checkpoint - Phase 4. No files changed at the checkpoint itself; task 8 stays open until the new fixtures are recorded and replayed. Three full npm test runs passed (30 files, 228 passed, 19 skipped, 0 failed), and typecheck, lint and build passed. All 19 skips are missing-fixture categories: seven new moves, an incomplete rep take, foot-on-knee, sided, support-aid and custom-target holds, per-side reps, crossed arms and five guidance kinds. The agent could not confirm the unmirrored side convention, the forward bend's landmark visibility while bending, whether a normal lunge keeps the back knee above 130 degrees, or how stable hip flexion is for a swing toward the camera. A keep-feet-grounded fixture needs a jump, which conflicts with the no-jumping safety rule, so it is left out of the recording list.

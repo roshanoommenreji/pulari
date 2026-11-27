@@ -7,7 +7,7 @@
  * row. It never makes a threshold deeper than its default and never scales a
  * distance threshold (16.4, 16.10). The profile is plain data kept in memory.
  */
-import { DEFAULT_THRESHOLDS } from './config';
+import { DEFAULT_THRESHOLDS, getConfigValue } from './config';
 import type { ThresholdConfig } from './config';
 import { FramingChecker, requiredLandmarks } from './framing';
 import { distance, toAspectCorrected, vec3 } from './geometry';
@@ -26,7 +26,14 @@ import type {
 const MAX_ANGLE_DEG = 180;
 
 /** Joints the Calibrator can measure from `measureFrame`. */
-const MEASURED_JOINTS = ['kneeLeft', 'kneeRight', 'elbowLeft', 'elbowRight'] as const satisfies readonly JointName[];
+const MEASURED_JOINTS = [
+  'kneeLeft',
+  'kneeRight',
+  'elbowLeft',
+  'elbowRight',
+  'hipFlexionLeft',
+  'hipFlexionRight',
+] as const satisfies readonly JointName[];
 
 const KNOWN_JOINTS: readonly JointName[] = [
   'kneeLeft',
@@ -104,16 +111,48 @@ type BindingKind = 'straight' | 'resting';
 
 interface Binding {
   /** Dotted threshold key. */
-  readonly key: 'squat.straightDeg' | 'arm.straightDeg';
+  readonly key: string;
   readonly joints: readonly [JointName, JointName];
   readonly kind: BindingKind;
+  /**
+   * Key of the paired threshold. A straight value must stay at least the hysteresis margin above it,
+   * a resting value at least the margin below it. Otherwise the binding reverts to the value in `config`.
+   */
+  readonly pair?: string;
 }
 
-/** Binding table (design: CalibrationApplier). Rows for later moves are added with their thresholds. */
+const KNEES = ['kneeLeft', 'kneeRight'] as const;
+const ELBOWS = ['elbowLeft', 'elbowRight'] as const;
+const HIPS_FLEXION = ['hipFlexionLeft', 'hipFlexionRight'] as const;
+
+/** Binding table (design: CalibrationApplier). */
 const BINDINGS: readonly Binding[] = [
-  { key: 'squat.straightDeg', joints: ['kneeLeft', 'kneeRight'], kind: 'straight' },
-  { key: 'arm.straightDeg', joints: ['elbowLeft', 'elbowRight'], kind: 'straight' },
+  { key: 'squat.straightDeg', joints: KNEES, kind: 'straight', pair: 'squat.bentDeg' },
+  { key: 'lunge.straightDeg', joints: KNEES, kind: 'straight', pair: 'lunge.bentDeg' },
+  { key: 'swing.straightLegDeg', joints: KNEES, kind: 'straight' },
+  {
+    key: 'virabhadra.backLegStraightDeg',
+    joints: KNEES,
+    kind: 'straight',
+    pair: 'virabhadra.frontKneeMax.keep',
+  },
+  {
+    key: 'virabhadra.supported.backLegStraightDeg',
+    joints: KNEES,
+    kind: 'straight',
+    pair: 'virabhadra.supported.frontKneeMax.keep',
+  },
+  { key: 'arm.straightDeg', joints: ELBOWS, kind: 'straight' },
+  { key: 'swing.restDeg', joints: HIPS_FLEXION, kind: 'resting', pair: 'swing.forwardDeg' },
 ];
+
+/** Returns a copy of `root` with the number at the dotted `path` replaced. Objects on the path are copied. */
+function withValue<T>(root: T, path: string, value: number): T {
+  const [head, ...rest] = path.split('.');
+  const node = root as Record<string, unknown>;
+  const child = rest.length === 0 ? value : withValue(node[head!], rest.join('.'), value);
+  return { ...node, [head!]: child } as T;
+}
 
 /** Neutral angle used for a binding: the less favourable side, so both sides can reach it. */
 function neutralFor(profile: CalibrationProfile, binding: Binding): number | undefined {
@@ -140,28 +179,27 @@ export function applyCalibration(
   config: ThresholdConfig = DEFAULT_THRESHOLDS,
 ): ThresholdConfig {
   const { angleMarginDeg, minAngleDeg, maxAngleDeg } = config.calibration;
-  const applied = new Map<Binding['key'], number>();
+  let out = config;
   for (const binding of BINDINGS) {
     const neutral = neutralFor(profile, binding);
     if (neutral === undefined) continue;
-    const base = binding.key === 'squat.straightDeg' ? config.squat.straightDeg : config.arm.straightDeg;
+    const base = getConfigValue(config, binding.key);
+    // A resting value is a hip flexion near 0, so only the upper clamp applies to it.
     const value =
       binding.kind === 'straight'
         ? Math.min(base, clamp(neutral - angleMarginDeg, minAngleDeg, maxAngleDeg))
-        : Math.max(base, clamp(neutral + angleMarginDeg, minAngleDeg, maxAngleDeg));
-    applied.set(binding.key, value);
+        : Math.max(base, Math.min(neutral + angleMarginDeg, maxAngleDeg));
+    out = withValue(out, binding.key, keepsMargin(config, binding, value) ? value : base);
   }
+  return out;
+}
 
-  let squatStraight = applied.get('squat.straightDeg') ?? config.squat.straightDeg;
-  // Pair rule: the straight value must stay a hysteresis margin above the bent value.
-  if (squatStraight - config.squat.bentDeg < config.hysteresis.marginDeg) {
-    squatStraight = config.squat.straightDeg;
-  }
-  return {
-    ...config,
-    squat: { ...config.squat, straightDeg: squatStraight },
-    arm: { ...config.arm, straightDeg: applied.get('arm.straightDeg') ?? config.arm.straightDeg },
-  };
+/** True when `value` stays a hysteresis margin away from the paired threshold (16.11). */
+function keepsMargin(config: ThresholdConfig, binding: Binding, value: number): boolean {
+  if (binding.pair === undefined) return true;
+  const other = getConfigValue(config, binding.pair);
+  const gap = binding.kind === 'straight' ? value - other : other - value;
+  return gap >= config.hysteresis.marginDeg;
 }
 
 // ---------------------------------------------------------------------------

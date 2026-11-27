@@ -19,6 +19,11 @@
       #prompt { font-size: 8vw; font-weight: bold; line-height: 1.1; min-height: 9vw; margin: 0; }
       #countdown { font-size: 10vw; font-weight: bold; line-height: 1.1; min-height: 11vw; margin: 0; color: #ffd400; }
       .num { width: 5rem; }
+      .hint { font-size: 0.9rem; color: #444; }
+      #labelPanel { text-align: center; background: #000; color: #fff; margin: 1rem 0; padding: 0.5rem; border: 0.4vw solid #ffd400; }
+      #labelPanel p { font-size: 5.5vw; font-weight: bold; line-height: 1.15; margin: 0.2rem 0; overflow-wrap: anywhere; }
+      #labelExpected { color: #ffd400; }
+      textarea { display: block; max-width: 100%; }
       dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
       dd { margin: 0; }
     </style>
@@ -35,7 +40,7 @@
       </p>
       <p>
         A fixture holds the body landmarks of a real person. Commit only fixtures of yourself and of family
-        members who agreed.
+        members who agreed. Do not put names in notes.
       </p>
     </div>
 
@@ -60,13 +65,26 @@
         Play_Mode
         <select id="playMode">
           <option value="standing">standing</option>
-          <option value="seated">seated</option>
         </select>
+      </label>
+      <label>
+        <input id="guidanceMode" type="checkbox" />
+        Expect guidance instead of reps or a hold
       </label>
       <label id="repsRow">
         Expected rep count
-        <input id="expectedReps" type="number" min="0" step="1" value="0" />
+        <input id="expectedReps" class="num" type="number" min="0" step="1" value="0" />
       </label>
+      <div id="perSideRow" class="hidden">
+        <label>
+          Expected left reps (leave both empty for no per-side check)
+          <input id="perSideLeft" class="num" type="number" min="0" step="1" />
+        </label>
+        <label>
+          Expected right reps (left plus right must equal the rep count)
+          <input id="perSideRight" class="num" type="number" min="0" step="1" />
+        </label>
+      </div>
       <label id="holdRow" class="hidden">
         Expected hold result
         <select id="expectedHold">
@@ -74,6 +92,45 @@
           <option value="broken">broken</option>
         </select>
       </label>
+      <div id="holdCountsRow" class="hidden">
+        <label>
+          Expected hold-complete count (empty uses the default: complete 1, broken 0)
+          <input id="completeCount" class="num" type="number" min="0" step="1" />
+        </label>
+        <label>
+          Expected hold-broken count (empty uses the default: complete 0, broken 1)
+          <input id="brokenCount" class="num" type="number" min="0" step="1" />
+        </label>
+      </div>
+      <label id="targetRow" class="hidden">
+        Hold target (ms, optional, at least 1000)
+        <input id="targetMs" class="num" type="number" min="1000" step="1" />
+      </label>
+      <label id="sideRow" class="hidden">
+        Side
+        <select id="side">
+          <option value="">(select a side)</option>
+          <option value="left">left</option>
+          <option value="right">right</option>
+        </select>
+      </label>
+      <label id="supportAidRow" class="hidden">
+        <input id="supportAid" type="checkbox" />
+        Support aid (chair or wall) used
+      </label>
+      <fieldset id="guidanceRow" class="hidden">
+        <legend>Expected guidance kinds (in this order)</legend>
+        <label><input type="checkbox" name="guidanceKind" value="body-not-in-view" /> body-not-in-view</label>
+        <label><input type="checkbox" name="guidanceKind" value="too-close" /> too-close</label>
+        <label><input type="checkbox" name="guidanceKind" value="low-visibility" /> low-visibility</label>
+        <label><input type="checkbox" name="guidanceKind" value="keep-feet-grounded" /> keep-feet-grounded</label>
+        <label><input type="checkbox" name="guidanceKind" value="foot-near-knee" /> foot-near-knee</label>
+      </fieldset>
+      <label>
+        Notes (optional, at most 500 characters)
+        <textarea id="notes" maxlength="500" rows="3" cols="40"></textarea>
+      </label>
+      <p class="hint">Do not put names in notes. Notes are saved in the fixture file.</p>
     </fieldset>
 
     <p>
@@ -102,6 +159,12 @@
       <button id="stop" type="button" disabled>Stop</button>
     </p>
 
+    <div id="labelPanel" class="hidden" aria-live="off">
+      <p id="labelMove"></p>
+      <p id="labelMode"></p>
+      <p id="labelExpected"></p>
+    </div>
+
     <div id="cueText">
       <p id="countdown" aria-live="off"></p>
       <p id="prompt" role="status" aria-live="polite"></p>
@@ -117,6 +180,21 @@
       <dd id="size">-</dd>
     </dl>
 
+    <div id="savedPanel" class="hidden">
+      <p><strong>Saved labels</strong> (the form was reset; these are what the file contains)</p>
+      <dl>
+        <dt>Move_Id</dt>
+        <dd id="savedMove"></dd>
+        <dt>Play_Mode</dt>
+        <dd id="savedMode"></dd>
+        <dt>Expected</dt>
+        <dd id="savedExpected"></dd>
+        <dt>Replay</dt>
+        <dd id="savedReplay"></dd>
+        <dt>Notes</dt>
+        <dd id="savedNotes"></dd>
+      </dl>
+    </div>
     <p><button id="download" type="button" disabled>Download fixture JSON</button></p>
     <p>Save the downloaded file into <code>fixtures/poses/</code>.</p>
 

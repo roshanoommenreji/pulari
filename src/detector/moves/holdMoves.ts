@@ -9,7 +9,11 @@
 import type { ThresholdConfig } from '../config';
 import type { Measurements } from '../measure';
 import type { HoldMoveId, Side } from '../types';
+import { evaluateHastaUttanasana } from './hastaUttanasana';
 import { evaluatePranamasana } from './pranamasana';
+import { evaluateStandingForwardBend } from './standingForwardBend';
+import { evaluateVirabhadrasanaII } from './virabhadrasanaII';
+import { evaluateVrikshasana } from './vrikshasana';
 
 /** Which side of each `{entry, keep}` pair an evaluator reads. */
 export type ToleranceSet = 'entry' | 'keep';
@@ -29,12 +33,18 @@ export type HoldEvaluator = (
   config: ThresholdConfig,
   tolerance: ToleranceSet,
   supported: boolean,
+  /** Side already locked by the tracker. Sided evaluators check only this side. */
+  lockedSide?: Side,
 ) => HoldEvaluation;
 
 export type HoldEvaluatorRegistry = Readonly<Partial<Record<HoldMoveId, HoldEvaluator>>>;
 
 export const HOLD_EVALUATORS: HoldEvaluatorRegistry = {
   pranamasana: evaluatePranamasana,
+  'hasta-uttanasana': evaluateHastaUttanasana,
+  'standing-forward-bend': evaluateStandingForwardBend,
+  'virabhadrasana-ii': evaluateVirabhadrasanaII,
+  vrikshasana: evaluateVrikshasana,
 };
 
 /** Hold moves that currently have an evaluator. */

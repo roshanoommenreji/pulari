@@ -76,12 +76,13 @@ export type { ConditionKind, FramingInput, FramingKind, FramingTarget } from './
 
 export { Calibrator, applyCalibration, validateProfile } from './calibration';
 
-export { measureFrame } from './measure';
-export type { ChestBand, Measurements } from './measure';
+export { emptyMeasurements, measureFrame } from './measure';
+export type { ChestBand, FootPlacement, FootPlacements, Measurements, SideValues } from './measure';
 
 export {
   COORDINATE_DECIMALS,
   FIXTURE_FORMAT_VERSION,
+  MAX_NOTES_LENGTH,
   TIMESTAMP_DECIMALS,
   parseFixture,
   serializeFixture,
@@ -93,6 +94,7 @@ export type {
   FixtureLandmark,
   FixtureParseError,
   FixtureParseResult,
+  FixturePerSide,
   FixtureReplay,
 } from './fixture';
 
@@ -119,6 +121,7 @@ export type {
   ToleranceSet,
 } from './moves/holdMoves';
 export { evaluatePranamasana } from './moves/pranamasana';
+export { evaluateHastaUttanasana } from './moves/hastaUttanasana';
 
 export { MoveDetector, SUPPORTED_MOVES } from './detector';
 export type { PartialThresholdConfig } from './detector';

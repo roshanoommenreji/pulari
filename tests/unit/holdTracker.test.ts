@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THRESHOLDS } from '../../src/detector/config';
 import { HoldTracker } from '../../src/detector/holdTracker';
+import { emptyMeasurements } from '../../src/detector/measure';
 import type { Measurements } from '../../src/detector/measure';
 
 const CONFIG = DEFAULT_THRESHOLDS;
 const FRAME_MS = 100;
 const TARGET_MS = 1000;
 const GOOD: Measurements = {
-  kneeLeft: undefined,
-  kneeRight: undefined,
+  ...emptyMeasurements(),
   elbowLeft: 70,
   elbowRight: 70,
   shoulderWidth: 0.2,
   positionsAvailable: true,
-  hipRise: undefined,
   wristDistance: 0.1,
   chestBand: { left: 0.3, right: 0.3 },
 };
@@ -79,7 +78,7 @@ describe('HoldTracker with pranamasana', () => {
   });
 
   it('enters with the narrower tolerance and keeps with the wider one', () => {
-    const between = { ...GOOD, wristDistance: 0.5 };
+    const between = { ...GOOD, wristDistance: 0.7 };
     const seeking = started();
     run(seeking, [between, between]);
     expect(seeking.currentState).toBe('seeking');
@@ -97,6 +96,52 @@ describe('HoldTracker with pranamasana', () => {
   });
 
   it('rejects a hold move without an evaluator', () => {
-    expect(() => new HoldTracker(CONFIG).start({ moveId: 'vrikshasana' })).toThrow(TypeError);
+    expect(() => new HoldTracker(CONFIG, {}).start({ moveId: 'vrikshasana' })).toThrow(TypeError);
+  });
+});
+
+describe('HoldTracker side locking', () => {
+  const WARRIOR_BASE: Measurements = {
+    ...emptyMeasurements(),
+    shoulderLeft: 90,
+    shoulderRight: 90,
+    wristHeight: { left: 0, right: 0 },
+  };
+  const LEFT_FRONT: Measurements = { ...WARRIOR_BASE, kneeLeft: 120, kneeRight: 175 };
+  const RIGHT_FRONT: Measurements = { ...WARRIOR_BASE, kneeLeft: 175, kneeRight: 120 };
+
+  function startedWarrior(side?: 'left' | 'right'): HoldTracker {
+    const tracker = new HoldTracker(CONFIG);
+    tracker.start({ moveId: 'virabhadrasana-ii', targetMs: TARGET_MS, ...(side === undefined ? {} : { side }) });
+    return tracker;
+  }
+
+  it('locks the side of the first valid frame and reports it', () => {
+    const tracker = startedWarrior();
+    const events = run(tracker, [RIGHT_FRONT, RIGHT_FRONT, RIGHT_FRONT]);
+    expect(events.filter((e) => e.type === 'hold-progress')).toHaveLength(2);
+    expect(events.every((e) => !('side' in e) || e.side === 'right')).toBe(true);
+    expect(events.find((e) => e.type === 'hold-progress')).toMatchObject({ side: 'right' });
+  });
+
+  it('ignores frames of the other side once locked', () => {
+    const tracker = startedWarrior();
+    run(tracker, [LEFT_FRONT, LEFT_FRONT]);
+    const before = tracker.currentHoldMs;
+    run(tracker, [RIGHT_FRONT, RIGHT_FRONT], 2 * FRAME_MS);
+    expect(tracker.currentHoldMs).toBe(before);
+  });
+
+  it('uses the side from the start options and never enters on the other side', () => {
+    const tracker = startedWarrior('left');
+    run(tracker, [RIGHT_FRONT, RIGHT_FRONT]);
+    expect(tracker.currentState).toBe('seeking');
+    const events = run(tracker, Array.from({ length: 15 }, () => LEFT_FRONT), 2 * FRAME_MS);
+    expect(events.at(-1)).toMatchObject({ type: 'hold-complete', moveId: 'virabhadrasana-ii', side: 'left' });
+  });
+
+  it('leaves events of a pose without a side free of a side field', () => {
+    const events = run(started(), [GOOD, GOOD]);
+    expect(events[0]).not.toHaveProperty('side');
   });
 });
