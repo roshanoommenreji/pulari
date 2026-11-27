@@ -488,6 +488,88 @@
         "executionId": "02996344-0a25-4f5d-a309-1f778e6babc4",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795356034394
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411206948
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795419076027
+      }
+    ],
+    "3.12 Rework `RecorderState` (countdown, neutral by calibration, move with auto-stop, failure, stopped-early)": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411208314
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411427627
+      }
+    ],
+    "3.13 Add the audio cues module": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411208764
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411427166
+      }
+    ],
+    "3.14 Add the camera preview and expose the Pose_Adapter stream": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411209171
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411426562
+      }
+    ],
+    "3.15 Rework the recorder page and wiring": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411438088
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795419057955
+      }
+    ],
+    "3.16 Write unit tests for `RecorderState`": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411438940
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795419055987
+      }
+    ],
+    "3.17 Write the recorder-to-replayer regression test": [
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795411439546
+      },
+      {
+        "executionId": "b66c3a13-b1e4-4203-9aa7-b3043572b597",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795419057598
       }
     ]
   }

@@ -13,6 +13,10 @@ export interface PoseAdapter {
   stop(): void;
   onFrame(cb: (f: PoseFrame) => void): void;
   onError(cb: (e: PoseAdapterError) => void): void;
+  /** The one video element the adapter reads frames from. Stable for the adapter's lifetime. */
+  readonly video: HTMLVideoElement;
+  /** The active camera stream, or undefined when stopped. Never a second getUserMedia stream. */
+  readonly stream: MediaStream | undefined;
 }
 
 const MODEL_FILE = 'pose_landmarker_full.task';
@@ -65,6 +69,9 @@ export function createPoseAdapter(): PoseAdapter {
   const errorListeners: Array<(e: PoseAdapterError) => void> = [];
 
   let stream: MediaStream | undefined;
+  const videoEl = document.createElement('video');
+  videoEl.muted = true;
+  videoEl.playsInline = true;
   let video: HTMLVideoElement | undefined;
   let landmarker: PoseLandmarker | undefined;
   let generation = 0;
@@ -81,11 +88,9 @@ export function createPoseAdapter(): PoseAdapter {
     running = false;
     stream?.getTracks().forEach((t) => t.stop());
     stream = undefined;
-    if (video) {
-      video.pause();
-      video.srcObject = null;
-      video = undefined;
-    }
+    videoEl.pause();
+    videoEl.srcObject = null;
+    video = undefined;
     landmarker?.close();
     landmarker = undefined;
   };
@@ -131,6 +136,12 @@ export function createPoseAdapter(): PoseAdapter {
   };
 
   return {
+    get video(): HTMLVideoElement {
+      return videoEl;
+    },
+    get stream(): MediaStream | undefined {
+      return stream;
+    },
     async start(): Promise<void> {
       if (running) return;
       running = true;
@@ -171,9 +182,7 @@ export function createPoseAdapter(): PoseAdapter {
       }
       landmarker = lm;
 
-      const el = document.createElement('video');
-      el.muted = true;
-      el.playsInline = true;
+      const el = videoEl;
       el.srcObject = media;
       video = el;
       try {

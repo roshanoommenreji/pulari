@@ -1,10 +1,15 @@
 /**
  * Dev-only Fixture_Recorder page (Requirement 20). Wires the DOM to
- * RecorderState and the Pose_Adapter. Makes no network requests of its own.
+ * RecorderState, the audio cues, the preview and the Pose_Adapter. The camera
+ * and the model keep running between recordings. Makes no network requests of
+ * its own.
  */
 import { createPoseAdapter } from '../../src/pose/poseAdapter';
 import type { MoveId, PlayMode } from '../../src/detector';
-import { HOLD_MOVE_IDS, RecorderState } from './recorderState';
+import { countdownBeepSeconds, createCues } from './cues';
+import type { AudioContextLike, Cues } from './cues';
+import { createPreview } from './preview';
+import { DEFAULT_COUNTDOWN_SECONDS, HOLD_MOVE_IDS, RecorderState } from './recorderState';
 import type { RecorderLabels } from './recorderState';
 
 function el<T extends HTMLElement>(id: string): T {
@@ -19,9 +24,16 @@ const repsRow = el<HTMLElement>('repsRow');
 const holdRow = el<HTMLElement>('holdRow');
 const repsInput = el<HTMLInputElement>('expectedReps');
 const holdSelect = el<HTMLSelectElement>('expectedHold');
+const countdownInput = el<HTMLInputElement>('countdownSeconds');
+const recordInput = el<HTMLInputElement>('recordSeconds');
+const cameraStartBtn = el<HTMLButtonElement>('cameraStart');
+const cameraStopBtn = el<HTMLButtonElement>('cameraStop');
 const startBtn = el<HTMLButtonElement>('start');
 const stopBtn = el<HTMLButtonElement>('stop');
 const downloadBtn = el<HTMLButtonElement>('download');
+const stage = el<HTMLElement>('stage');
+const overlay = el<HTMLCanvasElement>('overlay');
+const countdownEl = el<HTMLElement>('countdown');
 const promptEl = el<HTMLElement>('prompt');
 const errorEl = el<HTMLElement>('error');
 const framesEl = el<HTMLElement>('frames');
@@ -31,13 +43,21 @@ const sizeEl = el<HTMLElement>('size');
 const UI_TICK_MS = 100;
 const MS_PER_SECOND = 1000;
 const BYTES_PER_KB = 1024;
+const DEFAULT_RECORD_SECONDS = 30;
 
 const state = new RecorderState();
 const adapter = createPoseAdapter();
+// The adapter's own video element is the only camera view. No second stream.
+stage.insertBefore(adapter.video, overlay);
+const preview = createPreview(adapter.video, overlay);
 
+let cameraOn = false;
 let startedAtMs = 0;
 let saved: { text: string; filename: string } | undefined;
-let timer: ReturnType<typeof setInterval> | undefined;
+let audio: AudioContext | undefined;
+let cues: Cues | undefined;
+let beepMarks: number[] = [];
+let lastBeeped: number | undefined;
 
 function showError(message: string): void {
   errorEl.textContent = message;
@@ -49,6 +69,22 @@ function formatSize(bytes: number): string {
 
 function formatSeconds(ms: number): string {
   return `${(ms / MS_PER_SECOND).toFixed(1)} s`;
+}
+
+/** Creates the AudioContext on first use and resumes it. Called from a click. */
+function ensureAudio(): void {
+  try {
+    audio ??= new AudioContext();
+    cues ??= createCues(audio as unknown as AudioContextLike);
+    void audio.resume();
+  } catch {
+    // No audio available: the recorder still works without cues.
+  }
+}
+
+function readNumber(input: HTMLInputElement, fallback: number, min: number): number {
+  const n = Number(input.value);
+  return input.value !== '' && Number.isFinite(n) && n >= min ? n : fallback;
 }
 
 function readLabels(): RecorderLabels {
@@ -70,80 +106,55 @@ function syncLabelRows(): void {
   holdRow.classList.toggle('hidden', !isHold);
 }
 
-function setRecordingUi(recording: boolean): void {
-  startBtn.disabled = recording;
+function isRecording(): boolean {
+  return state.phase === 'countdown' || state.phase === 'neutral' || state.phase === 'move';
+}
+
+function syncControls(): void {
+  const recording = isRecording();
+  cameraStartBtn.disabled = cameraOn;
+  cameraStopBtn.disabled = !cameraOn;
+  startBtn.disabled = !cameraOn || recording;
   stopBtn.disabled = !recording;
-  moveIdSelect.disabled = recording;
-  playModeSelect.disabled = recording;
-  repsInput.disabled = recording;
-  holdSelect.disabled = recording;
+  for (const input of [
+    moveIdSelect,
+    playModeSelect,
+    repsInput,
+    holdSelect,
+    countdownInput,
+    recordInput,
+  ]) {
+    input.disabled = recording;
+  }
 }
 
 function refresh(): void {
   const now = performance.now();
   state.tick(now);
+  const remaining = state.countdownRemainingSeconds;
+  countdownEl.textContent = state.phase === 'countdown' ? String(remaining) : '';
   promptEl.textContent = state.prompt ?? '';
-  framesEl.textContent = String(state.frameCount);
-  if (state.phase === 'neutral' || state.phase === 'move') {
-    durationEl.textContent = formatSeconds(now - startedAtMs);
+  if (
+    state.phase === 'countdown' &&
+    cues !== undefined &&
+    beepMarks.includes(remaining) &&
+    remaining !== lastBeeped
+  ) {
+    lastBeeped = remaining;
+    cues.countdownTick();
   }
+  if (isRecording()) {
+    framesEl.textContent = String(state.frameCount);
+    if (state.phase !== 'countdown') durationEl.textContent = formatSeconds(now - startedAtMs);
+  }
+  syncControls();
 }
 
-function stopTimer(): void {
-  if (timer !== undefined) clearInterval(timer);
-  timer = undefined;
-}
-
-adapter.onFrame((frame) => {
-  state.addFrame(frame);
-});
-
-adapter.onError((e) => {
-  adapter.stop();
-  stopTimer();
-  state.reset();
-  setRecordingUi(false);
-  promptEl.textContent = '';
-  if (e.kind === 'camera-denied') {
-    showError('Camera permission denied. Allow camera access for this page and try again.');
-  } else {
-    showError(`The pose model failed to load. File: ${e.file}`);
-  }
-});
-
-moveIdSelect.addEventListener('change', syncLabelRows);
-
-startBtn.addEventListener('click', () => {
-  showError('');
-  saved = undefined;
-  downloadBtn.disabled = true;
-  sizeEl.textContent = '-';
-  durationEl.textContent = '0.0 s';
-  framesEl.textContent = '0';
-
-  state.reset();
-  startedAtMs = performance.now();
-  const result = state.start(readLabels(), startedAtMs);
-  if (!result.ok) {
-    showError(result.error.message);
-    return;
-  }
-  setRecordingUi(true);
-  refresh();
-  timer = setInterval(refresh, UI_TICK_MS);
-  void adapter.start();
-});
-
-stopBtn.addEventListener('click', () => {
-  const moveId = moveIdSelect.value;
-  const playMode = playModeSelect.value;
+function showSaved(): void {
   const now = performance.now();
-  adapter.stop();
-  stopTimer();
   const result = state.stop(now);
-  setRecordingUi(false);
+  countdownEl.textContent = '';
   promptEl.textContent = '';
-  framesEl.textContent = String(state.frameCount);
   if (!result.ok) {
     showError(result.error.message);
     return;
@@ -158,8 +169,104 @@ stopBtn.addEventListener('click', () => {
       : expected.kind === 'reps'
         ? `${expected.count}reps`
         : 'guidance';
-  saved = { text: result.text, filename: `${moveId}-${playMode}-${outcome}.json` };
+  saved = {
+    text: result.text,
+    filename: `${result.fixture.moveId}-${result.fixture.playMode}-${outcome}.json`,
+  };
   downloadBtn.disabled = false;
+}
+
+state.onEvent((event) => {
+  switch (event.type) {
+    case 'move-started':
+      cues?.moveStart();
+      break;
+    case 'stopped':
+      // Manual Stop and auto-stop both land here.
+      cues?.stopped();
+      showSaved();
+      syncControls();
+      break;
+    case 'failed':
+    case 'stopped-early':
+      countdownEl.textContent = '';
+      promptEl.textContent = '';
+      framesEl.textContent = '0';
+      showError(event.message);
+      syncControls();
+      break;
+    default:
+      break;
+  }
+});
+
+adapter.onFrame((frame) => {
+  preview.drawLandmarks(frame);
+  state.onFrame(frame);
+});
+
+adapter.onError((e) => {
+  cameraOn = false;
+  adapter.stop();
+  preview.clear();
+  state.reset();
+  countdownEl.textContent = '';
+  promptEl.textContent = '';
+  if (e.kind === 'camera-denied') {
+    showError('Camera permission denied. Allow camera access for this page and try again.');
+  } else {
+    showError(`The pose model failed to load. File: ${e.file}`);
+  }
+  syncControls();
+});
+
+moveIdSelect.addEventListener('change', syncLabelRows);
+
+cameraStartBtn.addEventListener('click', () => {
+  ensureAudio();
+  showError('');
+  cameraOn = true;
+  syncControls();
+  void adapter.start();
+});
+
+cameraStopBtn.addEventListener('click', () => {
+  if (isRecording()) state.stop(performance.now());
+  cameraOn = false;
+  adapter.stop();
+  preview.clear();
+  syncControls();
+});
+
+startBtn.addEventListener('click', () => {
+  ensureAudio();
+  showError('');
+  saved = undefined;
+  downloadBtn.disabled = true;
+  sizeEl.textContent = '-';
+  durationEl.textContent = '0.0 s';
+  framesEl.textContent = '0';
+
+  const countdown = readNumber(countdownInput, DEFAULT_COUNTDOWN_SECONDS, 0);
+  const recordSeconds = readNumber(recordInput, DEFAULT_RECORD_SECONDS, 1);
+  state.reset();
+  state.setCountdownSeconds(countdown);
+  state.setMoveDurationMs(recordSeconds * MS_PER_SECOND);
+  beepMarks = countdownBeepSeconds(countdown);
+  lastBeeped = undefined;
+  startedAtMs = performance.now();
+  const result = state.start(readLabels(), startedAtMs);
+  if (!result.ok) {
+    showError(result.error.message);
+    return;
+  }
+  refresh();
+});
+
+stopBtn.addEventListener('click', () => {
+  // The 'stopped' and 'stopped-early' events update the page.
+  state.stop(performance.now());
+  syncControls();
 });
 
 downloadBtn.addEventListener('click', () => {
@@ -175,4 +282,7 @@ downloadBtn.addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
+// The tick runs without frames, so the countdown and the timeouts advance on their own.
+setInterval(refresh, UI_TICK_MS);
 syncLabelRows();
+syncControls();

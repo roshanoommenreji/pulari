@@ -186,3 +186,27 @@ Task 5.33, Write property test for hold completion (Property 19). Added tests/pr
 ## Entry 46: Task 5.43 Fixture_Replayer and acceptance tests
 
 Task 5.43, Implement the Fixture_Replayer and acceptance tests. Added tests/helpers/replayer.ts (replayFixture, ReplayError naming the file) and tests/acceptance/fixtures.test.ts (describe.each over fixtures/poses/*.json with skip messages for missing categories and unsupported moves). npm test, typecheck and lint pass: 13 test files passed and 1 skipped, 76 tests passed and 16 skipped. The replayer has not run against a real fixture, because fixtures/poses/ holds only README.md. The agent chose conventions the spec lacks: notes mentioning incomplete or jitter mark the incomplete-rep fixture, and notes mentioning knee mark the foot-on-knee fixture.
+
+## Entry 47: Recorder fix spec update, test-suite fixes
+
+Before the recorder rework, the property tests got a 60 s timeout through a separate Vitest project (numRuns and the fixed seed unchanged), the bodyPose default body was made to fit the frame, and repPlan was rebuilt without .chain so buildRepSequence cannot throw on a generated value. Files: vite.config.ts, tests/generators/bodyPose.ts, tests/generators/repSequence.ts, tests/properties/p08 and p10, tests/unit/generators.test.ts. npm test passed twice (78 tests), and typecheck, lint and build were clean. The move-detector spec (requirements 20, 21.1 and 25.21, design, tasks 3.12 to 3.17) was then revised because the recorder ended the Neutral_Segment 2000 ms after the click, so the Calibrator could never complete on a real recording.
+
+## Entry 48: Task 3.14 camera preview and adapter stream
+
+Task 3.14, Add the camera preview and expose the Pose_Adapter stream. Changed src/pose/poseAdapter.ts (read-only video and stream getters, one persistent video element, no second getUserMedia) and added dev/recorder/preview.ts, dev/recorder/previewMath.ts and tests/unit/previewMath.test.ts. npm run typecheck, lint and test passed (84 passed, 16 skipped). The preview mirrors the video with CSS and draws x as 1 - x at draw time only, so frame data is never mirrored. The agent edited poseAdapter.ts through a PowerShell script instead of the file tools; the output is UTF-8 without a BOM. main.ts does not yet call createPreview.
+
+## Entry 49: Task 3.13 audio cues and Task 3.12 RecorderState rework
+
+Task 3.13, Add the audio cues module: added dev/recorder/cues.ts (injectable AudioContextLike, countdownBeepSeconds, 660 Hz tick, 1320 Hz move-start beep, double 880 Hz stop beep) and dev/recorder/cues.test.ts. Task 3.12, Rework RecorderState: dev/recorder/recorderState.ts now runs idle, countdown, neutral, move and stopped with failed and stopped-early outcomes, owns a MoveDetector fed as the replayer does, ends the Neutral_Segment on the calibration-complete frame, and auto-stops on moveDurationMs. After both, typecheck, lint and npm test passed (84 passed, 16 skipped); the recorder was not run in a browser. The move-started event type exists but nothing emits it yet, and main.ts only compiles and does not react to auto-stop or failure until task 3.15.
+
+## Entry 50: Task 3.16 RecorderState unit tests
+
+Task 3.16, Write unit tests for RecorderState. Added tests/recorder/recorderState.test.ts with 10 tests covering the phase flow, countdown frames not recorded, neutralSegmentEnd on the calibration-complete frame, calibration failure from frames and from tick, auto-stop at exactly moveDurationMs, early-stop refusal and label validation. The agent's full run passed (98 passed, 16 skipped), but one assertion was fixed during an earlier run and that file was not rerun on its own. No bug was found in recorderState.ts.
+
+## Entry 51: Task 3.17 recorder-to-replayer regression test
+
+Task 3.17, Write the recorder-to-replayer regression test. Added tests/recorder/recorderReplay.test.ts, which builds fixtures with RecorderState from countdown, still and squat frames, passes them through serializeFixture, parseFixture and replayFixture, and asserts no calibration error, a profile from the Neutral_Segment alone, a neutral span of at least 2000 ms and at least 30 frames, and a fast-check property with 100 runs. Its four tests pass. The agent's full run showed one failure in the parallel 3.16 file (a world key in the frame), which 3.16 fixed afterwards.
+
+## Entry 52: Task 3.15 recorder page and wiring
+
+Task 3.15, Rework the recorder page and wiring. Changed dev/recorder.html and dev/recorder/main.ts (Start and Stop camera, mirrored preview with landmarks, countdown and Record for fields, large prompt and countdown text, beep cues, calibration-failure message, auto-stop handling, 100 ms tick) and made recorderState.ts emit move-started on entering the move phase. Lint and build were clean and the build has no recorder page; a full test run during the task failed only in the then-unfinished 3.16 file. The page has not been opened in a browser, and stopping early or a failed calibration plays no cue.

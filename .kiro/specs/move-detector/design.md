@@ -9,7 +9,7 @@ The same module serves four callers:
 - The game (`src/game/`) feeds it frames from the Pose_Adapter.
 - The Fixture_Replayer feeds it recorded frames in Vitest.
 - Property tests feed it generated frames.
-- The Fixture_Recorder (dev page) uses only the Pose_Adapter and the Fixture serializer, plus the calibration duration from Threshold_Config.
+- The Fixture_Recorder (dev page) uses the Pose_Adapter, the Fixture serializer and its own `MoveDetector`, which it feeds with the same calls as the Fixture_Replayer to find the end of the Neutral_Segment.
 
 This spec also covers the scaffold (Requirement 24), the minimal Pose_Adapter in `src/pose/` (Requirement 25), the dev recorder (Requirement 20), the fixture format (Requirement 21) and the test suites (Requirements 22 and 23).
 
@@ -437,7 +437,7 @@ Seated, supported-hold and pose-shape tolerances follow the same pattern and are
 - The example above is laid out for reading. The serializer writes each frame object on a single line, as described below.
 - `expected` is one of `{kind:'reps', count}`, `{kind:'hold', result:'complete'|'broken', completeCount, brokenCount}` or `{kind:'guidance', events:[{kind}]}`. This lets the replayer assert exact event counts (22.3) and guidance events (22.8).
 - `replay` is optional and gives the replayer the `startHold` options. It is an extension to the field list in 21.1 (Open Issues, item 5).
-- `neutralSegmentEnd` is the index of the first move frame. It must be a whole number from 1 to `frames.length` (21.9). Frames before it are the Neutral_Segment.
+- `neutralSegmentEnd` is the index of the first move frame. It must be a whole number from 1 to `frames.length` (21.9). Frames before it are the Neutral_Segment. The recorder sets it to the number of frames up to and including the frame on which its own detector produced the Calibration_Profile, so the first move frame is the next one (20.14, 20.15). Replaying frames `0 .. neutralSegmentEnd - 1` through a fresh detector therefore always yields a profile. The Neutral_Segment has no fixed duration. Fixtures recorded before this rule (a fixed 2000 ms neutral period) do not satisfy it and must be re-recorded.
 - There is no field for a name or identity, and no image or video data (20.6, 20.12, 21.8).
 - Coordinates are rounded to 5 decimals, timestamps to 3. The serializer writes keys in a fixed order, so the same Fixture always gives the same text (21.5, 21.7).
 - Layout: one frame per line, with no whitespace inside a frame. A two-space indent would put every number on its own line (a 20 s, 30 fps fixture would be about 4 MB). The serializer therefore does not call `JSON.stringify` with an indent on the whole object. It builds the text as follows:
@@ -461,10 +461,21 @@ The acceptance suite uses `describe.each` over `fixtures/poses/*.json`. Missing 
 
 ### Fixture_Recorder (`dev/recorder.html`)
 
-A single static page with one script. It uses the Pose_Adapter for frames and `serializeFixture` for output.
+A single static page with one script. It uses the Pose_Adapter for frames and `serializeFixture` for output. Files: `dev/recorder.html`, `dev/recorder/main.ts` (wiring and DOM), `dev/recorder/recorderState.ts` (pure state machine), `dev/recorder/cues.ts` (beeps), `dev/recorder/preview.ts` (camera preview).
 
 - Vite config: `build.rollupOptions.input = 'index.html'` only, so `dev/` is never built (20.1, 20.2, 24.11).
-- State machine: `idle → neutral (prompt "stand still" or "sit still" for calibration.durationMs) → move (prompt "perform the move") → stopped`. Stopping before the neutral period ends shows an error and refuses to save (20.16). Starting without a Move_Id shows an error (20.9).
+- Camera first: "Start camera" starts the Pose_Adapter and the preview. The camera and model keep running between recordings. "Stop camera" stops them (20.20). Recording buttons are enabled only while the camera runs.
+- State machine: `idle → countdown → neutral → move → stopped`, with two further outcomes, `failed` (calibration-failed) and `stopped-early` (stop pressed before the move period has a frame). Both save nothing. Starting without a Move_Id shows an error (20.9).
+  - `countdown`: lasts `countdownSeconds` (default 10, editable). Frames are ignored: not recorded, not fed to the detector (20.17).
+  - `neutral`: on entry RecorderState creates a fresh `MoveDetector` (default Threshold_Config or the config the page was given, so its calibration thresholds equal the replayer's), calls `setPlayMode` and `startCalibration`. Each frame is appended to the recording and passed to `processFrame`, exactly as the replayer does. Prompt "stand still" or "sit still" (20.13).
+  - `neutral → move`: on the frame whose `processFrame` result contains `calibration-complete` (equivalently `getCalibrationProfile()` is set), that frame is the last neutral frame. `neutralSegmentEnd = frames.length` after appending it. The next frame starts the move period and the prompt becomes "perform the move" (20.14, 20.15). Move-period frames are appended without being fed to the detector.
+  - `neutral → failed`: a `calibration-failed` event stops the recording, discards the frames and shows "Stand still with your whole body in view, then try again." (20.18).
+  - `move → stopped` automatically when `frame.t - firstMoveFrame.t >= moveDurationMs` (the "Record for (s)" field, default 30) (20.19), or when the developer presses Stop. Stop while in `move` with zero move frames, or in `countdown` or `neutral`, gives `stopped-early`: nothing is saved and an error is shown (20.16).
+  - The 2000 ms fixed-length neutral rule is removed. Calibration timing comes only from the detector (`calibration.durationMs`, `minFrames`, `stillnessSwu`, `timeoutMs`).
+  - Interface: `RecorderState` is driven by `start(labels, now)`, `onFrame(frame)`, `tick(now)` (countdown and phase changes), `stop()`. It exposes `phase`, `prompt`, `countdownRemainingSeconds`, `frames` and a `toFixture()` that builds the Fixture (and throws if the outcome is not `stopped`). It emits phase-change notifications, which main.ts maps to cues. It has no DOM and no audio dependency.
+- Cues (`dev/recorder/cues.ts`, 20.22, 20.23): `createCues(ctx: AudioContextLike)` returns `{ countdownTick(), moveStart(), stopped() }`. `AudioContextLike` is the small part of `AudioContext` used (`currentTime`, `createOscillator`, `createGain`, `destination`), so tests pass a fake. A pure helper `countdownBeepSeconds(total)` returns the whole-second marks (3, 2, 1 remaining) at which a beep plays, and is clamped when the countdown is shorter than 3 s. Tones: countdown tick 660 Hz, move start 1320 Hz, stop is two 880 Hz beeps 150 ms apart. Oscillator only, no audio files, no network. The context is created or resumed on the "Start camera" click to satisfy browser autoplay rules.
+- Preview (`dev/recorder/preview.ts`, 20.20, 20.21): `createPreview(video, canvas)`. The `<video>` is the element exposed by the Pose_Adapter (or has the adapter's `MediaStream` as `srcObject`), so there is no second `getUserMedia` call. CSS `transform: scaleX(-1)` on the video and on the canvas mirrors the display. The canvas size follows the video size. `drawLandmarks(frame)` draws the image landmarks and main skeleton connections at `x * width` mapped through the same mirrored transform. The drawing mirrors only its own output (`x → width - x`, or the CSS transform on the canvas), and never writes to the frame, so the recorded landmark data stays unmirrored (25.8).
+- Large text (20.22): the prompt and the countdown number use a font size of about 20vw for the number and 6vw for the prompt, high contrast, readable from 3 m.
 - Labels: Move_Id, Play_Mode, expected rep count (rep moves), expected hold result (hold moves). Default hold counts are `complete → {1, 0}` and `broken → {0, 1}`; the developer can edit the JSON for other counts.
 - It shows a privacy reminder, frame count and duration, a "camera permission denied" message (20.8) and has no name input (20.12). The Fixture is offered as a download (`Blob` + anchor), so the developer saves it into `fixtures/poses/` by hand (20.5).
 
@@ -476,6 +487,8 @@ export interface PoseAdapter {
   stop(): void;                                 // stops tracks, closes landmarker (25.12)
   onFrame(cb: (f: PoseFrame) => void): void;
   onError(cb: (e: PoseAdapterError) => void): void;
+  readonly video: HTMLVideoElement | undefined; // the element already used for detection, set after start() (25.21)
+  readonly stream: MediaStream | undefined;     // its stream, for previews that need it (25.21)
 }
 export type PoseAdapterError =
   | { kind: 'camera-denied' }
@@ -485,6 +498,7 @@ export type PoseAdapterError =
 - Loads WASM from `${import.meta.env.BASE_URL}mediapipe/wasm/` and `pose_landmarker_full.task` from `${BASE_URL}mediapipe/` (25.2). No CDN, no other network use.
 - `numPoses: 1`, running mode `VIDEO`, GPU delegate first, one retry with CPU (25.7, 25.15).
 - Uses `requestVideoFrameCallback` where available and `requestAnimationFrame` otherwise. Each result with at least one pose becomes one Pose_Frame. The timestamp comes from `performance.now()` and is forced to be strictly increasing. Results with no pose emit nothing (25.9).
+- Preview and independent lifetime (25.21): the adapter keeps one hidden `<video>` with the single `getUserMedia` stream and exposes it as `video` and `stream`. A preview attaches the same stream (or shows that element) and never calls `getUserMedia` itself. `start()` and `stop()` are independent of any recording: the recorder calls `start()` once for "Start camera" and `stop()` for "Stop camera", and a recording only subscribes to `onFrame` output. `start()` while running is a no-op, and `stop()` followed by `start()` works again. The existing frame, mirroring and timestamp behaviour does not change.
 - Landmarks are copied as returned: unmirrored, MediaPipe's own left/right naming (25.8). Nothing is stored or sent (25.13).
 - `package.json` scripts: `predev` and `prebuild` run `copy-mediapipe-wasm` (a small Node script that copies `node_modules/@mediapipe/tasks-vision/wasm/*` to `public/mediapipe/wasm/`) (24.14, 25.16). The CI workflow runs `npm ci` then `npm run build` (25.20). `public/mediapipe/README.md` records the model URL and licence (25.18).
 
@@ -734,9 +748,9 @@ Reflection on redundancy: criteria that restate the same invariant were merged. 
 
 ### Property 40: Recorder neutral marker
 
-*For any* recording with a neutral period and a move period, the recorder's fixture builder sets `neutralSegmentEnd` to the number of neutral-period frames and writes no name or image data.
+*For any* recording with a neutral period and a move period, the recorder's fixture builder sets `neutralSegmentEnd` to the number of frames up to and including the frame that produced the Calibration_Profile, contains no countdown frame, and writes no name or image data. Replaying the first `neutralSegmentEnd` frames through a fresh detector yields a Calibration_Profile.
 
-**Validates: Requirements 20.15**
+**Validates: Requirements 20.14, 20.15, 20.17, 20.24**
 
 ### Property 41: Calibration never reduces reps
 
@@ -759,6 +773,8 @@ Reflection on redundancy: criteria that restate the same invariant were merged. 
 | `startHold` for a rep move or `setActiveMove` for a hold move | Throws `TypeError` (programmer error). |
 | Invalid Fixture text | `parseFixture` returns `{ok: false, error}`. The test harness fails naming the file (21.3, 21.4, 22.10). |
 | Camera permission denied | Adapter reports `camera-denied`. Recorder shows a message naming the denied permission (20.8, 25.10). |
+| Recorder: `calibration-failed` during the neutral period | Recording stops, nothing is saved, message "Stand still with your whole body in view, then try again." (20.18). |
+| Recorder: Stop pressed before the move period has a frame | Nothing is saved and an error is shown (20.16). |
 | WASM or model fails to load | Adapter reports `model-load-failed` with the file name (25.11). GPU delegate failure retries once with CPU (25.15). |
 
 The detector never logs, stores or sends landmarks (1.8).
@@ -785,7 +801,8 @@ Property-based testing applies to the detector's pure logic: geometry, smoothing
 
 - Exact examples for each move's default thresholds (5.2, 13.3, 19.2), default hold targets and grace values (9.13, 9.14), the nine-move registry with no floor pose (18.3, 19.6), event shapes (6.2, 7.4, 15.8, 27.4) and unit documentation of every config key (17.8).
 - Synthetic_Sequences for each of Rep_Counter, Hold_Tracker, Smoother and Framing_Checker (22.11).
-- Recorder state logic (labels, refusal cases, prompts) with a fake adapter (20.4 to 20.16).
+- Recorder state logic (labels, refusal cases, prompts, countdown, calibration failure, auto-stop) with a fake adapter and generated frames (20.4 to 20.24). Cue scheduling is tested with a fake `AudioContextLike`, so no audio plays.
+- Recorder regression test: generated still-then-moving frames (`tests/generators/bodyPose.ts`, whose default body fits the frame) are fed to `RecorderState`, then `serializeFixture`, `parseFixture` and the existing `replayFixture` in `tests/helpers/replayer.ts`. The replay must finish without a "no calibration profile" error (20.13 to 20.15, 22.12). This test would have failed under the old fixed 2000 ms neutral rule.
 - Scaffold checks: pinned versions, `.gitignore` entries, scripts, `engines`, tsconfig `lib` (24, 25.19).
 
 ### Fixture acceptance tests
@@ -819,3 +836,4 @@ These are places where the requirements were hard to design or are inconsistent.
 11. **Pinned versions.** The versions in 24.3 were not re-verified against the registry, since the requirements are final. If `npm install` rejects any, the scaffold task should report it instead of changing the pins silently.
 12. **Fixture text layout.** Requirements 21.1, 21.5 and 21.7 require JSON, a fixed precision and identical text for identical input, but say nothing about indentation. The design fixes a compact layout (one frame per line, no whitespace inside a frame) to keep files near 1 MB. No requirement text conflicts with it.
 13. **Seated hips and world landmarks.** For seated angles that need hips (shoulder angle in hasta-uttanasana), the design falls back to image space with the image-vertical when hips are not visible, because World_Landmarks of a hidden hip are estimates.
+14. **Recorder neutral period.** The first recorder ended the neutral period exactly `calibration.durationMs` (2000 ms) after the click. The calibrator needs at least `calibration.minFrames` (30) still frames spanning `calibration.durationMs` from its first accepted sample, restarts on movement, and the camera and model loaded inside that window, so replay found no profile. The design makes the detector decide: the neutral period ends on the frame that produces the profile. No threshold or detector logic changes. Tasks 3.8 and 3.11 are superseded on this point by tasks 3.12 to 3.17, and existing fixtures recorded under the old rule must be re-recorded.

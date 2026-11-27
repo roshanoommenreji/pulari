@@ -98,8 +98,40 @@ Test file convention: each property test lives in its own file `tests/properties
     - `dev/recorder.html` and `dev/recorder/main.ts`: labels UI, start and stop, Blob download, frame count, duration and byte size display, the privacy reminder, and a "camera permission denied" message. Make no network requests besides its own static files. Confirm `npm run build` output has no recorder page.
     - _Requirements: 20.1, 20.2, 20.7, 20.8, 20.10, 20.11, 20.5, 24.11_
 
+  - [x] 3.12 Rework `RecorderState` (countdown, neutral by calibration, move with auto-stop, failure, stopped-early)
+    - In `dev/recorder/recorderState.ts`: phases `idle → countdown → neutral → move → stopped`, plus the outcomes `failed` and `stopped-early`. Keep label validation, default hold counts and the `serializeFixture`-based builder.
+    - `RecorderState` owns a `MoveDetector` created at the start of the neutral period with the Play_Mode, then `startCalibration`, and feeds each neutral frame to `processFrame` exactly as `tests/helpers/replayer.ts` does (default or config calibration thresholds, no change to the detector or thresholds).
+    - Countdown (default 10 s, editable): frames are not recorded and not fed to the detector. The neutral period ends on the frame that produces the Calibration_Profile. `neutralSegmentEnd` is the number of frames up to and including that frame. Later frames are the move period.
+    - A `calibration-failed` event gives `failed`, discards the frames, and sets the message "Stand still with your whole body in view, then try again." The move period stops automatically when `frame.t - firstMoveFrame.t >= moveDurationMs` (default 30000). Stop with no move frame gives `stopped-early` and saves nothing. Remove the fixed 2000 ms neutral rule. `toFixture()` includes neutral and move frames only.
+    - Supersedes the neutral-period behaviour of task 3.8 (task 3.8 stays completed).
+    - _Requirements: 20.3, 20.4, 20.9, 20.12, 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.24_
+
+  - [x] 3.13 Add the audio cues module
+    - `dev/recorder/cues.ts`: `createCues(ctx: AudioContextLike)` with `countdownTick()`, `moveStart()` (high beep) and `stopped()` (double beep), built from Web Audio oscillators only. No audio files, no network. The audio context is injectable so tests use a fake.
+    - Add the pure schedule helper `countdownBeepSeconds(total)` that returns the last 3 whole-second marks of a countdown, clamped for countdowns shorter than 3 s.
+    - _Requirements: 20.23, 20.7_
+
+  - [x] 3.14 Add the camera preview and expose the Pose_Adapter stream
+    - In `src/pose/poseAdapter.ts`, expose the existing video element and stream (`video`, `stream`) without a second `getUserMedia` call, and make `start()` and `stop()` usable independently of any recording (`start()` while running is a no-op, `stop()` then `start()` works). Do not change frame output, mirroring or timestamps. The detector must not import from `src/pose/`.
+    - `dev/recorder/preview.ts`: `createPreview(video, canvas)` shows the feed mirrored with a CSS transform, and `drawLandmarks(frame)` draws the landmarks on a canvas mirrored to match. It never mutates the frame data.
+    - _Requirements: 20.20, 20.21, 25.21, 25.8_
+
+  - [x] 3.15 Rework the recorder page and wiring
+    - `dev/recorder.html` and `dev/recorder/main.ts`: "Start camera" and "Stop camera" buttons, the preview, a countdown seconds field (default 10), a "Record for (s)" field (default 30), "Start recording" and "Stop recording", large prompt and countdown text readable from 3 m, cues wired to the `RecorderState` phase changes and to the countdown seconds, the calibration-failure message, the stopped-early error, and the camera and model running between recordings.
+    - Keep: no name input, no image data, privacy reminder, camera-denied and model-load messages, labels validation, Blob download with frame count, duration and byte size, no network requests besides its own static files, and no recorder page in `npm run build` output.
+    - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.7, 20.8, 20.10, 20.11, 20.16, 20.17, 20.18, 20.19, 20.20, 20.21, 20.22, 20.23_
+
+  - [x] 3.16 Write unit tests for `RecorderState`
+    - In `tests/recorder/recorderState.test.ts` with generated frames: countdown then neutral, then move and stopped, with `neutralSegmentEnd` equal to the frame count up to and including the profile frame; no frame recorded or calibrated during the countdown; calibration failure saves nothing and gives the message; auto-stop at `moveDurationMs`; early-stop refusal (no move frame) saves nothing; no name field and no image data.
+    - **Property 40: Recorder neutral marker** is covered by these tests as examples.
+    - _Requirements: 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.24, 20.12_
+
+  - [x] 3.17 Write the recorder-to-replayer regression test
+    - In `tests/recorder/recorderReplay.test.ts`: build generated still-then-moving frames with `tests/generators/bodyPose.ts` (its default body fits the frame), run them through `RecorderState`, then `serializeFixture`, `parseFixture` and `replayFixture` from `tests/helpers/replayer.ts`. Assert that the replay finishes without a "no calibration profile" or `calibration-failed` error and that the Neutral_Segment alone yields a profile.
+    - _Requirements: 20.13, 20.14, 20.15, 21.6, 22.1, 22.12_
+
 - [x] 4. Checkpoint - recorder ready
-  - Ensure all tests pass, ask the user if questions arise. The user can start recording `gaja-vadivu` and `pranamasana` fixtures into `fixtures/poses/` from now on, in parallel with Phase 3.
+  - Ensure all tests pass, ask the user if questions arise. The user can start recording `gaja-vadivu` and `pranamasana` fixtures into `fixtures/poses/` from now on, in parallel with Phase 3, but only after the reworked recorder (tasks 3.12 to 3.17) is done. Fixtures recorded with the old fixed-length neutral recorder have no usable Neutral_Segment and must be re-recorded.
 
 - [x] 5. Phase 3: Minimal detector path (gaja-vadivu reps and pranamasana holds)
   - [x] 5.1 Extend `config.ts` with the Phase 3 groups and validation
@@ -453,6 +485,7 @@ Test file convention: each property test lives in its own file `tests/properties
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Required (unmarked) tests are the generators and properties that guard rep counting, holds, fixtures and the "never deeper" calibration rule (3.4, 3.5, 5.4, 5.8, 5.20, 5.24, 5.25, 5.27, 5.31 to 5.34). They run before the go/no-go checkpoint. The other generators stay optional.
 - Task 6 is a hard stop. The agent must ask the user and wait for go or no-go before starting task 7.
+- Tasks 3.8 and 3.11 (both completed) are superseded by tasks 3.12 to 3.17 for the neutral period (no fixed `calibration.durationMs` neutral period), the countdown, auto-stop, the camera preview and the cues. They stay marked completed.
 - Recording fixtures is manual work by the user and is not a task. Acceptance tests skip with a message until fixtures exist.
 - Each task references specific requirements. Property tests reference the numbered design properties.
 - Property tests validate universal correctness properties. Unit tests validate specific examples and edge cases.
@@ -472,34 +505,36 @@ Test file convention: each property test lives in its own file `tests/properties
     { "id": 7, "tasks": ["3.4", "3.8"] },
     { "id": 8, "tasks": ["3.5", "3.6", "3.9", "3.10"] },
     { "id": 9, "tasks": ["3.11"] },
-    { "id": 10, "tasks": ["4"] },
-    { "id": 11, "tasks": ["5.1"] },
-    { "id": 12, "tasks": ["5.2", "5.3"] },
-    { "id": 13, "tasks": ["5.4", "5.5", "5.6", "5.7", "5.13"] },
-    { "id": 14, "tasks": ["5.8", "5.14", "5.15", "5.16"] },
-    { "id": 15, "tasks": ["5.9", "5.10", "5.11", "5.12", "5.17", "5.18"] },
-    { "id": 16, "tasks": ["5.19", "5.20", "5.21", "5.22"] },
-    { "id": 17, "tasks": ["5.23", "5.24", "5.31"] },
-    { "id": 18, "tasks": ["5.25", "5.26", "5.27", "5.28", "5.29", "5.30", "5.32", "5.33", "5.34", "5.35", "5.36", "5.37", "5.38", "5.39", "5.40", "5.41", "5.42", "5.43"] },
-    { "id": 19, "tasks": ["5.44"] },
-    { "id": 20, "tasks": ["6"] },
-    { "id": 21, "tasks": ["7.1"] },
-    { "id": 22, "tasks": ["7.2"] },
-    { "id": 23, "tasks": ["7.3", "7.10"] },
-    { "id": 24, "tasks": ["7.5", "7.11"] },
-    { "id": 25, "tasks": ["7.7", "7.12"] },
-    { "id": 26, "tasks": ["7.4", "7.6", "7.8", "7.9", "7.13", "7.14"] },
-    { "id": 27, "tasks": ["7.15", "7.16", "7.17"] },
-    { "id": 28, "tasks": ["8"] },
-    { "id": 29, "tasks": ["9.1"] },
-    { "id": 30, "tasks": ["9.2"] },
-    { "id": 31, "tasks": ["9.3", "9.4"] },
-    { "id": 32, "tasks": ["9.5"] },
-    { "id": 33, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
-    { "id": 34, "tasks": ["10"] },
-    { "id": 35, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
-    { "id": 36, "tasks": ["11.7"] },
-    { "id": 37, "tasks": ["12"] }
+    { "id": 10, "tasks": ["3.12", "3.13", "3.14"] },
+    { "id": 11, "tasks": ["3.15", "3.16", "3.17"] },
+    { "id": 12, "tasks": ["4"] },
+    { "id": 13, "tasks": ["5.1"] },
+    { "id": 14, "tasks": ["5.2", "5.3"] },
+    { "id": 15, "tasks": ["5.4", "5.5", "5.6", "5.7", "5.13"] },
+    { "id": 16, "tasks": ["5.8", "5.14", "5.15", "5.16"] },
+    { "id": 17, "tasks": ["5.9", "5.10", "5.11", "5.12", "5.17", "5.18"] },
+    { "id": 18, "tasks": ["5.19", "5.20", "5.21", "5.22"] },
+    { "id": 19, "tasks": ["5.23", "5.24", "5.31"] },
+    { "id": 20, "tasks": ["5.25", "5.26", "5.27", "5.28", "5.29", "5.30", "5.32", "5.33", "5.34", "5.35", "5.36", "5.37", "5.38", "5.39", "5.40", "5.41", "5.42", "5.43"] },
+    { "id": 21, "tasks": ["5.44"] },
+    { "id": 22, "tasks": ["6"] },
+    { "id": 23, "tasks": ["7.1"] },
+    { "id": 24, "tasks": ["7.2"] },
+    { "id": 25, "tasks": ["7.3", "7.10"] },
+    { "id": 26, "tasks": ["7.5", "7.11"] },
+    { "id": 27, "tasks": ["7.7", "7.12"] },
+    { "id": 28, "tasks": ["7.4", "7.6", "7.8", "7.9", "7.13", "7.14"] },
+    { "id": 29, "tasks": ["7.15", "7.16", "7.17"] },
+    { "id": 30, "tasks": ["8"] },
+    { "id": 31, "tasks": ["9.1"] },
+    { "id": 32, "tasks": ["9.2"] },
+    { "id": 33, "tasks": ["9.3", "9.4"] },
+    { "id": 34, "tasks": ["9.5"] },
+    { "id": 35, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
+    { "id": 36, "tasks": ["10"] },
+    { "id": 37, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
+    { "id": 38, "tasks": ["11.7"] },
+    { "id": 39, "tasks": ["12"] }
   ]
 }
 ```
