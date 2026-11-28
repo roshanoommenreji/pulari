@@ -42,6 +42,10 @@
         A fixture holds the body landmarks of a real person. Commit only fixtures of yourself and of family
         members who agreed. Do not put names in notes.
       </p>
+      <p>
+        A video file is read in this browser only and is never uploaded. Keep raw clips in
+        <code>fixtures/video/</code> (git-ignored).
+      </p>
     </div>
 
     <fieldset>
@@ -130,7 +134,10 @@
         Notes (optional, at most 500 characters)
         <textarea id="notes" maxlength="500" rows="3" cols="40"></textarea>
       </label>
-      <p class="hint">Do not put names in notes. Notes are saved in the fixture file.</p>
+      <p class="hint">
+        Do not put names in notes. Notes are saved in the fixture file. For a fixture made from a
+        clip, write <code>Pexels video &lt;id&gt;</code>, never a person's name.
+      </p>
     </fieldset>
 
     <p>
@@ -138,12 +145,38 @@
       <button id="cameraStop" type="button" disabled>Stop camera</button>
     </p>
 
+    <fieldset id="fileSource">
+      <legend>Video file source (optional, instead of the camera)</legend>
+      <label>
+        Use video file
+        <input id="videoFile" type="file" accept="video/*" />
+      </label>
+      <label>
+        Start (s, blank = 0)
+        <input id="fileStartS" class="num" type="number" min="0" step="any" />
+      </label>
+      <label>
+        End (s, blank = end of clip)
+        <input id="fileEndS" class="num" type="number" min="0" step="any" />
+      </label>
+      <label>
+        Hold first frame as neutral (s)
+        <input id="fileHoldS" class="num" type="number" min="0" step="any" value="3" />
+      </label>
+      <p class="hint">
+        With a file there is no countdown and no beep. The first frame must show the whole person
+        standing still. Choosing a file stops the camera.
+      </p>
+      <p id="fileProgress" role="status" aria-live="off"></p>
+      <p id="fileNote" class="hint"></p>
+    </fieldset>
+
     <div id="stage">
       <canvas id="overlay"></canvas>
     </div>
 
     <fieldset>
-      <legend>Timing</legend>
+      <legend>Timing (camera only)</legend>
       <label>
         Countdown (s)
         <input id="countdownSeconds" class="num" type="number" min="0" step="1" value="10" />

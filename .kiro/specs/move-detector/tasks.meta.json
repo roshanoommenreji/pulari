@@ -842,6 +842,26 @@
         "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795796786216
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850758112
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850760759
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795852353605
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795853893282
       }
     ],
     "10. Checkpoint - Phase 5": [
@@ -856,6 +876,16 @@
         "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795790587554
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795853894129
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795854653424
       }
     ],
     "12. Final checkpoint - Ensure all tests pass": [
@@ -863,6 +893,16 @@
         "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795790587859
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795854654167
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795854811119
       }
     ],
     "7. Phase 4: Other seven standing moves": [
@@ -870,6 +910,81 @@
         "executionId": "38e0ae5d-099b-4fd0-ae4e-34b5c70796d7",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1795796762911
+      }
+    ],
+    "3.23 Implement the VideoSource pure logic with unit tests": [
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850758676
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850796206
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851263986
+      }
+    ],
+    "3.24 Add the Pose_Adapter video-file entry and the DOM stepping part of videoSource": [
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850759133
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851272920
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851716707
+      }
+    ],
+    "3.25 Add file mode to RecorderState with unit tests": [
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850759646
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851273495
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851717212
+      }
+    ],
+    "3.26 Update the recorder page for the video file source": [
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795850760372
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795851725076
+      },
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795852353379
+      }
+    ],
+    "11. Phase 6: Remaining properties, guidance kinds, scaffold and build checks": [
+      {
+        "executionId": "311b43b1-5972-40ef-88b7-7a4bd9dd7bde",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1795854653859
       }
     ]
   }

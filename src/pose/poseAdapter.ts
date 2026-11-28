@@ -1,6 +1,6 @@
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
-import type { Landmark as MpLandmark, NormalizedLandmark } from '@mediapipe/tasks-vision';
-import type { Landmark, PoseFrame } from '../detector/index.ts';
+import type { PoseLandmarker } from '@mediapipe/tasks-vision';
+import type { PoseFrame } from '../detector';
+import { createLandmarker, findFailingFile, resultToPoseFrame } from './landmarker';
 
 export type PoseAdapterError =
   | { kind: 'camera-denied' }
@@ -19,50 +19,7 @@ export interface PoseAdapter {
   readonly stream: MediaStream | undefined;
 }
 
-const MODEL_FILE = 'pose_landmarker_full.task';
-/** The loader script the WASM fileset needs, used to name a failing WASM file. */
-const WASM_FILE = 'vision_wasm_internal.wasm';
-
-function baseUrl(): string {
-  return `${import.meta.env.BASE_URL}mediapipe/`;
-}
-
-function toImage(l: NormalizedLandmark): Landmark {
-  return { x: l.x, y: l.y, z: l.z, visibility: l.visibility ?? 0 };
-}
-
-function toWorld(l: MpLandmark): Landmark {
-  return { x: l.x, y: l.y, z: l.z, visibility: l.visibility ?? 0 };
-}
-
-/** Names the first of our own static files that cannot be fetched. Defaults to the model. */
-async function findFailingFile(): Promise<string> {
-  const candidates = [`${baseUrl()}wasm/${WASM_FILE}`, `${baseUrl()}${MODEL_FILE}`];
-  for (const url of candidates) {
-    try {
-      const res = await fetch(url, { method: 'HEAD' });
-      if (!res.ok) return url;
-    } catch {
-      return url;
-    }
-  }
-  return `${baseUrl()}${MODEL_FILE}`;
-}
-
-async function createLandmarker(): Promise<PoseLandmarker> {
-  const fileset = await FilesetResolver.forVisionTasks(`${baseUrl()}wasm`);
-  const make = (delegate: 'GPU' | 'CPU') =>
-    PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: `${baseUrl()}${MODEL_FILE}`, delegate },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-    });
-  try {
-    return await make('GPU');
-  } catch {
-    return await make('CPU');
-  }
-}
+export { createVideoPoseSource, type VideoPoseSource } from './videoPoseSource';
 
 export function createPoseAdapter(): PoseAdapter {
   const frameListeners: Array<(f: PoseFrame) => void> = [];
@@ -110,16 +67,8 @@ export function createPoseAdapter(): PoseAdapter {
     } catch {
       return; // Skip this video frame; the next one may succeed.
     }
-    const image = result.landmarks[0];
-    if (!image) return; // Nobody detected: emit nothing.
-    const world = result.worldLandmarks[0];
-
-    const frame: PoseFrame = {
-      timestampMs,
-      imageSize: { width: video.videoWidth, height: video.videoHeight },
-      image: image.map(toImage),
-      ...(world ? { world: world.map(toWorld) } : {}),
-    };
+    const frame = resultToPoseFrame(result, { width: video.videoWidth, height: video.videoHeight }, timestampMs);
+    if (!frame) return; // Nobody detected: emit nothing.
     for (const cb of frameListeners) cb(frame);
   };
 

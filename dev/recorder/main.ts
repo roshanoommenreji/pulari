@@ -4,8 +4,9 @@
  * and the model keep running between recordings. Makes no network requests of
  * its own.
  */
-import { createPoseAdapter } from '../../src/pose/poseAdapter';
-import type { GuidanceKind, MoveId, Side } from '../../src/detector';
+import { createPoseAdapter, createVideoPoseSource } from '../../src/pose/poseAdapter';
+import { DEFAULT_THRESHOLDS } from '../../src/detector';
+import type { GuidanceKind, MoveId, PoseFrame, Side } from '../../src/detector';
 import { countdownBeepSeconds, createCues } from './cues';
 import type { AudioContextLike, Cues } from './cues';
 import { createPreview } from './preview';
@@ -15,7 +16,11 @@ import {
   PER_SIDE_MOVE_IDS,
   RecorderState,
   SIDED_HOLD_MOVE_IDS,
+  validateLabels,
 } from './recorderState';
+import { browserEnv, runVideoFile } from './videoRunner';
+import type { VideoRunResult } from './videoRunner';
+import { END_CLAMPED_NOTE, neutralMinHoldFrames } from './videoSource';
 import type { RecorderError, RecorderLabels, RecordingLabelsSnapshot } from './recorderState';
 
 /** Plain-words text for each validation error code. */
@@ -96,6 +101,12 @@ const errorEl = el<HTMLElement>('error');
 const framesEl = el<HTMLElement>('frames');
 const durationEl = el<HTMLElement>('duration');
 const sizeEl = el<HTMLElement>('size');
+const videoFileInput = el<HTMLInputElement>('videoFile');
+const fileStartInput = el<HTMLInputElement>('fileStartS');
+const fileEndInput = el<HTMLInputElement>('fileEndS');
+const fileHoldInput = el<HTMLInputElement>('fileHoldS');
+const fileProgressEl = el<HTMLElement>('fileProgress');
+const fileNoteEl = el<HTMLElement>('fileNote');
 
 const UI_TICK_MS = 100;
 const MS_PER_SECOND = 1000;
@@ -107,6 +118,18 @@ const adapter = createPoseAdapter();
 // The adapter's own video element is the only camera view. No second stream.
 stage.insertBefore(adapter.video, overlay);
 const preview = createPreview(adapter.video, overlay);
+// A separate, unmirrored video element shows the file. The runner seeks it and never plays it.
+const fileVideo = document.createElement('video');
+fileVideo.muted = true;
+fileVideo.classList.add('hidden');
+stage.insertBefore(fileVideo, overlay);
+const filePreview = createPreview(fileVideo, overlay, false);
+const FILE_FPS = 30;
+const DEFAULT_HOLD_SECONDS = 3;
+const FILE_FAILED_HINT = ' In file mode the first frame must show the person.';
+
+let fileRun: AbortController | undefined;
+let fileMode = false;
 
 let cameraOn = false;
 let startedAtMs = 0;
@@ -260,12 +283,30 @@ function isRecording(): boolean {
   return state.phase === 'countdown' || state.phase === 'neutral' || state.phase === 'move';
 }
 
+function hasFile(): boolean {
+  return (videoFileInput.files?.length ?? 0) > 0;
+}
+
+/** True while a recording runs or a file run is loading. */
+function isBusy(): boolean {
+  return isRecording() || fileRun !== undefined;
+}
+
 function syncControls(): void {
-  const recording = isRecording();
-  cameraStartBtn.disabled = cameraOn;
+  const recording = isBusy();
+  const fileSelected = hasFile();
+  cameraStartBtn.disabled = cameraOn || recording;
   cameraStopBtn.disabled = !cameraOn;
-  startBtn.disabled = !cameraOn || recording;
+  startBtn.disabled = !(cameraOn || fileSelected) || recording;
   stopBtn.disabled = !recording;
+  videoFileInput.disabled = recording;
+  for (const input of [fileStartInput, fileEndInput, fileHoldInput]) input.disabled = recording;
+  adapter.video.classList.toggle('hidden', fileSelected);
+  fileVideo.classList.toggle('hidden', !fileSelected);
+  startBtn.textContent = fileSelected ? 'Start recording from file' : 'Start recording';
+  // The countdown and the record length belong to the camera source only.
+  countdownInput.disabled = recording || fileSelected;
+  recordInput.disabled = recording || fileSelected;
   for (const input of [
     moveIdSelect,
     playModeSelect,
@@ -281,8 +322,6 @@ function syncControls(): void {
     supportAidInput,
     notesInput,
     ...guidanceBoxes,
-    countdownInput,
-    recordInput,
   ]) {
     input.disabled = recording;
   }
@@ -306,7 +345,7 @@ function refresh(): void {
   }
   if (isRecording()) {
     framesEl.textContent = String(state.frameCount);
-    if (state.phase !== 'countdown') durationEl.textContent = formatSeconds(now - startedAtMs);
+    if (state.phase !== 'countdown' && !fileMode) durationEl.textContent = formatSeconds(now - startedAtMs);
   }
   syncControls();
 }
@@ -344,11 +383,11 @@ function showSaved(): void {
 state.onEvent((event) => {
   switch (event.type) {
     case 'move-started':
-      cues?.moveStart();
+      if (!fileMode) cues?.moveStart();
       break;
     case 'stopped':
-      // Manual Stop and auto-stop both land here.
-      cues?.stopped();
+      // Manual Stop and auto-stop both land here. No beeps in file mode.
+      if (!fileMode) cues?.stopped();
       showSaved();
       syncControls();
       break;
@@ -357,7 +396,9 @@ state.onEvent((event) => {
       countdownEl.textContent = '';
       promptEl.textContent = '';
       framesEl.textContent = '0';
-      showError(event.message);
+      showError(fileMode && event.type === 'failed' ? event.message + FILE_FAILED_HINT : event.message);
+      // Nothing more to read once the recording has ended without a save.
+      fileRun?.abort();
       syncControls();
       break;
     default:
@@ -391,20 +432,129 @@ guidanceModeInput.addEventListener('change', syncLabelRows);
 cameraStartBtn.addEventListener('click', () => {
   ensureAudio();
   showError('');
+  // One source at a time: starting the camera drops the chosen file.
+  videoFileInput.value = '';
+  fileProgressEl.textContent = '';
+  fileNoteEl.textContent = '';
+  filePreview.clear();
   cameraOn = true;
   syncControls();
   void adapter.start();
 });
 
-cameraStopBtn.addEventListener('click', () => {
+function stopCamera(): void {
   if (isRecording()) state.stop(performance.now());
   cameraOn = false;
   adapter.stop();
   preview.clear();
   syncControls();
+}
+
+cameraStopBtn.addEventListener('click', stopCamera);
+
+videoFileInput.addEventListener('change', () => {
+  showError('');
+  fileNoteEl.textContent = '';
+  fileProgressEl.textContent = '';
+  if (!hasFile()) {
+    filePreview.clear();
+    syncControls();
+    return;
+  }
+  // One source at a time: the camera stops before a file is used.
+  if (cameraOn) stopCamera();
+  const file = videoFileInput.files?.[0];
+  fileProgressEl.textContent = file === undefined ? '' : `Selected: ${file.name}`;
+  syncControls();
 });
 
+/**
+ * Records from the chosen video file. Blank Start and End are undefined (clip start and end);
+ * anything else is a number, and the plan rejects NaN. No countdown and no beeps.
+ */
+function startFileRecording(): void {
+  const file = videoFileInput.files?.[0];
+  if (file === undefined) return;
+  const labels = readLabels();
+  const check = validateLabels(labels);
+  if (!check.ok) {
+    showError(errorText(check.error));
+    return;
+  }
+  showError('');
+  fileNoteEl.textContent = '';
+  saved = undefined;
+  showSavedLabels(undefined);
+  downloadBtn.disabled = true;
+  sizeEl.textContent = '-';
+  durationEl.textContent = '0.0 s';
+  framesEl.textContent = '0';
+  state.reset();
+  fileMode = true;
+  const controller = new AbortController();
+  fileRun = controller;
+  fileProgressEl.textContent = 'Loading the video and the pose model...';
+  syncControls();
+
+  const env = { ...browserEnv, createVideo: () => fileVideo };
+  const opts = {
+    startS: optionalNumber(fileStartInput),
+    endS: optionalNumber(fileEndInput),
+    holdS: Number(fileHoldInput.value === '' ? DEFAULT_HOLD_SECONDS : fileHoldInput.value),
+    fps: FILE_FPS,
+    minHoldFrames: neutralMinHoldFrames(DEFAULT_THRESHOLDS, FILE_FPS),
+  };
+  const sink = {
+    onStart(info: { held: number; total: number; clamped: boolean; endS: number }): void {
+      if (controller.signal.aborted) return;
+      if (info.clamped) fileNoteEl.textContent = END_CLAMPED_NOTE;
+      startedAtMs = performance.now();
+      const result = state.start(labels, startedAtMs, { source: 'file', heldFrameCount: info.held });
+      if (!result.ok) {
+        showError(errorText(result.error));
+        controller.abort();
+      }
+    },
+    onFrame(frame: PoseFrame, info: { kind: 'held' | 'clip'; index: number; total: number }): void {
+      filePreview.drawLandmarks(frame);
+      state.onFrame(frame);
+      fileProgressEl.textContent = `Frame ${info.index} of ${info.total} (${info.kind === 'held' ? 'held first frame' : 'clip'})`;
+      framesEl.textContent = String(state.frameCount);
+      durationEl.textContent = formatSeconds(frame.timestampMs);
+    },
+  };
+  void runVideoFile(file, opts, createVideoPoseSource(), sink, controller.signal, env).then((r) => {
+    finishFileRun(r, controller);
+  });
+}
+
+function finishFileRun(result: VideoRunResult, controller: AbortController): void {
+  if (fileRun !== controller) return;
+  const wasRunning = isRecording();
+  if (result.kind === 'finished') {
+    // Reached the end time or the end of the clip: same as an automatic stop.
+    if (wasRunning) state.finishInput();
+  } else if (result.kind === 'invalid') {
+    showError(result.error.message);
+  } else if (result.kind === 'failed') {
+    if (wasRunning) state.stop(performance.now());
+    showError(result.message);
+  } else if (wasRunning) {
+    // Cancelled while a recording was open: early-stop rules.
+    state.finishInput();
+  }
+  fileRun = undefined;
+  fileMode = false;
+  fileProgressEl.textContent = '';
+  filePreview.clear();
+  syncControls();
+}
+
 startBtn.addEventListener('click', () => {
+  if (hasFile()) {
+    startFileRecording();
+    return;
+  }
   ensureAudio();
   showError('');
   saved = undefined;
@@ -432,6 +582,13 @@ startBtn.addEventListener('click', () => {
 
 stopBtn.addEventListener('click', () => {
   // The 'stopped' and 'stopped-early' events update the page.
+  if (fileRun !== undefined) {
+    // File mode: stop reading, then end the recording by the frame clock.
+    fileRun.abort();
+    if (isRecording()) state.finishInput();
+    syncControls();
+    return;
+  }
   state.stop(performance.now());
   syncControls();
 });

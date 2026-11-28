@@ -16,10 +16,13 @@ export const SKELETON: ReadonlyArray<readonly [number, number]> = [
   [27, 29], [29, 31], [28, 30], [30, 32],
 ];
 
-/** Converts normalised image landmarks to mirrored canvas points. The frame is left untouched. */
-export function toDrawPoints(frame: PoseFrame, width: number, height: number): DrawPoint[] {
+/**
+ * Converts normalised image landmarks to canvas points. Mirrored by default (camera preview);
+ * pass `mirror = false` for a video file. The frame is left untouched.
+ */
+export function toDrawPoints(frame: PoseFrame, width: number, height: number, mirror = true): DrawPoint[] {
   return frame.image.map((l) => ({
-    x: (1 - l.x) * width,
+    x: (mirror ? 1 - l.x : l.x) * width,
     y: l.y * height,
     visibility: l.visibility,
   }));

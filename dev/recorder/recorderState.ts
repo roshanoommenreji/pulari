@@ -416,6 +416,15 @@ export interface RecorderOptions {
   detectorConfig?: PartialThresholdConfig;
 }
 
+/**
+ * Options for `start()`. The camera source is the default. In file mode (20.34 to
+ * 20.42) there is no countdown, the first `heldFrameCount` frames are the held
+ * frames (the Neutral_Segment) and every later frame is a clip frame.
+ */
+export type RecorderStartOptions =
+  | { source?: 'camera' }
+  | { source: 'file'; heldFrameCount: number };
+
 const textEncoder = new TextEncoder();
 
 export class RecorderState {
@@ -434,6 +443,10 @@ export class RecorderState {
   private neutralFrames: PoseFrame[] = [];
   private moveFrames: PoseFrame[] = [];
   private listeners: Array<(event: RecorderEvent) => void> = [];
+  /** File mode: number of held frames H, or undefined in camera mode. */
+  private fileHeldCount: number | undefined;
+  /** File mode: true once the detector has produced the calibration profile. */
+  private fileProfileReady = false;
 
   constructor(options: RecorderOptions = {}) {
     this.countdownSeconds = options.countdownSeconds ?? DEFAULT_COUNTDOWN_SECONDS;
@@ -540,7 +553,8 @@ export class RecorderState {
     if (from === to) return;
     this.phaseValue = to;
     this.emit({ type: 'phase-change', from, to });
-    if (to === 'move') this.emit({ type: 'move-started' });
+    // File mode has no cues (20.34).
+    if (to === 'move' && this.fileHeldCount === undefined) this.emit({ type: 'move-started' });
   }
 
   private get running(): boolean {
@@ -553,7 +567,7 @@ export class RecorderState {
    * Starts a recording with a countdown. Refuses without a Move_Id (20.9).
    * `nowMs` is on the frame clock.
    */
-  start(labels: RecorderLabels, nowMs: number): StartResult {
+  start(labels: RecorderLabels, nowMs: number, options: RecorderStartOptions = {}): StartResult {
     if (this.running) {
       return {
         ok: false,
@@ -562,6 +576,15 @@ export class RecorderState {
     }
     const check = validateLabels(labels);
     if (!check.ok) return check;
+    let heldCount: number | undefined;
+    if (options.source === 'file') {
+      heldCount = options.heldFrameCount;
+      if (!Number.isInteger(heldCount) || heldCount < 0) {
+        return fail('invalid-state', 'The number of held frames must be a whole number of 0 or more.');
+      }
+    }
+    this.fileHeldCount = heldCount;
+    this.fileProfileReady = false;
     this.validated = { moveId: check.moveId, playMode: check.playMode };
     // Deep copy: later changes to the caller's labels cannot reach the recording (20.26).
     this.labels = copyLabels(labels);
@@ -574,6 +597,13 @@ export class RecorderState {
     this.lastNowMs = nowMs;
     this.countdownEndMs = nowMs + this.countdownSeconds * MS_PER_SECOND;
     this.phaseValue = 'idle';
+    if (heldCount !== undefined) {
+      // File mode: straight to neutral, no countdown phase.
+      this.beginNeutral();
+      // No held frames means no profile can ever appear.
+      if (heldCount === 0) this.fail();
+      return { ok: true };
+    }
     this.setPhase('countdown');
     if (this.countdownSeconds <= 0) this.beginNeutral();
     return { ok: true };
@@ -587,7 +617,7 @@ export class RecorderState {
     detector.startCalibration();
     this.detector = detector;
     this.setPhase('neutral');
-    this.emit({ type: 'neutral-started' });
+    if (this.fileHeldCount === undefined) this.emit({ type: 'neutral-started' });
   }
 
   private fail(): void {
@@ -611,6 +641,11 @@ export class RecorderState {
     if (events.some((e) => e.type === 'calibration-failed')) {
       this.fail();
     } else if (events.some((e) => e.type === 'calibration-complete')) {
+      if (this.fileHeldCount !== undefined) {
+        // File mode: the held frames after the profile frame stay in the Neutral_Segment.
+        this.fileProfileReady = true;
+        return;
+      }
       // The frame that produced the profile is already the last neutral frame.
       this.setPhase('move');
     }
@@ -627,6 +662,11 @@ export class RecorderState {
     if (this.phaseValue === 'countdown' && nowMs >= this.countdownEndMs) {
       this.beginNeutral();
     }
+    if (this.fileHeldCount !== undefined) {
+      // File mode: the clock is the frame timestamps, and processFrame already applies
+      // calibration.timeoutMs to them. Wall time must not reach the detector.
+      return;
+    }
     if (this.phaseValue === 'neutral' && this.detector !== undefined) {
       this.handleCalibrationEvents(this.detector.tick(nowMs));
     }
@@ -634,6 +674,8 @@ export class RecorderState {
   }
 
   private checkAutoStop(timestampMs: number): void {
+    // File mode: the end time bounds the recording, not "Record for (s)".
+    if (this.fileHeldCount !== undefined) return;
     const first = this.moveFrames[0];
     if (first !== undefined && timestampMs - first.timestampMs >= this.moveDurationMs) {
       this.finish();
@@ -654,6 +696,15 @@ export class RecorderState {
     }
     if (this.phaseValue === 'neutral' && this.detector !== undefined) {
       this.neutralFrames.push(frame);
+      if (this.fileHeldCount !== undefined) {
+        // After the profile, the remaining held frames are only recorded, as the replayer skips them.
+        if (!this.fileProfileReady) this.handleCalibrationEvents(this.detector.processFrame(frame));
+        if (this.phaseValue === 'neutral' && this.neutralFrames.length >= this.fileHeldCount) {
+          if (this.fileProfileReady) this.setPhase('move');
+          else this.fail();
+        }
+        return;
+      }
       this.handleCalibrationEvents(this.detector.processFrame(frame));
       return;
     }
@@ -689,6 +740,15 @@ export class RecorderState {
       this.finish();
     }
     return this.buildResult();
+  }
+
+  /**
+   * File mode: the stepper reached the end time or the end of the clip. Auto-stops
+   * with outcome `stopped` when the move period has a frame, else `stopped-early`
+   * (nothing saved). Same result as `stop()`; after a stop it returns the saved result.
+   */
+  finishInput(): StopResult {
+    return this.stop(this.lastNowMs);
   }
 
   private buildResult(): StopResult {
@@ -741,5 +801,7 @@ export class RecorderState {
     this.detector = undefined;
     this.neutralFrames = [];
     this.moveFrames = [];
+    this.fileHeldCount = undefined;
+    this.fileProfileReady = false;
   }
 }

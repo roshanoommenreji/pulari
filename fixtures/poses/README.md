@@ -35,6 +35,12 @@ A fixture holds landmark numbers only. It has no video, no image data, and no fi
 | `neutralSegmentEnd` | Index of the first move frame, a whole number from 1 to the frame count. Frames before it are the neutral segment used for calibration. |
 | `frames` | Ordered list. `t` is the timestamp in ms, `w` and `h` the image size in pixels, `image` 33 landmarks `[x, y, z, visibility]` (normalised, unmirrored), `world` an optional 33 landmarks in metres. |
 
+## Fixtures from stock video
+
+A fixture may also come from a stock video clip whose licence allows editing (for example the Pexels licence). Record it through the recorder's "Use video file" source. Set `notes` to give the source as "Pexels video <id>", where `<id>` is the numeric id in the clip's URL. Never use a person's name. The raw clip stays in `fixtures/video/` (git-ignored) and is not committed. The fixture holds landmark numbers only.
+
+For fixtures recorded in file mode, `neutralSegmentEnd` equals the number of held frames.
+
 ## Convention: a hold that must not start
 
 A hold fixture with `completeCount` 0 and `brokenCount` 0 means no hold may start (for example a pranamasana take with crossed arms; put "crossed" in `notes`). The acceptance test then asserts zero `hold-progress`, `hold-complete` and `hold-broken` events. `result` is required by the format, so write `"broken"`; it is ignored for these fixtures.

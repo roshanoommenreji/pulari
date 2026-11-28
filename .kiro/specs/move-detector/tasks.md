@@ -101,7 +101,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - [x] 3.12 Rework `RecorderState` (countdown, neutral by calibration, move with auto-stop, failure, stopped-early)
     - In `dev/recorder/recorderState.ts`: phases `idle → countdown → neutral → move → stopped`, plus the outcomes `failed` and `stopped-early`. Keep label validation, default hold counts and the `serializeFixture`-based builder.
     - `RecorderState` owns a `MoveDetector` created at the start of the neutral period with the Play_Mode, then `startCalibration`, and feeds each neutral frame to `processFrame` exactly as `tests/helpers/replayer.ts` does (default or config calibration thresholds, no change to the detector or thresholds).
-    - Countdown (default 10 s, editable): frames are not recorded and not fed to the detector. The neutral period ends on the frame that produces the Calibration_Profile. `neutralSegmentEnd` is the number of frames up to and including that frame. Later frames are the move period.
+    - Camera source: countdown (default 10 s, editable): frames are not recorded and not fed to the detector. The neutral period ends on the frame that produces the Calibration_Profile. `neutralSegmentEnd` is the number of frames up to and including that frame. Later frames are the move period. (The video file source has its own rule, task 3.25.)
     - A `calibration-failed` event gives `failed`, discards the frames, and sets the message "Stand still with your whole body in view, then try again." The move period stops automatically when `frame.t - firstMoveFrame.t >= moveDurationMs` (default 30000). Stop with no move frame gives `stopped-early` and saves nothing. Remove the fixed 2000 ms neutral rule. `toFixture()` includes neutral and move frames only.
     - Supersedes the neutral-period behaviour of task 3.8 (task 3.8 stays completed).
     - _Requirements: 20.3, 20.4, 20.9, 20.12, 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.24_
@@ -122,7 +122,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.7, 20.8, 20.10, 20.11, 20.16, 20.17, 20.18, 20.19, 20.20, 20.21, 20.22, 20.23_
 
   - [x] 3.16 Write unit tests for `RecorderState`
-    - In `tests/recorder/recorderState.test.ts` with generated frames: countdown then neutral, then move and stopped, with `neutralSegmentEnd` equal to the frame count up to and including the profile frame; no frame recorded or calibrated during the countdown; calibration failure saves nothing and gives the message; auto-stop at `moveDurationMs`; early-stop refusal (no move frame) saves nothing; no name field and no image data.
+    - In `tests/recorder/recorderState.test.ts` with generated frames: countdown then neutral, then move and stopped, with `neutralSegmentEnd` (camera source) equal to the frame count up to and including the profile frame; no frame recorded or calibrated during the countdown; calibration failure saves nothing and gives the message; auto-stop at `moveDurationMs`; early-stop refusal (no move frame) saves nothing; no name field and no image data.
     - **Property 40: Recorder neutral marker** is covered by these tests as examples.
     - _Requirements: 20.13, 20.14, 20.15, 20.16, 20.17, 20.18, 20.19, 20.24, 20.12_
 
@@ -154,6 +154,25 @@ Test file convention: each property test lives in its own file `tests/properties
     - In `tests/recorder/recorderState.test.ts` (and a small DOM-free label-display test if `main.ts` exposes a pure helper): the label snapshot is not changed by edits after `start()`, the saved labels are the snapshot, notes are written when non-empty and omitted when empty or whitespace, notes over 500 characters are refused, `replay.side` and `replay.supportAid` are written into the fixture for virabhadrasana-ii and vrikshasana, `replay` is omitted for rep moves, a missing side on a sided move gives an error naming the side, `targetMs` validation, per-side counts that do not sum are refused, and `resetLabels()` clears the labels and keeps standing.
     - Add a `parseFixture(serializeFixture(...))` check on a fixture built by the recorder with notes and a replay block.
     - _Requirements: 20.26, 20.27, 20.28, 20.29, 20.30, 20.31, 20.32, 20.33, 21.10, 21.12_
+
+  - [x] 3.23 Implement the VideoSource pure logic with unit tests
+    - Required for recording Phase 4 fixtures from stock clips. In `dev/recorder/videoSource.ts` (pure part, no DOM): `planVideoFrames({ startS, endS, durationS, fps, holdS, minHoldFrames })` returning the schedule of `{ kind: 'held' | 'clip', mediaTimeS, timestampMs }` entries (held entries at the start time with timestamps `i * I`, clip entries at `startS + j / fps` while before the end time with timestamps `(H + j) * I`, offset on recorded timestamps only; the number of held entries `H` is the file-mode `neutralSegmentEnd`), or a `{ field, message }` error. Validation: reject negative or non-finite start or end, start not less than end, start beyond the clip, a hold below the neutral minimum (message names the minimum in seconds), and a plan with no clip entries; clamp an end beyond the clip length and report `clamped`. Add `neutralMinHoldFrames(config, fps)` and `heldPoseFrames(frame, plan)`.
+    - Tests in `tests/recorder/videoSource.test.ts`: schedule length, strictly increasing timestamps, held frames identical in content, trimming, end clamp, each validation error, the neutral minimum at the default config, default hold of 3 s passes.
+    - _Requirements: 20.35, 20.36, 20.37, 20.38_
+
+  - [x] 3.24 Add the Pose_Adapter video-file entry and the DOM stepping part of videoSource
+    - In `src/pose/poseAdapter.ts`: factor the landmarker creation and the result-to-`PoseFrame` conversion out of the camera path and add `createVideoPoseSource()` with `open(video)`, `detect(video, timestampMs)` and `close()` (`numPoses: 1`, running mode `VIDEO`, unmirrored, `undefined` when no pose). The camera path keeps its behaviour. In `dev/recorder/videoSource.ts` add the DOM part `runVideoFile(file, opts, source, sink, signal)`: object URL from `URL.createObjectURL` revoked in `finally`, detached `<video>`, `loadedmetadata`, seek and await `seeked` (skip the wait when the time does not change, 5 s timeout, `error` event rejects), wait for the frame to be presented, detect at the planned timestamps (the first frame detected once and reused for the held frames), yield to the UI between frames, stop on error or abort. No network request.
+    - A small unit test with a fake video element and fake source covers the awaited seek, the error path and the URL revocation. The real seek and decode behaviour is checked by hand in the browser.
+    - _Requirements: 20.34, 20.35, 20.37, 20.39, 20.41_
+
+  - [x] 3.25 Add file mode to RecorderState with unit tests
+    - In `dev/recorder/recorderState.ts`: a file-mode flag. In file mode `start()` goes straight to `neutral` (no `countdown` phase, no cue notifications) and creates the `MoveDetector` and calls `startCalibration` there. Held frames then clip frames are appended and fed as in camera mode, `neutralSegmentEnd` is `H`, the number of held frames (the camera rule, the profile frame, is unchanged for the camera source), every held frame stays in the Neutral_Segment including those after the profile frame, the move period starts with the first clip frame, no profile by the last held frame ends the recording as `failed` with the existing message, `finish()` auto-stops at the end time or the end of the clip, and `stop()` keeps the early-stop rules. The "Record for (s)" auto-stop does not apply.
+    - Tests in `tests/recorder/recorderFileMode.test.ts`, following `tests/recorder/recorderReplay.test.ts`: held then clip frames (from `planVideoFrames` and `heldPoseFrames` with `tests/generators/bodyPose.ts`) through `RecorderState`, `serializeFixture`, `parseFixture` and `replayFixture` give a replay without a "no calibration profile" or `calibration-failed` error, `neutralSegmentEnd` equals the held frame count and the first move frame is the first clip frame, the Neutral_Segment alone yields a profile (include a case where the profile appears before the last held frame; the replayer skips the trailing held frames), timestamps strictly increase across the join; too few held frames fail; `finish()` and early `stop()` behave as specified.
+    - _Requirements: 20.13, 20.14, 20.15, 20.37, 20.39, 20.40, 22.1, 22.12_
+
+  - [x] 3.26 Update the recorder page for the video file source
+    - In `dev/recorder.html` and `dev/recorder/main.ts`: a "Use video file" input (`accept="video/*"`), "Start (s)", "End (s)" and "Hold first frame as neutral (s)" (default 3) fields, a progress display ("Frame n of N"), error messages from the plan, the stepper and the state (shown, nothing saved), and the notes hint "Pexels video <id>, never a person's name". In file mode: no countdown and no beeps, the video preview with landmarks drawn and not mirrored, auto-stop at the end time or the end of the clip, Stop working under the early-stop rules, labels, notes, side, Support_Aid, counts and the snapshot unchanged. Choosing a file while the camera runs stops the camera first; the file input and "Start camera" are disabled while a recording runs. The object URL is revoked when the recording or the source ends. No network request. A saved file-mode Fixture has `neutralSegmentEnd` equal to the held frame count (the page uses the state's builder and does not compute the marker itself).
+    - _Requirements: 20.15, 20.34, 20.36, 20.37, 20.38, 20.39, 20.40, 20.41, 20.42, 20.7_
 
 - [x] 4. Checkpoint - recorder ready
   - Ensure all tests pass, ask the user if questions arise. The user can start recording `gaja-vadivu` and `pranamasana` fixtures into `fixtures/poses/` from now on, in parallel with Phase 3, but only after the reworked recorder (tasks 3.12 to 3.17) is done. Fixtures recorded with the old fixed-length neutral recorder have no usable Neutral_Segment and must be re-recorded.
@@ -420,7 +439,8 @@ Test file convention: each property test lives in its own file `tests/properties
     - Make sure `SUPPORTED_MOVES` now removes the "not implemented yet" skips, the incomplete or jittery rep case asserts an expected count of 0 or lower, and the vrikshasana foot-on-knee case asserts a result that is not complete. Missing fixtures still skip with a message.
     - _Requirements: 22.4, 22.5, 22.6, 22.7_
 
-- [-] 8. Checkpoint - Phase 4
+- [x] 8. Checkpoint - Phase 4
+  - Closed on the synthetic tests. Real-body fixtures for the Phase 4 moves come from stock clips and in-game capture (game-session spec).
   - Ensure all tests pass, ask the user if questions arise.
   - Recording sessions for the Phase 4 moves need tasks 3.18 to 3.22 (recorder labels, notes, side, Support_Aid, per-side counts) to be done first. Seated items are deferred.
 
@@ -475,7 +495,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - Deferred, the submission is standing only. Seated items (task 9) are deferred, so this checkpoint only confirms the standing tests still pass.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Phase 6: Remaining properties, guidance kinds, scaffold and build checks
+- [x] 11. Phase 6: Remaining properties, guidance kinds, scaffold and build checks
   - [ ]* 11.1 Write property test for mirror invariance
     - **Property 25: Mirror invariance and anatomical sides**
     - Cover all nine moves, standing and seated. The seated cases are deferred (the submission is standing only), so cover standing only for now.
@@ -502,11 +522,11 @@ Test file convention: each property test lives in its own file `tests/properties
     - Run `vite build` and assert that `dist/` has `index.html` and no recorder page, script or asset.
     - _Requirements: 20.1, 20.2, 24.11_
 
-  - [~] 11.7 Clean up lint and typecheck
+  - [x] 11.7 Clean up lint and typecheck
     - Run `npm run typecheck`, `npm run lint` and `npm test`, and fix any `no-magic-numbers`, import-boundary or DOM-type findings in `src/detector/`.
     - _Requirements: 1.7, 17.2, 24.7, 24.13_
 
-- [~] 12. Final checkpoint - Ensure all tests pass
+- [x] 12. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
@@ -514,8 +534,10 @@ Test file convention: each property test lives in its own file `tests/properties
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. Required (unmarked) tests are the generators and properties that guard rep counting, holds, fixtures and the "never deeper" calibration rule (3.4, 3.5, 5.4, 5.8, 5.20, 5.24, 5.25, 5.27, 5.31 to 5.34). They run before the go/no-go checkpoint. The other generators stay optional.
 - Task 6 is a hard stop. The agent must ask the user and wait for go or no-go before starting task 7.
 - Tasks 3.8 and 3.11 (both completed) are superseded by tasks 3.12 to 3.17 for the neutral period (no fixed `calibration.durationMs` neutral period), the countdown, auto-stop, the camera preview and the cues. They stay marked completed.
-- Seated mode is deferred: the submission is standing only. Task 9 sub-tasks are marked optional (`*`). Task 9 and checkpoint 10 are top-level tasks, which cannot carry the `*` marker, so each has a "Deferred" note line instead. Waves 34 to 39 of the dependency graph hold only the deferred seated tasks (9.x, checkpoint 10). No required task depends on them: 11.7 and checkpoint 12 need only the standing tasks and run after them.
+- Seated mode is deferred: the submission is standing only. Task 9 sub-tasks are marked optional (`*`). Task 9 and checkpoint 10 are top-level tasks, which cannot carry the `*` marker, so each has a "Deferred" note line instead. Waves 37 to 42 of the dependency graph hold only the deferred seated tasks (9.x, checkpoint 10). No required task depends on them: 11.7 and checkpoint 12 need only the standing tasks and run after them.
 - Tasks 3.18 to 3.22 (recorder labels display and snapshot, notes, Phase 4 fixture fields, replayer and acceptance updates, recorder unit tests) are required before the next recording session. Task 3 and its earlier sub-tasks keep their status.
+- Tasks 3.23 to 3.26 (video file source for the recorder: pure schedule logic, Pose_Adapter video entry and DOM stepper, RecorderState file mode, recorder page) are required before fixtures can be made from stock clips. They sit in waves 26 to 28 of the dependency graph, after 3.20 and 3.22 and before task 7.
+- Checkpoint 8 was closed on the synthetic tests. Real-body fixtures for the Phase 4 moves come from stock clips (Pexels licence) and from in-game capture (the game-session spec). The optional property tests (11.1 to 11.6 and the optional 7.x) are not being built in this spec.
 - Recording fixtures is manual work by the user and is not a task. Acceptance tests skip with a message until fixtures exist.
 - Each task references specific requirements. Property tests reference the numbered design properties.
 - Property tests validate universal correctness properties. Unit tests validate specific examples and edge cases.
@@ -551,23 +573,26 @@ Test file convention: each property test lives in its own file `tests/properties
     { "id": 23, "tasks": ["3.18"] },
     { "id": 24, "tasks": ["3.19", "3.21"] },
     { "id": 25, "tasks": ["3.20", "3.22"] },
-    { "id": 26, "tasks": ["7.1"] },
-    { "id": 27, "tasks": ["7.2"] },
-    { "id": 28, "tasks": ["7.3", "7.10"] },
-    { "id": 29, "tasks": ["7.5", "7.11"] },
-    { "id": 30, "tasks": ["7.7", "7.12"] },
-    { "id": 31, "tasks": ["7.4", "7.6", "7.8", "7.9", "7.13", "7.14"] },
-    { "id": 32, "tasks": ["7.15", "7.16", "7.17"] },
-    { "id": 33, "tasks": ["8"] },
-    { "id": 34, "tasks": ["9.1"] },
-    { "id": 35, "tasks": ["9.2"] },
-    { "id": 36, "tasks": ["9.3", "9.4"] },
-    { "id": 37, "tasks": ["9.5"] },
-    { "id": 38, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
-    { "id": 39, "tasks": ["10"] },
-    { "id": 40, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
-    { "id": 41, "tasks": ["11.7"] },
-    { "id": 42, "tasks": ["12"] }
+    { "id": 26, "tasks": ["3.23"] },
+    { "id": 27, "tasks": ["3.24", "3.25"] },
+    { "id": 28, "tasks": ["3.26"] },
+    { "id": 29, "tasks": ["7.1"] },
+    { "id": 30, "tasks": ["7.2"] },
+    { "id": 31, "tasks": ["7.3", "7.10"] },
+    { "id": 32, "tasks": ["7.5", "7.11"] },
+    { "id": 33, "tasks": ["7.7", "7.12"] },
+    { "id": 34, "tasks": ["7.4", "7.6", "7.8", "7.9", "7.13", "7.14"] },
+    { "id": 35, "tasks": ["7.15", "7.16", "7.17"] },
+    { "id": 36, "tasks": ["8"] },
+    { "id": 37, "tasks": ["9.1"] },
+    { "id": 38, "tasks": ["9.2"] },
+    { "id": 39, "tasks": ["9.3", "9.4"] },
+    { "id": 40, "tasks": ["9.5"] },
+    { "id": 41, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
+    { "id": 42, "tasks": ["10"] },
+    { "id": 43, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
+    { "id": 44, "tasks": ["11.7"] },
+    { "id": 45, "tasks": ["12"] }
   ]
 }
 ```

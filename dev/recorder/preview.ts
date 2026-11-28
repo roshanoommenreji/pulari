@@ -9,8 +9,9 @@ export interface Preview {
   clear(): void;
 }
 
-export function createPreview(video: HTMLVideoElement, canvas: HTMLCanvasElement): Preview {
-  video.style.transform = 'scaleX(-1)';
+/** `mirror` is true for the camera and false for a video file. */
+export function createPreview(video: HTMLVideoElement, canvas: HTMLCanvasElement, mirror = true): Preview {
+  video.style.transform = mirror ? 'scaleX(-1)' : '';
   const ctx = canvas.getContext('2d');
 
   const clear = (): void => {
@@ -24,7 +25,7 @@ export function createPreview(video: HTMLVideoElement, canvas: HTMLCanvasElement
       canvas.height = frame.imageSize.height;
     }
     clear();
-    const pts = toDrawPoints(frame, canvas.width, canvas.height);
+    const pts = toDrawPoints(frame, canvas.width, canvas.height, mirror);
     ctx.strokeStyle = '#f5c542';
     ctx.lineWidth = 3;
     for (const [a, b] of SKELETON) {

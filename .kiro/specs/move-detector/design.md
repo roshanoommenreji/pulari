@@ -448,7 +448,7 @@ Seated, supported-hold and pose-shape tolerances follow the same pattern and are
 - `replay` is optional and gives the replayer the `startHold` options. It is an extension to the field list in 21.1 (Open Issues, item 5). It is written only for hold moves, with each of `side` (`left` or `right`, sided holds only), `supportAid` (boolean, balance poses only) and `targetMs` (whole number of at least 1000, only when the developer gave one) present only when set. The replayer spreads it into `startHold` (22.13).
 - `expected` of kind `reps` may carry `perSide: { left, right }` (whole numbers from 0) whose sum equals `count`. It is used for ashva-vadivu, kalari-leg-swing and side-dodge (the side of a side-dodge is its direction). The replayer counts `rep-completed` events by `side` and asserts both numbers (21.11, 22.14). The parser rejects a bad `replay` or `perSide` with the field path (21.12). The type change is `{ kind: 'reps'; count: number; perSide?: { left: number; right: number } }`.
 - `notes` is free text of at most 500 characters. It is omitted when empty (21.10). It is not an identity field and the recorder's privacy reminder tells the developer not to put names in it. The acceptance tests currently read keywords in `notes` ("incomplete", "jitter", "knee") to classify categories, so notes are part of the test data and must stay free of names.
-- `neutralSegmentEnd` is the index of the first move frame. It must be a whole number from 1 to `frames.length` (21.9). Frames before it are the Neutral_Segment. The recorder sets it to the number of frames up to and including the frame on which its own detector produced the Calibration_Profile, so the first move frame is the next one (20.14, 20.15). Replaying frames `0 .. neutralSegmentEnd - 1` through a fresh detector therefore always yields a profile. The Neutral_Segment has no fixed duration. Fixtures recorded before this rule (a fixed 2000 ms neutral period) do not satisfy it and must be re-recorded.
+- `neutralSegmentEnd` is the index of the first move frame. It must be a whole number from 1 to `frames.length` (21.9). Frames before it are the Neutral_Segment. The recorder sets it by source (20.14, 20.15, 20.37). Camera: the number of frames up to and including the frame on which its own detector produced the Calibration_Profile, so the first move frame is the next one. Video file: the number `H` of held frames, so the first move frame is the first clip frame, and held frames after the profile frame stay in the Neutral_Segment. In both cases replaying frames `0 .. neutralSegmentEnd - 1` through a fresh detector yields a profile. The replayer stops feeding at the profile frame and skips the rest of a longer Neutral_Segment. The Neutral_Segment has no fixed duration. Fixtures recorded before this rule (a fixed 2000 ms neutral period) do not satisfy it and must be re-recorded.
 - There is no field for a name or identity, and no image or video data (20.6, 20.12, 21.8).
 - Coordinates are rounded to 5 decimals, timestamps to 3. The serializer writes keys in a fixed order, so the same Fixture always gives the same text (21.5, 21.7).
 - Layout: one frame per line, with no whitespace inside a frame. A two-space indent would put every number on its own line (a 20 s, 30 fps fixture would be about 4 MB). The serializer therefore does not call `JSON.stringify` with an indent on the whole object. It builds the text as follows:
@@ -464,7 +464,7 @@ Seated, supported-hold and pose-shape tolerances follow the same pattern and are
 ### Fixture_Replayer (test helper, `tests/helpers/replayer.ts`)
 
 1. Create a `MoveDetector`, call `setPlayMode`, `startCalibration`.
-2. Feed Neutral_Segment frames in order until `getCalibrationProfile()` exists. If it never does, or a `calibration-failed` event appears, fail with the file name (22.12).
+2. Feed Neutral_Segment frames in order until `getCalibrationProfile()` exists, then stop feeding. Neutral_Segment frames after the profile frame (file-mode held frames) are skipped, not fed. If it never does, or a `calibration-failed` event appears, fail with the file name (22.12).
 3. Call `setActiveMove` (rep moves) or `startHold(replay options)` (hold moves). Feed every frame from `neutralSegmentEnd` on.
 4. Return all events for assertion.
 
@@ -479,7 +479,7 @@ A single static page with one script. It uses the Pose_Adapter for frames and `s
 - State machine: `idle → countdown → neutral → move → stopped`, with two further outcomes, `failed` (calibration-failed) and `stopped-early` (stop pressed before the move period has a frame). Both save nothing. Starting without a Move_Id shows an error (20.9).
   - `countdown`: lasts `countdownSeconds` (default 10, editable). Frames are ignored: not recorded, not fed to the detector (20.17).
   - `neutral`: on entry RecorderState creates a fresh `MoveDetector` (default Threshold_Config or the config the page was given, so its calibration thresholds equal the replayer's), calls `setPlayMode` and `startCalibration`. Each frame is appended to the recording and passed to `processFrame`, exactly as the replayer does. Prompt "stand still" or "sit still" (20.13).
-  - `neutral → move`: on the frame whose `processFrame` result contains `calibration-complete` (equivalently `getCalibrationProfile()` is set), that frame is the last neutral frame. `neutralSegmentEnd = frames.length` after appending it. The next frame starts the move period and the prompt becomes "perform the move" (20.14, 20.15). Move-period frames are appended without being fed to the detector.
+  - `neutral → move`: on the frame whose `processFrame` result contains `calibration-complete` (equivalently `getCalibrationProfile()` is set), that frame is the last neutral frame in camera mode. `neutralSegmentEnd = frames.length` after appending it (camera rule; file mode sets `H` instead, see "RecorderState file mode"). The next frame starts the move period and the prompt becomes "perform the move" (20.14, 20.15). Move-period frames are appended without being fed to the detector.
   - `neutral → failed`: a `calibration-failed` event stops the recording, discards the frames and shows "Stand still with your whole body in view, then try again." (20.18).
   - `move → stopped` automatically when `frame.t - firstMoveFrame.t >= moveDurationMs` (the "Record for (s)" field, default 30) (20.19), or when the developer presses Stop. Stop while in `move` with zero move frames, or in `countdown` or `neutral`, gives `stopped-early`: nothing is saved and an error is shown (20.16).
   - The 2000 ms fixed-length neutral rule is removed. Calibration timing comes only from the detector (`calibration.durationMs`, `minFrames`, `stillnessSwu`, `timeoutMs`).
@@ -528,6 +528,79 @@ export type PoseAdapterError =
 - Preview and independent lifetime (25.21): the adapter keeps one hidden `<video>` with the single `getUserMedia` stream and exposes it as `video` and `stream`. A preview attaches the same stream (or shows that element) and never calls `getUserMedia` itself. `start()` and `stop()` are independent of any recording: the recorder calls `start()` once for "Start camera" and `stop()` for "Stop camera", and a recording only subscribes to `onFrame` output. `start()` while running is a no-op, and `stop()` followed by `start()` works again. The existing frame, mirroring and timestamp behaviour does not change.
 - Landmarks are copied as returned: unmirrored, MediaPipe's own left/right naming (25.8). Nothing is stored or sent (25.13).
 - `package.json` scripts: `predev` and `prebuild` run `copy-mediapipe-wasm` (a small Node script that copies `node_modules/@mediapipe/tasks-vision/wasm/*` to `public/mediapipe/wasm/`) (24.14, 25.16). The CI workflow runs `npm ci` then `npm run build` (25.20). `public/mediapipe/README.md` records the model URL and licence (25.18).
+
+### Video file source for the recorder (Requirements 20.34 to 20.42)
+
+Reason: the Phase 4 fixtures come from free stock clips (Pexels licence) of other people, and later from a dev capture in the game (a separate spec). The recorder therefore gets a second Video_Source, a video file. File mode is dev-only and lives in `dev/recorder/`, apart from one entry in `src/pose/`.
+
+**Files.** `dev/recorder/videoSource.ts` (pure schedule logic plus the thin DOM stepper), `src/pose/poseAdapter.ts` (new video entry), `dev/recorder/recorderState.ts` (file-mode flag), `dev/recorder/main.ts` and `dev/recorder.html` (inputs, wiring).
+
+**Pure logic (no DOM, unit-tested).**
+
+```ts
+export interface PlanInput {
+  startS: number | undefined;   // default 0
+  endS: number | undefined;     // default durationS
+  durationS: number;            // video.duration
+  fps: number;                  // 30 (Frame_Interval = 1000 / fps ms)
+  holdS: number;                // "Hold first frame as neutral (s)", default 3
+  minHoldFrames: number;        // from config: see below
+}
+export type PlannedFrame =
+  | { kind: 'held'; mediaTimeS: number; timestampMs: number }   // mediaTimeS = start
+  | { kind: 'clip'; mediaTimeS: number; timestampMs: number };
+export type PlanError = { field: 'start' | 'end' | 'hold'; message: string };
+export function planVideoFrames(p: PlanInput):
+  | { ok: true; frames: PlannedFrame[]; endS: number; clamped: boolean }
+  | { ok: false; error: PlanError };
+```
+
+- Frame interval `I = 1000 / fps` ms. Held count `H = round(holdS * fps)`. Held entries `i = 0..H-1` have `mediaTimeS = startS` and `timestampMs = i * I`.
+- Clip entries `j = 0, 1, ...` have `mediaTimeS = startS + j / fps` while `mediaTimeS < endS`, and `timestampMs = (H + j) * I`. So the clip timestamps are the media offsets `j * I` plus the constant offset `H * I`, which makes them continue seamlessly after the last held frame (`(H - 1) * I`). The offset is applied to the recorded timestamps only. Media times used for seeking are never shifted. Timestamps are strictly increasing because `I > 0`.
+- Validation (all reject, except the end clamp): `startS` or `endS` negative, `NaN` or infinite gives an error naming `start` or `end`. `startS >= endS` gives an error naming `start`. `startS >= durationS` (start beyond the clip) gives an error naming `start`. `endS > durationS` is clamped to `durationS` and reported with `clamped: true`, and the page shows a note "End set to the clip length". A plan with zero clip entries is an error naming `end`. Reason for reject over clamp: a start that is not within the clip cannot be repaired by guessing, and a silent change would produce a fixture the developer did not ask for. The end clamp is harmless, because the clip does end there.
+- Neutral minimum: `minHoldFrames = max(calibration.minFrames, ceil(calibration.durationMs / I) + 1)` (the calibrator needs at least `minFrames` frames spanning `calibration.durationMs`, 61 frames or about 2.03 s at the defaults). `H < minHoldFrames` gives an error naming `hold`, with the minimum in seconds in the message (`ceil(minHoldFrames / fps * 10) / 10`, so "at least 2.1 s"). The default 3 s gives `H = 90`. Passing it with `holdS = 0` is therefore also an error.
+- Helper `heldPoseFrames(frame, plan)` returns, for each held entry, `{ ...frame, t: timestampMs }`. All held frames carry identical landmarks, Image_Size and a different timestamp. The frame is detected once, never re-detected.
+
+**Pose_Adapter entry.** The adapter shares one landmarker-creation routine (`createLandmarker()`: WASM and model from `BASE_URL`, `numPoses: 1`, GPU then CPU) between the camera path and a new factory:
+
+```ts
+export interface VideoPoseSource {
+  open(video: HTMLVideoElement): Promise<void>;                 // creates the landmarker, VIDEO mode
+  detect(video: HTMLVideoElement, timestampMs: number): PoseFrame | undefined; // one frame, unmirrored
+  close(): void;                                                 // closes the landmarker
+}
+export function createVideoPoseSource(): VideoPoseSource;
+```
+
+`detect` calls `landmarker.detectForVideo(video, timestampMs)` and converts the result with the same function as the camera path (the same `PoseFrame`, unmirrored, MediaPipe's own left/right, no pose gives `undefined`). The video entry sets `numPoses: 1` and running mode `VIDEO`, like 25.7. MediaPipe VIDEO mode needs timestamps that increase strictly, so the stepper passes exactly the `timestampMs` of the plan. The held frame is detected once at `timestampMs = 0`, and the clip entries are detected at their own larger timestamps (a clip frame at the start time is detected again, and the result is a normal clip frame). The camera path is untouched. A camera adapter and a file source use separate landmarker instances, so closing one never affects the other (20.42).
+
+**DOM stepper (`videoSource.ts`).** `runVideoFile(file, opts, source, sink, signal)`:
+
+1. `url = URL.createObjectURL(file)`. A detached `<video>` gets `muted`, `playsInline`, `preload = 'auto'`, `src = url`. It waits for `loadedmetadata` and reads `duration`, `videoWidth` and `videoHeight`. The Image_Size of every frame is `videoWidth x videoHeight`.
+2. It builds the plan with `planVideoFrames`. On `ok: false`, it reports the error and runs nothing.
+3. It detects the first held entry (seek to `startS`, detect at `t = 0`). `undefined` gives the error "no person on the first frame" (20.39). It feeds `heldPoseFrames` to the sink, then steps each clip entry.
+4. Seek: `awaitSeek(video, t)` sets `video.currentTime = t` and resolves on the `seeked` event (listener added before the assignment, `once`). When `|video.currentTime - t|` is below half a frame and `readyState >= HAVE_CURRENT_DATA` already, it resolves without waiting (no `seeked` event fires when the time does not change). It then waits for `requestVideoFrameCallback` when available (otherwise one `requestAnimationFrame`) so that the decoder has presented the frame before `detectForVideo` reads it. It rejects on the `error` event or after a seek timeout of 5 s.
+5. On a seek or decode error, or an exception in `detect`, the stepper stops, revokes the URL, reports the error and the sink discards the frames: nothing is saved and the page shows the message (20.35). A `signal` abort (Stop pressed) stops after the current frame and follows the early-stop rules of 20.16.
+6. It always revokes the object URL in a `finally` block, and closes the landmarker (20.41). It never reads the file with `fetch` and the file is never stored.
+
+The stepper does not play the video, so speed and load do not change the result. Pose detection is synchronous per frame, so the loop is `seek, detect, feed, await next tick (yield to the UI)`, which also lets the progress display update.
+
+**RecorderState file mode.** `start(labels, now, { source: 'file', heldFrames })` sets a file-mode flag. In file mode there is no `countdown` phase: the state goes `idle → neutral → move → stopped` directly and creates the `MoveDetector` and calls `startCalibration` on entry to `neutral`. Cue notifications are not emitted. `onFrame` is unchanged: each frame (held or clip) is appended with its planned timestamp, and the frames in `neutral` are passed to `processFrame` exactly as in camera mode. In file mode `neutralSegmentEnd` is `H`, the number of held frames (20.15, 20.37), and the move period starts with the first clip frame. Every held frame is recorded and fed to `processFrame`. The profile normally appears before the last held frame, and the held frames after it stay in the Neutral_Segment. The Fixture_Replayer stops feeding at the profile frame and skips the remaining Neutral_Segment frames, so this is harmless: they are still frames, and the replayer does not require the profile frame to be the last neutral frame. The camera rule (profile frame) is unchanged. The recording holds exactly `H` held frames. The phase `neutral → move` happens when the last held frame has been fed with a profile present. If the last held frame has been fed and there is no profile, `onFrame` ends the recording as `failed` with the calibration-failed message (20.39). A new method `finish()` ends a file recording when the stepper has reached the end time or the end of the clip (auto-stop, `move → stopped`). `stop()` keeps the early-stop rules (20.16). The "Record for (s)" field is not used in file mode, because the end time bounds the recording.
+
+**File-mode data flow.**
+
+```mermaid
+flowchart LR
+  F[Chosen file] --> U[object URL]
+  U --> V[video element]
+  P[planVideoFrames] --> S[stepper: seek, seeked, detect]
+  V --> S
+  S -- PoseFrame at planned timestamp --> R[RecorderState]
+  R -- held and clip frames --> D[recorder MoveDetector]
+  R -- toFixture --> X[serializeFixture, download]
+```
+
+**Page.** In `dev/recorder.html` a "Use video file" input (`accept="video/*"`), Start (s), End (s) and "Hold first frame as neutral (s)" fields (default 3), a progress line ("Frame n of N"), an error area, a hint about notes ("name the source as Pexels video &lt;id&gt;, never a person"), and the preview. In file mode the preview shows the video element with landmarks drawn over it, and neither the video nor the canvas is mirrored (the mirroring of 20.21 is a camera-only selfie view and a file is not a selfie). Source switching: choosing a file while the camera runs stops the camera first (the page calls `adapter.stop()`, then loads the file). The file input and the "Start camera" button are disabled while any recording runs, so the two sources are never active together during a recording. Raw clips are kept in `fixtures/video/` (git-ignored) and are never read from there by code: the developer picks them with the file input.
 
 ### Project scaffold (Requirement 24)
 
@@ -775,7 +848,7 @@ Reflection on redundancy: criteria that restate the same invariant were merged. 
 
 ### Property 40: Recorder neutral marker
 
-*For any* recording with a neutral period and a move period, the recorder's fixture builder sets `neutralSegmentEnd` to the number of frames up to and including the frame that produced the Calibration_Profile, contains no countdown frame, and writes no name or image data. Replaying the first `neutralSegmentEnd` frames through a fresh detector yields a Calibration_Profile.
+*For any* recording with a neutral period and a move period, the recorder's fixture builder sets `neutralSegmentEnd` to the number of frames up to and including the frame that produced the Calibration_Profile when the source is the camera, and to the number of held frames when the source is a video file. It contains no countdown frame and writes no name or image data. Replaying the first `neutralSegmentEnd` frames through a fresh detector yields a Calibration_Profile.
 
 **Validates: Requirements 20.14, 20.15, 20.17, 20.24**
 
@@ -830,6 +903,8 @@ Property-based testing applies to the detector's pure logic: geometry, smoothing
 - Synthetic_Sequences for each of Rep_Counter, Hold_Tracker, Smoother and Framing_Checker (22.11).
 - Recorder state logic (labels, refusal cases, prompts, countdown, calibration failure, auto-stop) with a fake adapter and generated frames (20.4 to 20.24). Cue scheduling is tested with a fake `AudioContextLike`, so no audio plays.
 - Recorder regression test: generated still-then-moving frames (`tests/generators/bodyPose.ts`, whose default body fits the frame) are fed to `RecorderState`, then `serializeFixture`, `parseFixture` and the existing `replayFixture` in `tests/helpers/replayer.ts`. The replay must finish without a "no calibration profile" error (20.13 to 20.15, 22.12). This test would have failed under the old fixed 2000 ms neutral rule.
+- Video file source, pure logic (`tests/recorder/videoSource.test.ts`, 20.34 to 20.39): `planVideoFrames` schedule length (`H` held plus the clip entries for the trimmed range), timestamps strictly increasing and equal to the offset formula, held entries all at the start media time, held frames identical in content (`heldPoseFrames`), trimming (start and end, default end, end clamped to the clip length with `clamped: true`), validation errors (negative, `NaN`, start not less than end, start beyond the clip, hold below the neutral minimum with the minimum in the message, zero clip entries), and the minimum at the default config (61 frames). Example tests suffice here, with a few `fast-check` cases on the timestamp invariants only if wanted. The DOM stepper (seeks, `seeked`, `requestVideoFrameCallback`) is checked by hand.
+- Recorder file-mode test (`tests/recorder/recorderFileMode.test.ts`, 20.37, 20.39, 20.40): generated still-then-moving frames (`tests/generators/bodyPose.ts`) are shaped into held frames plus clip frames with `planVideoFrames` and `heldPoseFrames`, fed to `RecorderState` in file mode (no countdown, starts in neutral, no cue notifications), then `serializeFixture`, `parseFixture` and `replayFixture`, using the approach of `tests/recorder/recorderReplay.test.ts`. The replay finishes without a "no calibration profile" or `calibration-failed` error, `neutralSegmentEnd` equals the number of held frames `H` and the first move frame is the first clip frame, the Neutral_Segment alone yields a profile (a case where the profile appears before the last held frame covers the skipped trailing held frames), and timestamps in the Fixture are strictly increasing across the held/clip join. Further cases: held frames too few for calibration end the recording as `failed`, `finish()` auto-stops, `stop()` before any move frame saves nothing.
 - Scaffold checks: pinned versions, `.gitignore` entries, scripts, `engines`, tsconfig `lib` (24, 25.19).
 
 ### Fixture acceptance tests
@@ -867,3 +942,4 @@ These are places where the requirements were hard to design or are inconsistent.
 15. **Pranamasana `palmsTogether`.** The first draft had entry 0.35 and keep 0.6. Checkpoint 6 tuned them to entry 0.6 and keep 0.8 (rationale under Pose evaluators). The value rests on the first four recordings of one body and must be re-checked when more bodies are recorded.
 16. **Seated mode deferred.** The submission is standing only. Requirement 18 and the seated parts of Requirements 15, 16, 17 and 20 and the seated sections of this design are kept but not implemented (tasks 9 and 10 optional).
 17. **Recorder fixture inputs for Phase 4.** The first recorder labelled only the Move_Id, Play_Mode, rep count and hold result. Phase 4 moves also need `replay.side`, `replay.supportAid`, `replay.targetMs`, per-side rep counts and guidance kinds, so the recorder sets them (20.25 to 20.33) and the Fixture type gains `expected.perSide` (21.10 to 21.12).
+18. **Fixtures from stock clips.** The Phase 4 fixtures come from free stock clips (Pexels licence) and later from a dev capture in the game (a separate spec), not from a live session of the developer (20.34 to 20.42). Stock clips are typically not shot facing the camera at 2 m, and may have camera movement, cuts or a cropped body. The recorder cannot fix that. It can only reject a clip with no person on the first frame or no calibration. Fixtures from clips must therefore be checked by eye (the preview with landmarks, and the replay result) before they are committed, and a clip that fails framing is better replaced than tuned for. The thresholds in `config.ts` must not be tuned to the quirks of one clip.
