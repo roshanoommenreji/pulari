@@ -254,6 +254,8 @@ This spec covers the project scaffold (Vite, TypeScript strict, Vitest, ESLint, 
 8. WHEN the lifted-foot heel Landmark lies within the kickstand-contact tolerance in Threshold_Config of the standing-leg ankle Landmark, and the lifted-foot toe Landmark lies within the floor-contact tolerance in Threshold_Config of the standing-foot toe Landmark height, and the lifted-foot heel Landmark lies higher in Image_Landmarks than the standing-leg heel Landmark by at least the kickstand-lift threshold in Threshold_Config, THE Hold_Tracker SHALL treat the vrikshasana pose shape as valid without applying the bent-knee range of criterion 1.
 9. THE Move_Detector SHALL measure every distance and height in this requirement in Image_Landmarks in Shoulder_Width_Units, relative to the standing-leg Landmarks of the same Pose_Frame.
 10. WHEN the vrikshasana pose shape is valid, THE Hold_Tracker SHALL identify the standing-leg Anatomical_Side in hold-progress events.
+11. WHEN a Pose_Frame shows a person standing with the feet together and no lifted foot, THE Hold_Tracker SHALL treat the vrikshasana pose shape as invalid under every tolerance set in Threshold_Config (normal and supported, entry and keep) and for either standing-leg Anatomical_Side.
+12. THE Threshold_Config SHALL require the kickstand-lift threshold to be at least the kickstand-lift floor of 0.10 Shoulder_Width_Units at entry and at keep, in the normal and in the supported tolerance set.
 
 ### Requirement 15: Framing guidance
 
@@ -361,7 +363,7 @@ This spec covers the project scaffold (Vite, TypeScript strict, Vitest, ESLint, 
 8. IF the webcam permission is denied, THEN THE Fixture_Recorder SHALL show an error message that names the denied permission.
 9. IF the developer starts a recording without selecting a Move_Id, THEN THE Fixture_Recorder SHALL refuse to start and show an error message.
 10. WHEN a Fixture is saved, THE Fixture_Recorder SHALL display the recorded frame count and duration.
-11. THE Fixture_Recorder SHALL display a reminder that Fixtures contain body landmarks from a real person, and that only Fixtures of the developer and of family members who agreed may be committed.
+11. THE Fixture_Recorder SHALL display a reminder that Fixtures contain body landmarks from a real person, and that only Fixtures of the developer, of family members who agreed, and of stock clips whose licence allows editing (for example the Pexels licence) may be committed, with the source of a stock clip given in the notes as "Pexels video <id>" and never as a person's name.
 12. THE Fixture_Recorder SHALL provide no input for a person's name, and SHALL write no name into a Fixture.
 13. WHERE the Video_Source is the camera, WHEN the countdown has finished, THE Fixture_Recorder SHALL create its own Move_Detector with the Play_Mode of the recording, call startCalibration on it, prompt the developer to "stand still" WHERE the selected Play_Mode is standing, or to "sit still" WHERE the selected Play_Mode is seated, and feed each incoming Pose_Frame to that Move_Detector and record it as part of the Neutral_Segment, using the same calls as the Fixture_Replayer.
 14. WHERE the Video_Source is the camera, WHEN the Move_Detector of the Fixture_Recorder produces the Calibration_Profile on a Pose_Frame, THE Fixture_Recorder SHALL end the Neutral_Segment with that Pose_Frame, prompt the developer to perform the move, and record each following Pose_Frame as part of the move period.

@@ -70,6 +70,45 @@ describe('config', () => {
     expect(keyOf(() => resolveConfig({ swing: { forwardDeg: 500 } }))).toBe('swing.forwardDeg');
   });
 
+  it('has the retuned Vrikshasana defaults and the kickstand lift floor', () => {
+    const v = DEFAULT_THRESHOLDS.vrikshasana;
+    expect(v.footTolSwu).toEqual({ entry: 0.55, keep: 0.7 });
+    expect(v.supported.footTolSwu).toEqual({ entry: 0.65, keep: 0.8 });
+    expect(v.kneeBandSwu).toEqual({ entry: 0.25, keep: 0.2 });
+    expect(v.kickstand.liftSwu).toEqual({ entry: 0.15, keep: 0.1 });
+    expect(v.supported.kickstand.liftSwu).toEqual({ entry: 0.12, keep: 0.1 });
+  });
+
+  it('keeps the supported lifted-knee max at the normal value and rejects anything narrower', () => {
+    const v = DEFAULT_THRESHOLDS.vrikshasana;
+    expect(v.liftedKneeMax).toEqual({ entry: 130, keep: 145 });
+    expect(v.supported.liftedKneeMax).toEqual({ entry: 145, keep: 145 });
+    expect(keyOf(() => resolveConfig({ vrikshasana: { supported: { liftedKneeMax: { keep: 144 } } } }))).toBe(
+      'vrikshasana.supported.liftedKneeMax.entry',
+    );
+    // Narrower than the normal keep (145) is rejected by the supported rule.
+    expect(
+      keyOf(() =>
+        resolveConfig({ vrikshasana: { supported: { liftedKneeMax: { entry: 140, keep: 144 } } } }),
+      ),
+    ).toBe('vrikshasana.supported.liftedKneeMax.keep');
+  });
+
+  it('rejects a kickstand lift below the floor and names the key', () => {
+    expect(keyOf(() => resolveConfig({ vrikshasana: { kickstand: { liftSwu: { keep: 0.09 } } } }))).toBe(
+      'vrikshasana.kickstand.liftSwu.keep',
+    );
+    expect(
+      keyOf(() => resolveConfig({ vrikshasana: { supported: { kickstand: { liftSwu: { keep: 0.05 } } } } })),
+    ).toBe('vrikshasana.supported.kickstand.liftSwu.keep');
+    expect(
+      keyOf(() => resolveConfig({ vrikshasana: { supported: { kickstand: { liftSwu: { entry: 0.09, keep: 0.1 } } } } })),
+    ).toBe('vrikshasana.supported.kickstand.liftSwu.entry');
+    expect(
+      keyOf(() => resolveConfig({ vrikshasana: { kickstand: { liftSwu: { entry: 0.12, keep: 0.1 } } } })),
+    ).toBeUndefined();
+  });
+
   it('deep-merges a partial override', () => {
     const c = resolveConfig({ squat: { bentDeg: 120 }, hold: { targetMs: { vrikshasana: 5000 } } });
     expect(c.squat.bentDeg).toBe(120);

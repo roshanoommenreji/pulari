@@ -350,6 +350,39 @@ All distances are in Shoulder_Width_Units and all angles in degrees. Each thresh
 
 Pranamasana `palmsTogether` is entry 0.6 and keep 0.8 Shoulder_Width_Units. Rationale: a missed Pranamasana costs the player more than a rare crossed-arms false hold. The value comes from the first four recordings of one body and must be re-checked as more bodies are recorded. The chest band and the elbow range still reject raised or low hands. Crossed arms are separated only by this gate: wrists 0.3 shoulder widths past the midline still pass at 0.6, and hands on opposite shoulders (about 1.0) still fail.
 
+#### Vrikshasana tolerances (retune at the Phase 4 clip check)
+
+The numbers live in `src/detector/config.ts`, not in this table. Current values before this revision (read from `config.ts`; the earlier design text gave none, so there is no mismatch to correct): `footTolSwu` entry 0.3 / keep 0.45, supported 0.4 / 0.55; `kneeBandSwu` 0.25 / 0.20; `liftedKneeMin` 30 / 20, `liftedKneeMax` 130 / 145; kickstand `heelTolSwu` 0.3 / 0.45, `toeTolSwu` 0.2 / 0.3, `liftSwu` 0.15 / 0.10; supported kickstand `heelTolSwu` 0.4 / 0.55, `toeTolSwu` 0.3 / 0.4, `liftSwu` 0.1 / 0.05.
+
+New `footTolSwu` values (entry / keep): normal 0.3 -> 0.55 / 0.45 -> 0.7, supported 0.4 -> 0.65 / 0.55 -> 0.8 (14.1, 14.5, 17.7).
+
+Reason, from the first real clip fixture (`fixtures/poses/vrikshasana-standing-complete-right-pexels-6967487.json`, Pexels video 6967487, one woman facing the camera, Vrikshasana on the right leg from about 2.3 s to 13.6 s, left foot on the inner right calf just below the knee, expected complete 1, broken 0, side right). With the old values the replay gave hold outcome none:
+
+- The ankle Landmark sits at the joint centre, while the standing-leg segment runs through the bone. Leg and foot thickness alone put a correct foot about 0.3 to 0.5 Shoulder_Width_Units from the segment. Measured distance from the lifted (left) ankle: 0.36 to 0.41 to the thigh segment at the knee end and 0.45 to 0.52 to the calf segment. The old entry of 0.3 made no frame valid.
+- With 0.55 / 0.7 (supported 0.65 / 0.8) the pose is valid from 2.27 s, on 342 of 410 clip frames at entry and 362 at keep, always with side right, and on no standing frame.
+- Standing with the feet together puts the ankle 0.39 to 0.46 from the other calf, inside the new tolerance. The lifted-knee range rejects it: the lifted knee measured 54 to 57 degrees in the pose and the standing frames sit above `liftedKneeMax` (at most 130 at entry). The knee range is therefore a required part of the foot test, not an optional filter.
+
+Supported `liftedKneeMax` keep 155 -> 145 (entry stays 145). This came from the neutral-frames test (`tests/detector/vrikshasanaNeutral.test.ts`, 14.11): in `pranamasana-standing-complete` neutral frames 0 to 30 the left ankle sat 0.61 from the right calf and the left knee read 151.6 degrees, so supported/keep (foot 0.8, knee max 155) accepted plain standing. Across the five fixtures' standing frames the knee angle is 149.4 to 167.9 degrees; the lifted knee in the Pexels hold is 53.5 to about 57. 145 is the narrowest value the supported-not-narrower-than-normal rule allows. Margin to the nearest standing frame is 4.4 degrees, to the hold frames about 88. `footTolSwu` and the kickstand floor are unchanged.
+
+Caveat: these values were tuned at the Phase 4 clip check from one body in one stock clip. They must be rechecked as more bodies are recorded, as for Pranamasana `palmsTogether`.
+
+`kneeBandSwu` stays 0.25 entry / 0.20 keep. In the same clip the ankle height above the standing knee was 0.29 to 0.37, just outside the band, so the band did not block the correct pose. The wider `footTolSwu` now accepts a foot placed on the knee, so the knee-exclusion band is the only protection against "foot on the knee" (14.2, 14.7). It must not be narrowed or removed when `footTolSwu` is tuned.
+
+#### Kickstand floor (Requirement 14.11, 14.12)
+
+Problem found with the same clip and the user's fixtures: with a Support_Aid, plain standing passes the supported kickstand keep tolerances (`heelTolSwu` keep 0.55, `toeTolSwu` keep 0.4, `liftSwu` keep 0.05). That held for 92 of 120 standing frames of the clip and for 2 to 3 neutral frames of each of the four committed fixtures. A supported hold would then not break when the foot comes down.
+
+Smallest fix, limited to the lift test (no change to heel and toe tolerances, no new measurement): in the kickstand variant the lifted heel must be higher than the standing heel by at least the lift threshold at entry and at keep, and the keep value has an absolute floor. The evaluator already tests `liftSwu` at both levels, so the code change is only the floor in `config.ts`.
+
+| Key | Entry (old -> new) | Keep (old -> new) |
+|---|---|---|
+| `vrikshasana.kickstand.liftSwu` | 0.15 -> 0.15 | 0.10 -> 0.10 |
+| `vrikshasana.supported.kickstand.liftSwu` | 0.10 -> 0.12 | 0.05 -> 0.10 |
+
+Floor: `kickstand.liftSwu.keep >= 0.10` for both sets, which is the standing-pose noise margin plus a safety factor. It is enforced in `config.ts` by a metadata minimum of 0.10 on `vrikshasana.kickstand.liftSwu.keep` and `vrikshasana.supported.kickstand.liftSwu.keep`, and a `CONFIG_PAIR_RULES` entry (kind `floor`, or the existing entry/keep and supported rules, which keep 0.15 >= 0.12 >= 0.10 and normal keep 0.10 >= supported keep 0.10 valid). A `resolveConfig` override below the floor throws `ConfigError` with the dotted key. Supported entry 0.12 stays at or below normal entry 0.15, so "supported never narrower than normal" holds.
+
+These exact numbers are a proposal. The implementer fixes the floor so that the standing frames of the four committed fixtures (`gaja-vadivu-*.json`, `pranamasana-*.json`, frames before `neutralSegmentEnd` and any other neutral standing frames) and the first 3 s of the new Vrikshasana fixture are never valid, with each tolerance set (normal and supported, entry and keep) and either side. If 0.10 is not enough, raise the floor and the supported entry together and record the final numbers here.
+
 Seated variants in this table are deferred: seated mode is not part of the standing-only submission.
 
 ### Calibrator (Requirement 16)
@@ -504,7 +537,7 @@ A single static page with one script. It uses the Pose_Adapter for frames and `s
 - Label display (20.25): during the countdown, the neutral period and the move period, the page shows the Move_Id, the Play_Mode and the expected result (rep count, or "hold complete" or "hold broken") in large text. Reason: two of four takes were saved with the previous recording's labels, and the developer standing 3 m from the screen could not see which labels were set.
 - Label snapshot (20.26, 20.27): `start(labels, now)` deep-copies the labels. `toFixture()` and the displayed labels read only the copy, so a change to the inputs mid-recording has no effect, and the label inputs are disabled while a recording runs. When the Fixture is offered, the page shows the snapshot next to the download.
 - Stale labels (20.28): the design resets the Move_Id, expected-result, side, Support_Aid, Hold_Target and notes inputs to unselected or empty after a save, instead of asking the developer to re-confirm. A reset needs no extra click and no dialog, and it reuses the existing rule that a recording without a Move_Id is refused (20.9), so a forgotten label is an error and not a wrong file. Re-confirmation would add a step to every recording and can be clicked through without reading. The snapshot is displayed before the reset, so the saved labels stay visible next to the download. The Play_Mode selector keeps standing, the only enabled option.
-- It shows a privacy reminder (which also says: no names in notes), frame count and duration, a "camera permission denied" message (20.8) and has no name input (20.12). The Fixture is offered as a download (`Blob` + anchor), so the developer saves it into `fixtures/poses/` by hand (20.5).
+- It shows a privacy reminder (which says: commit only fixtures of yourself, of family members who agreed, and of stock clips whose licence allows editing, such as the Pexels licence, with the source in notes as "Pexels video <id>"; and no names in notes) (20.11), frame count and duration, a "camera permission denied" message (20.8) and has no name input (20.12). The Fixture is offered as a download (`Blob` + anchor), so the developer saves it into `fixtures/poses/` by hand (20.5).
 
 ### Pose_Adapter (`src/pose/poseAdapter.ts`, Requirement 25)
 
@@ -858,6 +891,12 @@ Reflection on redundancy: criteria that restate the same invariant were merged. 
 
 **Validates: Requirements 16.5, 16.10, 23.10**
 
+### Property 42: Standing never satisfies vrikshasana
+
+*For any* neutral frame of the committed fixtures (frames before `neutralSegmentEnd` of `gaja-vadivu-*.json` and `pranamasana-*.json`) and any frame in the first 3 s of the Vrikshasana clip fixture, for each tolerance set (normal and supported, entry and keep) and for each standing-leg side, the vrikshasana pose shape is invalid. It also holds for the kickstand variant, whose lift threshold is at least 0.10 Shoulder_Width_Units in every set. This is a table-driven example test over recorded frames (the input set is finite), not a generated property.
+
+**Validates: Requirements 14.11, 14.12**
+
 ## Error Handling
 
 | Situation | Behaviour |
@@ -905,6 +944,7 @@ Property-based testing applies to the detector's pure logic: geometry, smoothing
 - Recorder regression test: generated still-then-moving frames (`tests/generators/bodyPose.ts`, whose default body fits the frame) are fed to `RecorderState`, then `serializeFixture`, `parseFixture` and the existing `replayFixture` in `tests/helpers/replayer.ts`. The replay must finish without a "no calibration profile" error (20.13 to 20.15, 22.12). This test would have failed under the old fixed 2000 ms neutral rule.
 - Video file source, pure logic (`tests/recorder/videoSource.test.ts`, 20.34 to 20.39): `planVideoFrames` schedule length (`H` held plus the clip entries for the trimmed range), timestamps strictly increasing and equal to the offset formula, held entries all at the start media time, held frames identical in content (`heldPoseFrames`), trimming (start and end, default end, end clamped to the clip length with `clamped: true`), validation errors (negative, `NaN`, start not less than end, start beyond the clip, hold below the neutral minimum with the minimum in the message, zero clip entries), and the minimum at the default config (61 frames). Example tests suffice here, with a few `fast-check` cases on the timestamp invariants only if wanted. The DOM stepper (seeks, `seeked`, `requestVideoFrameCallback`) is checked by hand.
 - Recorder file-mode test (`tests/recorder/recorderFileMode.test.ts`, 20.37, 20.39, 20.40): generated still-then-moving frames (`tests/generators/bodyPose.ts`) are shaped into held frames plus clip frames with `planVideoFrames` and `heldPoseFrames`, fed to `RecorderState` in file mode (no countdown, starts in neutral, no cue notifications), then `serializeFixture`, `parseFixture` and `replayFixture`, using the approach of `tests/recorder/recorderReplay.test.ts`. The replay finishes without a "no calibration profile" or `calibration-failed` error, `neutralSegmentEnd` equals the number of held frames `H` and the first move frame is the first clip frame, the Neutral_Segment alone yields a profile (a case where the profile appears before the last held frame covers the skipped trailing held frames), and timestamps in the Fixture are strictly increasing across the held/clip join. Further cases: held frames too few for calibration end the recording as `failed`, `finish()` auto-stops, `stop()` before any move frame saves nothing.
+- Vrikshasana neutral-frame test (`tests/detector/vrikshasanaNeutral.test.ts`, 14.11, 14.12, Property 42): load the neutral frames of the four committed fixtures (`fixtures/poses/gaja-vadivu-*.json`, `pranamasana-*.json`) and the first 3 s of `vrikshasana-standing-complete-right-pexels-6967487.json`, and assert that the vrikshasana evaluator is never valid with each tolerance set (normal and supported, entry and keep) and either side. A second case asserts that `resolveConfig` rejects a kickstand keep lift below 0.10.
 - Scaffold checks: pinned versions, `.gitignore` entries, scripts, `engines`, tsconfig `lib` (24, 25.19).
 
 ### Fixture acceptance tests

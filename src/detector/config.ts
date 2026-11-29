@@ -175,13 +175,21 @@ export interface KickstandTolerances {
   readonly heelTolSwu: TolerancePair;
   /** Largest height difference between the lifted toe and the standing toe. Unit: Shoulder_Width_Units. */
   readonly toeTolSwu: TolerancePair;
-  /** Smallest height of the lifted heel above the standing heel. Unit: Shoulder_Width_Units. */
+  /**
+   * Smallest height of the lifted heel above the standing heel. Unit: Shoulder_Width_Units.
+   * Never below `KICKSTAND_LIFT_FLOOR_SWU`, so plain standing is not a kickstand (14.11, 14.12).
+   */
   readonly liftSwu: TolerancePair;
 }
 
 /** Vrikshasana tolerances that can differ when a Support_Aid is declared. */
 export interface VrikshasanaTolerances {
-  /** Largest distance from the lifted ankle to the standing calf or inner-thigh segment. Unit: Shoulder_Width_Units. */
+  /**
+   * Largest distance from the lifted ankle to the standing calf or inner-thigh segment. Unit: Shoulder_Width_Units.
+   * The ankle landmark sits at the joint centre while the standing-leg segment runs through the bone, so a
+   * correct foot is 0.36 to 0.52 away (measured on the Pexels 6967487 clip). The defaults (normal 0.55 / 0.7,
+   * supported 0.65 / 0.8) were tuned from one body: recheck them with more bodies.
+   */
   readonly footTolSwu: TolerancePair;
   /** Smallest lifted knee angle. Unit: degrees. */
   readonly liftedKneeMin: TolerancePair;
@@ -328,7 +336,7 @@ const DEFAULTS: ThresholdConfig = {
     },
   },
   vrikshasana: {
-    footTolSwu: { entry: 0.3, keep: 0.45 },
+    footTolSwu: { entry: 0.55, keep: 0.7 },
     kneeBandSwu: { entry: 0.25, keep: 0.2 },
     liftedKneeMin: { entry: 30, keep: 20 },
     liftedKneeMax: { entry: 130, keep: 145 },
@@ -338,13 +346,16 @@ const DEFAULTS: ThresholdConfig = {
       liftSwu: { entry: 0.15, keep: 0.1 },
     },
     supported: {
-      footTolSwu: { entry: 0.4, keep: 0.55 },
+      footTolSwu: { entry: 0.65, keep: 0.8 },
       liftedKneeMin: { entry: 20, keep: 10 },
-      liftedKneeMax: { entry: 145, keep: 155 },
+      // Keep 155 let a nearly straight standing leg (knee 149 to 152 degrees in the neutral frames of
+      // pranamasana-standing-complete) pass with the foot beside the other calf. 145 is the narrowest
+      // value the "supported is never narrower than normal" rule allows (normal keep is 145).
+      liftedKneeMax: { entry: 145, keep: 145 },
       kickstand: {
         heelTolSwu: { entry: 0.4, keep: 0.55 },
         toeTolSwu: { entry: 0.3, keep: 0.4 },
-        liftSwu: { entry: 0.1, keep: 0.05 },
+        liftSwu: { entry: 0.12, keep: 0.1 },
       },
     },
   },
@@ -385,6 +396,13 @@ export interface ConfigMetadata {
 const MAX_MS = 600000;
 const MAX_DEG = 180;
 const MAX_SWU = 5;
+
+/**
+ * Smallest allowed kickstand lift threshold, in Shoulder_Width_Units. Standing frames of the committed
+ * fixtures and the first 3 s of the Pexels 6967487 clip show a heel-lift noise of up to 0.071, so 0.10
+ * keeps a margin of 0.029 above it (14.11, 14.12).
+ */
+export const KICKSTAND_LIFT_FLOOR_SWU = 0.1;
 
 function meta(path: string, unit: ConfigUnit, min: number, max: number): ConfigMetadata {
   return { path, unit, min, max };
@@ -449,7 +467,10 @@ export const CONFIG_METADATA: readonly ConfigMetadata[] = Object.freeze([
     ...pairMeta(`${p}.liftedKneeMax`, 'deg', 0, MAX_DEG),
     ...pairMeta(`${p}.kickstand.heelTolSwu`, 'swu', 0, MAX_SWU),
     ...pairMeta(`${p}.kickstand.toeTolSwu`, 'swu', 0, MAX_SWU),
-    ...pairMeta(`${p}.kickstand.liftSwu`, 'swu', 0, MAX_SWU),
+    // The keep value has an absolute floor, so plain standing never satisfies the kickstand (14.11, 14.12).
+    // Entry is never below keep (entryKeep rule), so the floor holds for both.
+    meta(`${p}.kickstand.liftSwu.entry`, 'swu', KICKSTAND_LIFT_FLOOR_SWU, MAX_SWU),
+    meta(`${p}.kickstand.liftSwu.keep`, 'swu', KICKSTAND_LIFT_FLOOR_SWU, MAX_SWU),
   ]),
   meta('framing.inViewMinFraction', 'fraction', 0, 1),
   meta('framing.tooCloseFraction.standing', 'fraction', 0, 1),

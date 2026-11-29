@@ -174,6 +174,10 @@ Test file convention: each property test lives in its own file `tests/properties
     - In `dev/recorder.html` and `dev/recorder/main.ts`: a "Use video file" input (`accept="video/*"`), "Start (s)", "End (s)" and "Hold first frame as neutral (s)" (default 3) fields, a progress display ("Frame n of N"), error messages from the plan, the stepper and the state (shown, nothing saved), and the notes hint "Pexels video <id>, never a person's name". In file mode: no countdown and no beeps, the video preview with landmarks drawn and not mirrored, auto-stop at the end time or the end of the clip, Stop working under the early-stop rules, labels, notes, side, Support_Aid, counts and the snapshot unchanged. Choosing a file while the camera runs stops the camera first; the file input and "Start camera" are disabled while a recording runs. The object URL is revoked when the recording or the source ends. No network request. A saved file-mode Fixture has `neutralSegmentEnd` equal to the held frame count (the page uses the state's builder and does not compute the marker itself).
     - _Requirements: 20.15, 20.34, 20.36, 20.37, 20.38, 20.39, 20.40, 20.41, 20.42, 20.7_
 
+  - [x] 3.27 Amend the recorder's privacy reminder for stock clips
+    - Required. In `dev/recorder.html` (the paragraph at lines 42 to 44, currently "A fixture holds the body landmarks of a real person. Commit only fixtures of yourself and of family members who agreed. Do not put names in notes.") say that fixtures of stock clips whose licence allows editing (for example the Pexels licence) may also be committed, with the source in notes as "Pexels video <id>" and never a person's name. Update any test that asserts the reminder text. Match `fixtures/poses/README.md` (not edited here).
+    - _Requirements: 20.11, 20.41, 21.8_
+
 - [x] 4. Checkpoint - recorder ready
   - Ensure all tests pass, ask the user if questions arise. The user can start recording `gaja-vadivu` and `pranamasana` fixtures into `fixtures/poses/` from now on, in parallel with Phase 3, but only after the reworked recorder (tasks 3.12 to 3.17) is done. Fixtures recorded with the old fixed-length neutral recorder have no usable Neutral_Segment and must be re-recorded.
 
@@ -439,6 +443,17 @@ Test file convention: each property test lives in its own file `tests/properties
     - Make sure `SUPPORTED_MOVES` now removes the "not implemented yet" skips, the incomplete or jittery rep case asserts an expected count of 0 or lower, and the vrikshasana foot-on-knee case asserts a result that is not complete. Missing fixtures still skip with a message.
     - _Requirements: 22.4, 22.5, 22.6, 22.7_
 
+  - [x] 7.18 Retune the Vrikshasana tolerances and add the kickstand keep floor
+    - Required. In `src/detector/config.ts` set `vrikshasana.footTolSwu` to entry 0.55 / keep 0.7 and `vrikshasana.supported.footTolSwu` to entry 0.65 / keep 0.8. Leave `kneeBandSwu` at 0.25 / 0.20. Set `vrikshasana.supported.kickstand.liftSwu` to entry 0.12 / keep 0.10 and keep the normal kickstand lift at 0.15 / 0.10. Add a metadata minimum of 0.10 on both `kickstand.liftSwu.keep` keys and a `CONFIG_PAIR_RULES` floor rule (or the existing pair rules), so `resolveConfig` throws `ConfigError` with the dotted key below the floor. Change `moves/vrikshasana.ts` only if the kickstand lift is not already tested at both entry and keep.
+    - Choose the final floor so that neutral standing frames of the four committed fixtures and the first 3 s of the new clip are never valid (see 7.19), and record any change from the proposed numbers in the design section "Kickstand floor".
+    - Acceptance: `fixtures/poses/vrikshasana-standing-complete-right-pexels-6967487.json` replays as complete 1, broken 0, side right; the existing fixture acceptance tests still pass.
+    - _Requirements: 14.1, 14.2, 14.5, 14.7, 14.8, 14.11, 14.12, 17.7, 22.2_
+
+  - [x] 7.19 Write the unit test for neutral standing frames
+    - Required. `tests/detector/vrikshasanaNeutral.test.ts`: for the neutral frames (before `neutralSegmentEnd`) of `fixtures/poses/gaja-vadivu-*.json` and `pranamasana-*.json` and the first 3 s of the new Vrikshasana fixture, assert the vrikshasana evaluator is never valid with each tolerance set (normal and supported, entry and keep) and for either side. Add a case that `resolveConfig` rejects a kickstand keep lift below 0.10.
+    - **Property 42: Standing never satisfies vrikshasana**
+    - **Validates: Requirements 14.11, 14.12**
+
 - [x] 8. Checkpoint - Phase 4
   - Closed on the synthetic tests. Real-body fixtures for the Phase 4 moves come from stock clips and in-game capture (game-session spec).
   - Ensure all tests pass, ask the user if questions arise.
@@ -576,23 +591,25 @@ Test file convention: each property test lives in its own file `tests/properties
     { "id": 26, "tasks": ["3.23"] },
     { "id": 27, "tasks": ["3.24", "3.25"] },
     { "id": 28, "tasks": ["3.26"] },
-    { "id": 29, "tasks": ["7.1"] },
+    { "id": 29, "tasks": ["3.27", "7.1"] },
     { "id": 30, "tasks": ["7.2"] },
     { "id": 31, "tasks": ["7.3", "7.10"] },
     { "id": 32, "tasks": ["7.5", "7.11"] },
     { "id": 33, "tasks": ["7.7", "7.12"] },
     { "id": 34, "tasks": ["7.4", "7.6", "7.8", "7.9", "7.13", "7.14"] },
     { "id": 35, "tasks": ["7.15", "7.16", "7.17"] },
-    { "id": 36, "tasks": ["8"] },
-    { "id": 37, "tasks": ["9.1"] },
-    { "id": 38, "tasks": ["9.2"] },
-    { "id": 39, "tasks": ["9.3", "9.4"] },
-    { "id": 40, "tasks": ["9.5"] },
-    { "id": 41, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
-    { "id": 42, "tasks": ["10"] },
-    { "id": 43, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
-    { "id": 44, "tasks": ["11.7"] },
-    { "id": 45, "tasks": ["12"] }
+    { "id": 36, "tasks": ["7.18"] },
+    { "id": 37, "tasks": ["7.19"] },
+    { "id": 38, "tasks": ["8"] },
+    { "id": 39, "tasks": ["9.1"] },
+    { "id": 40, "tasks": ["9.2"] },
+    { "id": 41, "tasks": ["9.3", "9.4"] },
+    { "id": 42, "tasks": ["9.5"] },
+    { "id": 43, "tasks": ["9.6", "9.7", "9.8", "9.9", "9.10", "9.11"] },
+    { "id": 44, "tasks": ["10"] },
+    { "id": 45, "tasks": ["11.1", "11.2", "11.3", "11.4", "11.5", "11.6"] },
+    { "id": 46, "tasks": ["11.7"] },
+    { "id": 47, "tasks": ["12"] }
   ]
 }
 ```
