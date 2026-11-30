@@ -226,7 +226,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Task 9.7 stays open by the user's decision. Checkpoint 8 and the later tasks proceed with 9.7 open.
     - _Requirements: 4.6, 10.16, 27.7, 27.10_
 
-- [~] 8. Checkpoint - camera bridge (runs after task 9; the number is kept so references stay stable)
+- [x] 8. Checkpoint - camera bridge (runs after task 9; the number is kept so references stay stable)
   - Ensure all tests pass, ask the user if questions arise. Report the replay test (9.5), the manual camera run (9.7) and any detector miss seen.
 
 - [ ] 10. Phase 6: Build test and readability
