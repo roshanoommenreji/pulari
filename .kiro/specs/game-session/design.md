@@ -1010,7 +1010,7 @@ Analyze Requirements was done by hand against this design and the steering files
 | D50 | 23.8 | How are the ESLint boundaries tested? | ESLint Node API `lintText` test. | R6 |
 | D51 | 24.8 | Window resize? | Fixed 1920 by 1080 logical canvas, Phaser FIT, centred; overlay in viewport units. | R6 |
 | D52 | 25.6 | Fonts and network? | System font stack, no external file; Phaser banner off. | R6 |
-| D53 | 25.7 | How is the privacy and BOM rule enforced? | Hygiene test scanning the feature's files. | R6 |
+| D53 | 25.7 | How is the privacy and BOM rule enforced? | Hygiene test scanning every tracked text file (`git ls-files`), widened from the feature's folders because workflow rules 7 and 8 apply to all files. | R6 |
 | D54 | design | Two types both named `Clock`. | `DateClock` for the streak, `MsClock` for the controller. | R6 |
 | D55 | 1.1, 2.6 | Is the notice shown again after Continue? | Yes, every session starts at the title and passes the notice. | R1 |
 | D56 | 10.16 | Is "no clicks" true if a framing hint never clears? | Yes: the player stays in framing until the body is in view; only the keyboard button leaves it. | R3 |

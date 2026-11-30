@@ -306,3 +306,7 @@ Task 1.1, Add Phaser 3.90.0 pinned and the dependency test. Changed package.json
 ## Entry 76: game-session task 1.2 ESLint boundaries
 
 Task 1.2, Add the ESLint boundary blocks and the boundary test. Changed eslint.config.js (new blocks for src/session, src/game and src/ui; the src/detector blocks unchanged) and added tests/lint/boundaries.test.ts, which runs ESLint lintText on virtual files in each folder. src/session may import detector types only (allowTypeImports, checked against the installed typescript-eslint 8.73.0) and no DOM, network or storage globals; src/game may load src/dev only through a dynamic import. npm test passed with 36 files, 323 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 77: game-session task 1.3 repository hygiene test
+
+Task 1.3, Add the repository hygiene test. Added tests/hygiene/files.test.ts, which scans every tracked text file (git ls-files, skipping binaries and ignored folders) for a byte order mark, email addresses, Windows user paths, issue-tracker links and account identifiers, with self-checks for each matcher. The spec was widened first (requirement 25.7, task 1.3, design D53) from the feature folders to all tracked files, per workflow rules 7 and 8. The rule text C:\Users\... is not matched because the matcher needs a real name after Users. The scan found nothing to fix. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed.

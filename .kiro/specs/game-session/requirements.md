@@ -516,7 +516,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 4. THE files created by this feature SHALL be UTF-8 without a byte order mark and SHALL contain no personal email, local file path, issue-tracker link or account identifier. [unit]
 5. THE Game_Session SHALL make no analytics, backend or third-party request. [manual]
 6. THE Overlay_Layer SHALL use a system font stack and no external font, stylesheet or script. [manual]
-7. THE test suite SHALL scan the files of this feature (`src/session`, `src/game`, `src/ui`, `src/dev`, `tests` and `.kiro/specs/game-session`) for a byte order mark, an email address, a Windows user path and an issue-tracker link, building its search patterns from fragments so that the test file does not match itself. [unit]
+7. THE test suite SHALL scan every tracked text file (the list from `git ls-files`, skipping binary files and `node_modules`, `dist`, `public/mediapipe/wasm`, `fixtures/video` and `.vitest`) for a byte order mark, an email address, a Windows user path, an issue-tracker link and an account identifier, building its search patterns from fragments so that the test file does not match itself. A Windows user path is a drive letter followed by `\Users\` and a real name; the rule text `C:\Users\...` in the steering files is not matched because `...` is not a name, so no allow-list exists. [unit]
+
+   _Reason for the wider scope (workflow rules 7 and 8 apply to every file, not only this feature's folders): the scan covers all tracked files so a private detail in any committed file is caught._
 
 ### Requirement 26: Testing requirements
 

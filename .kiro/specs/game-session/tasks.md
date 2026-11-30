@@ -29,8 +29,8 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `tests/lint/boundaries.test.ts` using the ESLint Node API `lintText` with a `filePath` in each folder (DOM, Phaser, `src/game`, detector value import, `localStorage` in `src/session` fail; detector `import type` passes; Phaser in `src/ui` fails; static `src/dev` import in `src/game` fails).
     - _Requirements: 23.1, 23.2, 23.8, 26.13_
 
-  - [~] 1.3 Add the repository hygiene test
-    - `tests/hygiene/files.test.ts` scans `src/session`, `src/game`, `src/ui`, `src/dev`, `tests` and `.kiro/specs/game-session` for a byte order mark, an email address, a Windows user path and an issue-tracker link. Build the search patterns from fragments so the test file does not match itself. Skip folders that do not exist yet.
+  - [x] 1.3 Add the repository hygiene test
+    - `tests/hygiene/files.test.ts` scans every tracked text file (`git ls-files`; binary files and `node_modules`, `dist`, `public/mediapipe/wasm`, `fixtures/video`, `.vitest` skipped) for a byte order mark, an email address, a Windows user path (drive letter, `\Users\`, a real name), an issue-tracker link and an account identifier. Build the search patterns from fragments so the test file does not match itself. The rule text `C:\Users\...` is not matched because `...` is not a name; there is no allow-list.
     - Tests added: the hygiene test itself.
     - _Requirements: 25.4, 25.7, 26.13_
 
