@@ -428,9 +428,13 @@ STRUCTURE ActiveMoveState
   autoSkipDeadlineMs: number | undefined     // set only in 'offer'
   gatedSinceMs: number | undefined           // set while a gating guidance is active
   activeGating: ReadonlyArray<GuidanceKind>
+  activeHints: ReadonlyArray<GuidanceKind>   // every active guidance, gating or not, in arrival order; the view model picks by the D28 priority order. Added in task 3.9.
+  creditedWeight: number            // Weight of this Move already added to the sun; skip and completion credit the remainder. Added in task 3.9.
   outcome: 'completed' | 'skipped' | undefined   // set on 'done'
 END STRUCTURE
 ```
+
+**Task 3.9 notes.** A rep Move without sides keeps its raw count in `leftCount`. The hints "Now the other side." (a sided rep Move whose left side is capped, prompted side right) and "Now the right side." (a sided hold with `creditedSides` 1) are derived from the state, not stored. A broken hold is an explicit input, `holdBroken` (see the Detector Bridge table), not an inference from the numbers: a `holdProgress` whose total is lower than the one shown is simply the new total. This also covers a break right after a mid-hold restart (`holdBaseMs` > 0, detector time back at 0), where the total does not drop and an inference would miss it. On `holdBroken` the machine resets the shown fill and `holdBaseMs` to 0 for the current side (the prompted side; an event for another side is ignored). It keeps `creditedWeight`, `completedOrSkippedWeight`, `creditedSides`, `ghostFillHighWater` and the ghosts unchanged, so the sun and the ghosts never go back, and a refill does not lower the ghosts twice. It shows no text (never shame). A break is not progress, so it does NOT restart the 45 s no-progress timer, in any sub-state (the rule for progress events is that only forward progress restarts it). A second `holdBroken` with the fill already at zero changes nothing, and `holdBroken` on a rep Move, outside playing, hinted or offer, or on a finished side is ignored. In keyboard mode a released Space beyond the keyboard grace (800 ms, or 1500 ms with Support_Aid) is the keyboard equivalent; the keyboard source (task 5.1) will emit `holdBroken` for it. Rep and hold events are accepted only while the Move is playing, hinted or in the offer. A completed Move moves straight to the next intro, like Skip. The sun is credited per rep (`Weight * counted / total`), per hold side (`Weight * sides / holds`), and the rest on completion or skip; at the end of a Move the sum is rounded to the nearest whole number, since all Weights are whole numbers.
 
 **Validation rules**: `routineIndex` is always within `[0, routine.length)`; `completedOrSkippedWeight` only increases (enforced by `SessionMachine.dispatch`, never set directly); `leftCount`/`rightCount` store the raw detector/keyboard count for display, and the move's progress uses `min(count, perSideTarget)` per side (see "Per-side rep target mapping").
 
@@ -449,6 +453,7 @@ TYPE SessionInput =
   | { kind: 'repProgress'; side?: Side; sideCount?: number; totalCount: number }
   | { kind: 'holdProgress'; side?: Side; holdMs: number; targetMs: number }
   | { kind: 'holdDone'; side?: Side }
+  | { kind: 'holdBroken'; side?: Side }                // detector hold-broken, or keyboard Space released beyond grace; resets fill, no text, no timer restart
   | { kind: 'hintShown'; guidance: GuidanceKind } | { kind: 'hintCleared'; guidance: GuidanceKind }
   | { kind: 'skip' }                                   // button, S key; auto-skip is produced by tick
   | { kind: 'setGentler' } | { kind: 'setSupportAid'; on: boolean }
@@ -510,7 +515,7 @@ Kalari: each counted rep nudges the relevant ghost's `presence` down by a fixed 
 | `rep-completed {moveId, count, side, sideCount}` | `repProgress {side?, sideCount?, totalCount}` | See per-side mapping below. Ignored when `moveId` is not the active move. |
 | `hold-progress {moveId, holdMs, targetMs, side}` | `holdProgress {side?, holdMs, targetMs}` | Drives the on-screen fill bar. Counts as progress for the no-progress timer. |
 | `hold-complete {moveId, side}` | `holdDone {side?}` | For sided holds, completes that side only; the game then asks for the other side. |
-| `hold-broken {moveId}` | *(no session input)* | The detector returns to Seeking and zeroes its hold time; the fill bar resets. No penalty text. |
+| `hold-broken {moveId, side?}` | `holdBroken {side?}` | The detector returns to Seeking and zeroes its hold time. The machine resets the shown fill and `holdBaseMs` for the current side, keeps credited weight and the sun unchanged (the sun never decreases), shows no text, and does not restart the 45 s no-progress timer (a break is not progress). Filtered by `moveId` and side like the other hold events. |
 | `guidance {kind}` | `hintShown {guidance}` | Friendly text (table below). Gating kinds (`body-not-in-view`, `too-close`, `low-visibility`) also pause the game's timers. |
 | `guidance-cleared {kind}` | `hintCleared {guidance}` | Resumes timers if no other gating guidance is active. |
 | `calibration-complete {profile}` | `calibrationOk` / `recalibrationOk` | Initial: `Calibrating → RoutineKalari`. Per-move: `Recalibrating → Playing`. |

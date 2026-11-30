@@ -283,9 +283,10 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 1. WHEN a rep Move is playing, THE View_Model_Function SHALL show the counted reps and the target, for example "2 of 5". [unit]
 2. WHEN a sided rep Move is playing, THE View_Model_Function SHALL show the count for each side and name the Prompted_Side. [unit]
 3. WHEN a hold Move is playing, THE View_Model_Function SHALL show a fill fraction equal to the held time divided by the target. [unit]
-4. WHEN the detector reports hold-broken, THE Session_Machine SHALL reset the fill fraction and show no failure text. [unit]
+4. WHEN the detector reports hold-broken, THE Session_Controller SHALL pass it to the Session_Machine as the explicit `holdBroken` input, and THE Session_Machine SHALL reset the fill fraction and show no failure text. [unit]
 5. THE View_Model_Function SHALL provide a text version of the count or fill for screen readers. [unit]
 6. FOR ALL sequences of rep and hold-progress events for one Move, THE mapped progress fraction SHALL not decrease until a hold-broken event (Property 5, optional). [property]
+7. WHEN the Session_Machine receives `holdBroken` for the prompted side of a hold Move, THE Session_Machine SHALL reset the shown fill and the time kept from before a restart, also right after a mid-hold restart, SHALL leave the credited Weight, the Sun_Progress and the ghosts unchanged, and SHALL NOT restart the 45000 ms timer. A repeated `holdBroken`, a `holdBroken` for a rep Move and a `holdBroken` for the other side SHALL change nothing. [unit]
 
 ### Requirement 13: Skip rules and no shame
 

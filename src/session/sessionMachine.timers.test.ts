@@ -221,7 +221,7 @@ describe('no-progress offer and auto-skip (R10.8 to R10.12, R10.15)', () => {
   it('is cancelled by progress, which restarts the 45 s timer', () => {
     const run = atPlaying('keyboard');
     run.send({ kind: 'tick' }, NO_PROGRESS_MS);
-    run.send({ kind: 'holdProgress', holdMs: 500, targetMs: 10000 }, 3000);
+    run.send({ kind: 'repProgress', totalCount: 1 }, 3000);
     expect(run.sub).toBe('playing');
     expect(run.move.autoSkipDeadlineMs).toBeUndefined();
     expect(run.move.noProgressDeadlineMs).toBe(run.now + NO_PROGRESS_MS);
@@ -297,10 +297,13 @@ describe('gating guidance pauses the game timers (R10.13, R10.18, R14.7, R14.9, 
 
   it('leaves every timer running for a non-gating guidance', () => {
     const run = atPlaying('camera');
-    const before = run.state;
+    const before = run.move;
     for (const guidance of ['keep-feet-grounded', 'foot-near-knee'] as const) {
-      expect(run.send({ kind: 'hintShown', guidance }, 1)).toBe(before);
+      run.send({ kind: 'hintShown', guidance }, 1);
     }
+    // Remembered for the view model (task 3.9), but no timer or sub-state changes.
+    expect(run.move.activeHints).toEqual(['keep-feet-grounded', 'foot-near-knee']);
+    expect(run.move).toEqual({ ...before, activeHints: run.move.activeHints });
     run.send({ kind: 'tick' }, NO_PROGRESS_MS);
     expect(run.sub).toBe('offer');
   });

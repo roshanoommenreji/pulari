@@ -43,7 +43,10 @@ export interface ActiveMoveState {
   readonly subState: MoveSubState;
   /** The side currently asked for (prompted), sided moves only. */
   readonly side: Side | undefined;
-  /** Raw counts as reported, for display. */
+  /**
+   * Raw counts as reported, for display. A rep Move without sides (Gaja
+   * vadivu) keeps its raw count in `leftCount`.
+   */
   readonly leftCount: number;
   readonly rightCount: number;
   /** Total held = holdBaseMs + the detector's held time. */
@@ -66,6 +69,18 @@ export interface ActiveMoveState {
   /** Set while a gating guidance is active. */
   readonly gatedSinceMs: number | undefined;
   readonly activeGating: ReadonlyArray<GuidanceKind>;
+  /**
+   * Every guidance kind that is active now, gating or not, in arrival order.
+   * The view model picks one by the fixed priority order (D28). Added in task
+   * 3.9: `activeGating` holds only the gating kinds.
+   */
+  readonly activeHints: ReadonlyArray<GuidanceKind>;
+  /**
+   * Weight of this Move already added to the sun. Added in task 3.9 so a skip
+   * or a completion credits exactly the remainder, also after Gentler changes
+   * the targets mid-Move.
+   */
+  readonly creditedWeight: number;
   /** Set on 'done'. */
   readonly outcome: 'completed' | 'skipped' | undefined;
 }
@@ -128,6 +143,8 @@ export type SessionInput =
       readonly targetMs: number;
     }
   | { readonly kind: 'holdDone'; readonly side?: Side }
+  /** The hold broke (detector hold-broken, or keyboard Space released beyond grace). */
+  | { readonly kind: 'holdBroken'; readonly side?: Side }
   | { readonly kind: 'hintShown'; readonly guidance: GuidanceKind }
   | { readonly kind: 'hintCleared'; readonly guidance: GuidanceKind }
   | { readonly kind: 'skip' }

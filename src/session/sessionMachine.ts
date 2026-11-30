@@ -1,4 +1,4 @@
-import type { GuidanceKind, MoveId } from '../detector';
+import type { GuidanceKind, MoveId, Side } from '../detector';
 import { shouldOfferKeyboard } from './calibrationPolicy';
 import {
   AUTO_SKIP_MS,
@@ -11,7 +11,8 @@ import {
   MAX_RECALIBRATION_ATTEMPTS,
   NO_PROGRESS_MS,
 } from './constants';
-import { BREATH_WEIGHT, ROUTINE } from './routine';
+import { BREATH_WEIGHT, ROUTINE, targetsFor } from './routine';
+import type { RoutineItem } from './routine';
 import type {
   ActiveMoveState,
   OfferKeyboardReason,
@@ -32,8 +33,9 @@ import type {
  * Input_Guard, Continue and `shiftTime`.
  * Task 3.8: the per-move sub-machine (intro, get-ready, recalibrating,
  * playing, hinted, offer) with its timers, gating pause, camera loss and Skip.
- * Left for later tasks: reps, holds, sides, Gentler effects, Support_Aid,
- * credit and ghosts (3.9) and `stop` (3.17).
+ * Task 3.9: reps, holds, sides, Gentler effects, Support_Aid, Weight credit
+ * and ghosts.
+ * Left for a later task: `stop` (3.17).
  */
 
 /** Ghost presence at the start of a session: Yakshi, Odiyan, Chathan. */
@@ -76,7 +78,8 @@ export function createActiveMove(moveId: MoveId, nowMs: number): ActiveMoveState
   return {
     moveId,
     subState: 'intro',
-    side: undefined,
+    // A sided Move always asks for the left side first (R7.4).
+    side: (ROUTINE.find((r) => r.moveId === moveId)?.sides.length ?? 0) > 0 ? 'left' : undefined,
     leftCount: 0,
     rightCount: 0,
     heldMsBySide: {},
@@ -91,6 +94,8 @@ export function createActiveMove(moveId: MoveId, nowMs: number): ActiveMoveState
     autoSkipDeadlineMs: undefined,
     gatedSinceMs: undefined,
     activeGating: [],
+    activeHints: [],
+    creditedWeight: 0,
     outcome: undefined,
   };
 }
@@ -169,17 +174,250 @@ function withMove(state: SessionState, patch: Partial<ActiveMoveState>): Session
 }
 
 /**
- * Skip, and Auto_Skip (the same transition): the Move ends at any step, its
- * whole Weight is credited (the remainder rule for partly credited holds
- * arrives with task 3.9), nothing is penalised, and the next intro card (or
- * Breath) follows at once.
+ * Add the Weight of the active Move up to `fraction` (0..1) of its total.
+ * Only ever adds. At 1 the Move's whole Weight is in, and since every Weight
+ * and every finished Move is a whole number the sum is rounded to remove
+ * float drift from the partial credits.
  */
-function skipMove(state: SessionState, nowMs: number): SessionState {
+function creditMove(state: SessionState, fraction: number): SessionState {
+  const move = state.activeMove;
   const item = ROUTINE[state.routineIndex];
-  if (item === undefined || state.activeMove === undefined) return state;
-  const credited = { ...state, completedOrSkippedWeight: state.completedOrSkippedWeight + item.weight };
+  if (move === undefined || item === undefined) return state;
+  const full = fraction >= 1;
+  const target = full ? item.weight : item.weight * Math.max(0, fraction);
+  if (target <= move.creditedWeight) return state;
+  const sum = state.completedOrSkippedWeight + (target - move.creditedWeight);
+  return {
+    ...withMove(state, { creditedWeight: target }),
+    completedOrSkippedWeight: Math.max(state.completedOrSkippedWeight, full ? Math.round(sum) : sum),
+  };
+}
+
+/** Credit the rest of the Move's Weight and go to the next intro card (or Breath). */
+function finishMove(state: SessionState, nowMs: number): SessionState {
+  if (state.activeMove === undefined || ROUTINE[state.routineIndex] === undefined) return state;
+  const credited = creditMove(state, 1);
   const next = state.routineIndex + 1;
   return next >= ROUTINE.length ? enterBreath(credited, nowMs) : enterMove(credited, next, nowMs);
+}
+
+/**
+ * Skip, and Auto_Skip (the same transition): the Move ends at any step, the
+ * rest of its Weight is credited (what a rep or a first hold side already
+ * gave is not added twice), nothing is penalised, ghosts stay as they are, and
+ * the next intro card (or Breath) follows at once.
+ */
+function skipMove(state: SessionState, nowMs: number): SessionState {
+  return finishMove(state, nowMs);
+}
+
+// ------------------------------------------------------------ Reps and holds
+
+/** Sub-states in which reps and holds are accepted. */
+function isPlayable(state: SessionState): boolean {
+  const sub = state.activeMove?.subState;
+  return isMovePhase(state) && (sub === 'playing' || sub === 'hinted' || sub === 'offer');
+}
+
+const GHOSTS_PER_REP = 0.05;
+const GHOSTS_PER_FILL = 0.1;
+
+function lowerGhosts(ghosts: ReadonlyArray<number>, amount: number, only?: number): ReadonlyArray<number> {
+  return ghosts.map((g, i) => (only === undefined || only === i ? Math.max(0, g - amount) : g));
+}
+
+/** Rep units that count toward the target: raw counts limited by the per-side or total cap. */
+function repUnits(move: ActiveMoveState, perSide: number | undefined, total: number): number {
+  return perSide === undefined
+    ? Math.min(move.leftCount, total)
+    : Math.min(move.leftCount, perSide) + Math.min(move.rightCount, perSide);
+}
+
+/**
+ * After the counts or the targets changed: prompted side, Weight credit, and
+ * completion when every side has reached its cap.
+ */
+function settleReps(state: SessionState, nowMs: number): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (move === undefined || item === undefined || item.kind !== 'reps') return state;
+  const t = targetsFor(item.moveId, state.gentler);
+  if (t.kind !== 'reps') return state;
+  const units = repUnits(move, t.perSideReps, t.totalReps);
+  const sided = t.perSideReps !== undefined;
+  const side: Side | undefined = !sided
+    ? undefined
+    : Math.min(move.leftCount, t.perSideReps ?? 0) < (t.perSideReps ?? 0)
+      ? 'left'
+      : 'right';
+  const credited = creditMove(withMove(state, { side }), units / t.totalReps);
+  return units >= t.totalReps ? finishMove(credited, nowMs) : credited;
+}
+
+function onRepProgress(
+  state: SessionState,
+  input: Extract<SessionInput, { kind: 'repProgress' }>,
+  nowMs: number,
+): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (!isPlayable(state) || move === undefined || item === undefined || item.kind !== 'reps') return state;
+  const t = targetsFor(item.moveId, state.gentler);
+  if (t.kind !== 'reps') return state;
+  const sided = t.perSideReps !== undefined;
+  // A sided rep without a side counts for the prompted side.
+  const side: Side = sided ? (input.side ?? move.side ?? 'left') : 'left';
+  const prev = side === 'right' ? move.rightCount : move.leftCount;
+  const reported = sided ? input.sideCount : input.totalCount;
+  const raw = reported !== undefined && Number.isInteger(reported) ? reported : prev + 1;
+  if (raw <= prev) return state;
+
+  const before = repUnits(move, t.perSideReps, t.totalReps);
+  const counted = withMove(state, side === 'right' ? { rightCount: raw } : { leftCount: raw });
+  const after = repUnits(counted.activeMove ?? move, t.perSideReps, t.totalReps);
+
+  let next = counted;
+  if (state.phase === 'kalari') {
+    let ghosts = next.ghostPresence;
+    let count = next.kalariRepCount;
+    for (let i = before; i < after; i += 1) {
+      ghosts = lowerGhosts(ghosts, GHOSTS_PER_REP, count % ghosts.length);
+      count += 1;
+    }
+    next = { ...next, ghostPresence: ghosts, kalariRepCount: count };
+  }
+  // The raw count is shown even when it is over the cap, and then it is not progress.
+  const progressed = onProgress(next, nowMs);
+  return settleReps(progressed, nowMs);
+}
+
+/** The side a hold event is about, or undefined when it is not the prompted side. */
+function holdSideFor(item: RoutineItem, move: ActiveMoveState, side: Side | undefined): Side | 'none' | undefined {
+  if (item.sides.length === 0) return 'none';
+  const prompted = move.side ?? 'left';
+  return side === undefined || side === prompted ? prompted : undefined;
+}
+
+/** Yoga: lower every ghost by 0.1 times the rise of the fill above its high-water mark. */
+function riseGhostsForFill(state: SessionState, fill: number): SessionState {
+  const move = state.activeMove;
+  if (move === undefined) return state;
+  const rise = Math.max(0, Math.min(1, fill) - move.ghostFillHighWater);
+  if (rise === 0) return state;
+  const marked = withMove(state, { ghostFillHighWater: move.ghostFillHighWater + rise });
+  return state.phase === 'yoga'
+    ? { ...marked, ghostPresence: lowerGhosts(state.ghostPresence, GHOSTS_PER_FILL * rise) }
+    : marked;
+}
+
+/**
+ * A hold side is complete. A first side of two credits half the Weight and
+ * asks for the right side; the last side finishes the Move.
+ */
+function completeHoldSide(state: SessionState, nowMs: number): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (move === undefined || item === undefined || item.kind !== 'hold') return state;
+  const t = targetsFor(item.moveId, state.gentler);
+  if (t.kind !== 'hold') return state;
+  const filled = riseGhostsForFill(state, 1);
+  const done = (filled.activeMove?.creditedSides ?? move.creditedSides) + 1;
+  if (done >= t.holds) return finishMove(withMove(filled, { creditedSides: done }), nowMs);
+  const credited = creditMove(
+    withMove(filled, {
+      creditedSides: done,
+      side: 'right',
+      holdBaseMs: 0,
+      ghostFillHighWater: 0,
+    }),
+    done / t.holds,
+  );
+  return onProgress(credited, nowMs);
+}
+
+function onHoldProgress(
+  state: SessionState,
+  input: Extract<SessionInput, { kind: 'holdProgress' }>,
+  nowMs: number,
+): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (!isPlayable(state) || move === undefined || item === undefined || item.kind !== 'hold') return state;
+  const t = targetsFor(item.moveId, state.gentler);
+  if (t.kind !== 'hold') return state;
+  const key = holdSideFor(item, move, input.side);
+  if (key === undefined || !Number.isFinite(input.holdMs) || input.holdMs < 0) return state;
+
+  const previous = move.heldMsBySide[key] ?? 0;
+  const raw = move.holdBaseMs + input.holdMs;
+  // A lower total is just the new total; a break arrives as `holdBroken`.
+  const total = raw;
+  const updated = withMove(state, {
+    heldMsBySide: { ...move.heldMsBySide, [key]: total },
+  });
+  const filled = riseGhostsForFill(updated, total / t.targetMs);
+  if (total >= t.targetMs) return completeHoldSide(filled, nowMs);
+  return total > previous ? onProgress(filled, nowMs) : filled;
+}
+
+/**
+ * The hold broke: the shown fill and `holdBaseMs` go back to zero for the
+ * prompted side. Credit, sun and ghosts stay, no text, and the 45 s timer is
+ * not restarted (a break is not progress).
+ */
+function onHoldBroken(
+  state: SessionState,
+  input: Extract<SessionInput, { kind: 'holdBroken' }>,
+): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (!isPlayable(state) || move === undefined || item === undefined || item.kind !== 'hold') return state;
+  const key = holdSideFor(item, move, input.side);
+  if (key === undefined) return state;
+  if (move.holdBaseMs === 0 && (move.heldMsBySide[key] ?? 0) === 0) return state;
+  return withMove(state, {
+    holdBaseMs: 0,
+    heldMsBySide: { ...move.heldMsBySide, [key]: 0 },
+  });
+}
+
+function onHoldDone(
+  state: SessionState,
+  input: Extract<SessionInput, { kind: 'holdDone' }>,
+  nowMs: number,
+): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (!isPlayable(state) || move === undefined || item === undefined || item.kind !== 'hold') return state;
+  // A finished side, or the right side before the left one, is ignored (D16, R7.9).
+  if (holdSideFor(item, move, input.side) === undefined) return state;
+  return completeHoldSide(state, nowMs);
+}
+
+/**
+ * The targets changed (Gentler) or the hold must restart (Support_Aid): keep
+ * the held time as `holdBaseMs`, and complete what the new target already
+ * allows. Reps keep their counts.
+ */
+function settleAfterChange(state: SessionState, nowMs: number): SessionState {
+  const move = state.activeMove;
+  const item = ROUTINE[state.routineIndex];
+  if (!isMovePhase(state) || move === undefined || item === undefined) return state;
+  if (item.kind === 'reps') return settleReps(state, nowMs);
+  const t = targetsFor(item.moveId, state.gentler);
+  if (t.kind !== 'hold') return state;
+  const key = item.sides.length === 0 ? 'none' : (move.side ?? 'left');
+  const total = move.heldMsBySide[key] ?? 0;
+  const kept = withMove(state, { holdBaseMs: total });
+  return isPlayable(state) && total >= t.targetMs && total > 0 ? completeHoldSide(kept, nowMs) : kept;
+}
+
+/** The chair or wall toggle exists for the two balance Moves only (R8.8, R8.9). */
+function onSetSupportAid(state: SessionState, on: boolean, nowMs: number): SessionState {
+  const item = ROUTINE[state.routineIndex];
+  if (!isMovePhase(state) || state.activeMove === undefined || item?.balance !== true) return state;
+  if (state.supportAid === on) return state;
+  return settleAfterChange({ ...state, supportAid: on }, nowMs);
 }
 
 const shiftOpt = (value: number | undefined, byMs: number): number | undefined =>
@@ -242,21 +480,26 @@ function onSetGentler(state: SessionState, nowMs: number): SessionState {
   const move = state.activeMove;
   if (!isMovePhase(state) || move === undefined || state.gentler) return state;
   const next = { ...state, gentler: true };
-  return move.subState === 'offer' ? onProgress(next, nowMs) : next;
+  const restarted = move.subState === 'offer' ? onProgress(next, nowMs) : next;
+  // Counts and held time are kept; a Move the new target already allows completes.
+  return settleAfterChange(restarted, nowMs);
 }
 
 /** A guidance event. Only gating kinds touch the timers (D26). */
 function onHintShown(state: SessionState, guidance: GuidanceKind, nowMs: number): SessionState {
   const move = state.activeMove;
   if (!isMovePhase(state) || move === undefined) return state;
-  if (!GATING_KINDS.has(guidance) || move.activeGating.includes(guidance)) return state;
+  // Every kind is remembered for the view model; only gating kinds touch the timers.
+  const known = move.activeHints.includes(guidance);
+  const noted = known ? state : withMove(state, { activeHints: [...move.activeHints, guidance] });
+  if (!GATING_KINDS.has(guidance) || move.activeGating.includes(guidance)) return noted;
   const activeGating = [...move.activeGating, guidance];
   switch (move.subState) {
     case 'playing':
-      return withMove(state, { subState: 'hinted', activeGating, gatedSinceMs: nowMs });
+      return withMove(noted, { subState: 'hinted', activeGating, gatedSinceMs: nowMs });
     case 'offer':
       // The countdown is withdrawn and the 45 s timer restarts (stopped while gated).
-      return withMove(state, {
+      return withMove(noted, {
         subState: 'hinted',
         activeGating,
         autoSkipDeadlineMs: undefined,
@@ -267,22 +510,25 @@ function onHintShown(state: SessionState, guidance: GuidanceKind, nowMs: number)
     case 'getReady':
     case 'recalibrating':
     case 'hinted':
-      return withMove(state, { activeGating });
+      return withMove(noted, { activeGating });
     default:
-      return state;
+      return noted;
   }
 }
 
 function onHintCleared(state: SessionState, guidance: GuidanceKind, nowMs: number): SessionState {
   const move = state.activeMove;
-  if (!isMovePhase(state) || move === undefined || !move.activeGating.includes(guidance)) {
-    return state;
+  if (!isMovePhase(state) || move === undefined) return state;
+  const activeHints = move.activeHints.filter((g) => g !== guidance);
+  if (!move.activeGating.includes(guidance)) {
+    return activeHints.length === move.activeHints.length ? state : withMove(state, { activeHints });
   }
   const activeGating = move.activeGating.filter((g) => g !== guidance);
+  const noted = withMove(state, { activeHints });
   if (activeGating.length === 0 && move.subState === 'hinted') {
-    return resumeFromGating(state, activeGating, nowMs);
+    return resumeFromGating(noted, activeGating, nowMs);
   }
-  return withMove(state, { activeGating });
+  return withMove(noted, { activeGating });
 }
 
 /** Back to playing; the 45 s deadline moves later by the time the guidance was active (R10.13). */
@@ -339,11 +585,11 @@ function onCameraLostInMove(state: SessionState, nowMs: number): SessionState {
   switch (move.subState) {
     case 'getReady':
     case 'recalibrating':
-      return enterPlaying(withMove(keyboard, { activeGating: [] }), nowMs);
+      return enterPlaying(withMove(keyboard, { activeGating: [], activeHints: [] }), nowMs);
     case 'hinted':
-      return resumeFromGating(keyboard, [], nowMs);
+      return withMove(resumeFromGating(keyboard, [], nowMs), { activeHints: [] });
     default:
-      return withMove(keyboard, { activeGating: [] });
+      return withMove(keyboard, { activeGating: [], activeHints: [] });
   }
 }
 
@@ -487,10 +733,19 @@ export function dispatch(state: SessionState, input: SessionInput, nowMs: number
       return onRecalibrationFailed(state, nowMs);
 
     case 'repProgress':
+      return onRepProgress(state, input, nowMs);
+
     case 'holdProgress':
+      return onHoldProgress(state, input, nowMs);
+
     case 'holdDone':
-      // Counting, sides and completion arrive with task 3.9; here they only restart the timer.
-      return onProgress(state, nowMs);
+      return onHoldDone(state, input, nowMs);
+
+    case 'holdBroken':
+      return onHoldBroken(state, input);
+
+    case 'setSupportAid':
+      return onSetSupportAid(state, input.on, nowMs);
 
     case 'hintShown':
       return onHintShown(state, input.guidance, nowMs);
@@ -526,7 +781,7 @@ export function dispatch(state: SessionState, input: SessionInput, nowMs: number
       return state.phase === 'dawn' ? enter(createInitialState(state.streak), {}, nowMs) : state;
 
     default:
-      // Inputs owned by tasks 3.8, 3.9 and 3.17 are ignored for now.
+      // `stop` (task 3.17) is ignored for now.
       return state;
   }
 }
