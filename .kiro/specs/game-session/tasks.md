@@ -18,7 +18,7 @@ Test file convention: each property test lives in its own file `tests/properties
 
 ## Tasks
 
-- [ ] 1. Phase 1: Scaffold and housekeeping
+- [x] 1. Phase 1: Scaffold and housekeeping
   - [x] 1.1 Add Phaser 3.90.0 pinned and the dependency test
     - Run `npm install --save-exact phaser@3.90.0` (the version exists on npm, checked). Commit the lockfile. Confirm `package.json` has no `^` or `~` for `phaser` and no other new dependency (no `jsdom`). Confirm `.gitignore` lists `.vitest/` and `fixtures/video/` and not `.kiro/`.
     - Tests added: `tests/hygiene/deps.test.ts` (phaser exactly `3.90.0`, no other dependency beyond the allowed list, no `jsdom`, `.gitignore` entries).
@@ -34,7 +34,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: the hygiene test itself.
     - _Requirements: 25.4, 25.7, 26.13_
 
-  - [~] 1.4 Create the game entry and the dev gating hook
+  - [x] 1.4 Create the game entry and the dev gating hook
     - Replace the empty `#app` page with a module entry `src/main.ts` that only boots a placeholder (no Phaser game yet) and add `src/vite-env.d.ts` for `import.meta.env`. Keep `index.html` free of external links. In `vite.config.ts` keep `index.html` as the only build input; add nothing for `src/dev` unless a build warning appears.
     - Tests added: none new; `npm run typecheck` and `npm run build` pass.
     - _Requirements: 22.1, 25.5, 25.6_

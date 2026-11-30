@@ -314,3 +314,7 @@ Task 1.3, Add the repository hygiene test. Added tests/hygiene/files.test.ts, wh
 ## Entry 78: game-session task 1.3 CI fix
 
 Task 1.3 follow-up after CI failed on commit c0d1e96. The hygiene test matched its own file: line 99 held a literal sample Windows path for the matcher self-test. It passed locally only because the file was still untracked, and the scan reads tracked files only. Changed tests/hygiene/files.test.ts to build that sample from fragments, like the other samples. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 79: game-session task 1.4 game entry
+
+Task 1.4, Create the game entry and the dev gating hook. Added src/main.ts, a placeholder boot that writes Pulari into #app, and the module script tag in index.html; vite.config.ts is unchanged and index.html stays the only build input. As the task text says, the DEV-gated dynamic import and the marker string wait for tasks 9.2 and 9.4, because the dev modules do not exist yet. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed, and the built dist has no dev marker.
