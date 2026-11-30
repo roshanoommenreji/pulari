@@ -51,6 +51,10 @@ export class KeyboardInputSource implements InputSource {
     return out;
   }
 
+  releaseKeys(): void {
+    this.apply(releaseAll(this.state, this.render(), this.now()));
+  }
+
   dispose(): void {
     for (const off of this.unsubscribes) off();
     this.unsubscribes.length = 0;

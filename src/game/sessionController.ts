@@ -37,6 +37,11 @@ export interface SessionControllerOptions {
   readonly visibility: VisibilityHost;
   /** Camera mode is wired in task 7.3. Without this hook the choice is ignored. */
   readonly onChooseCamera?: () => void;
+  /**
+   * The Pose_Source, when camera mode has one attached (task 7.3). Stop calls
+   * its `stop()` once (D58). The real source plugs in here.
+   */
+  readonly poseSource?: { stop(): void };
   /** The session machine's `dispatch`. Injectable so tests can observe the order of calls. */
   readonly dispatch?: (state: SessionState, input: SessionInput, nowMs: number) => SessionState;
 }
@@ -153,6 +158,11 @@ export class SessionController {
       next = { ...next, streak: record };
     }
     this.state = next;
+    // Stop (R27.6, R27.7, D58): leaving a session for the title with the notice set.
+    if (before.phase !== 'title' && next.phase === 'title' && next.stoppedNotice) {
+      this.options.poseSource?.stop();
+      this.options.input.releaseKeys?.();
+    }
   }
 
   private publish(): void {

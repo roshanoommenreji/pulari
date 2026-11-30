@@ -145,6 +145,8 @@ function isSpace(e: KeyLike): boolean {
 /** The session input a non-Space key gives in the current state, if any. */
 function actionFor(e: KeyLike, r: RenderState): SessionInput | undefined {
   const onMove = r.screen === 'move' && r.move !== undefined;
+  // Stop is on every Stop_Screen, never guarded, and the same input as the button (R27.9).
+  if (e.key === 'Escape' || e.key === 'Esc') return r.stopVisible ? { kind: 'stop' } : undefined;
   if (e.key === 'Enter') {
     if (r.screen === 'title') return { kind: 'startSession' };
     if (r.screen === 'notice') return { kind: 'acknowledgeNotice' };

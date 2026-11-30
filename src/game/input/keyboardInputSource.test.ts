@@ -4,6 +4,7 @@ import { createInitialState, dispatch } from '../../session/sessionMachine';
 import type { SessionInput, SessionState } from '../../session/types';
 import type { HostKeyEvent, KeyboardHost } from './keyboardHost';
 import { KeyboardInputSource } from './keyboardInputSource';
+import { uiActionToInput } from '../sessionController';
 
 interface Fake {
   readonly host: KeyboardHost;
@@ -200,6 +201,49 @@ describe('KeyboardInputSource: keys and screens', () => {
     expect(h.fake.listeners()).toBe(4);
     h.source.dispose();
     expect(h.fake.listeners()).toBe(0);
+  });
+});
+
+describe('KeyboardInputSource: Esc stops', () => {
+  it('gives the same input as the Stop button, with preventDefault, on every Stop_Screen', () => {
+    const h = harness();
+    h.send({ kind: 'startSession' });
+    expect(h.render.screen).toBe('notice');
+    expect(h.key('Escape').prevented).toBe(true);
+    expect(h.pump()).toEqual([uiActionToInput('stop', h.render)]);
+    expect(h.render.screen).toBe('title');
+    expect(h.render.stoppedNotice).toBe(true);
+  });
+
+  it('stops from a Move in keyboard mode, even in the first 400 ms, with no streak write', () => {
+    const h = harness();
+    toMove(h, 0);
+    h.key('Escape');
+    expect(h.pump()).toEqual([{ kind: 'stop' }]);
+    expect(h.render.screen).toBe('title');
+  });
+
+  it('ignores Esc key repeat but still prevents the default', () => {
+    const h = harness();
+    toMove(h, 0);
+    expect(h.key('Escape', { repeat: true }).prevented).toBe(true);
+    expect(h.pump()).toEqual([]);
+    expect(h.render.screen).toBe('move');
+  });
+
+  it('does nothing on the title or the dawn screen', () => {
+    const h = harness();
+    expect(h.key('Escape').prevented).toBe(false);
+    expect(h.pump()).toEqual([]);
+    const dawn = { ...h.render, screen: 'dawn' as const, stopVisible: false };
+    const source = new KeyboardInputSource({
+      host: h.fake.host,
+      clock: { nowMs: () => 0 },
+      getRenderState: () => dawn,
+    });
+    h.key('Escape');
+    expect(source.drain()).toEqual([]);
+    source.dispose();
   });
 });
 

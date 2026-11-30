@@ -7,6 +7,8 @@ import type { SessionInput } from '../../session/types';
 export interface InputSource {
   /** Inputs produced since the last call, oldest first. Also advances time-based inputs. */
   drain(): SessionInput[];
+  /** Counts every held key as released. Called by the controller on Stop. */
+  releaseKeys?(): void;
   /** Stops listening and drops anything not yet drained. */
   dispose(): void;
 }

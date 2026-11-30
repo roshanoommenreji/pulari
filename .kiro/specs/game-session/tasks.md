@@ -160,7 +160,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: none new; `npm run build` must pass and the manual run is reported.
     - _Requirements: 1.1, 3.3, 10.16, 19.5, 4.6, 25.5, 27.10_
 
-  - [~] 5.7 Add the Stop control to the keyboard source, the controller and the overlay
+  - [x] 5.7 Add the Stop control to the keyboard source, the controller and the overlay
     - `keyboardInputSource.ts`: Esc produces the `stop` input (key repeat ignored, `preventDefault`). `sessionController.ts`: `dispatchUiAction('stop')` dispatches `stop` to the machine; the controller never calls the Streak_Logic or the streak store on Stop; in camera mode (once 7.3 exists) it also stops the Pose_Source and ignores late camera results, as in design D58. `overlayController.ts` and the stylesheet: draw one "Stop" button when `stopVisible`, in the Skip corner with the Skip button's size, forwarding the `stop` action.
     - Tests added: `sessionController.stop.test.ts` with fakes (Stop after completed Moves leaves the streak store untouched, a fake Pose_Source `stop()` is called once and a late camera-ready or frame changes nothing: the camera part is added to this test in 7.3), additions to `keyboardInputSource.test.ts` (Esc gives `stop`, repeat ignored, same input as the button action).
     - _Requirements: 27.6, 27.7, 27.9, 24.9, 19.8, 26.15_
