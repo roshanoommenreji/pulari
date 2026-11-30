@@ -6,7 +6,9 @@ import type { DateClock, StreakStore } from '../session/streak';
 import type { SessionInput, SessionState } from '../session/types';
 import type { UiAction } from '../session/viewModel';
 import type { MsClock } from './clock';
+import type { DetectorBridge } from './detectorBridge';
 import type { InputSource } from './input/inputSource';
+import type { PoseSource, PoseSourceError } from './poseSource';
 import type { VisibilityHost } from './visibilityHost';
 
 /**
@@ -27,6 +29,32 @@ export interface SceneTarget {
   applyRenderState(state: RenderState): void;
 }
 
+/** The part of the DetectorBridge the controller calls. */
+export type CameraBridge = Pick<
+  DetectorBridge,
+  | 'startFraming'
+  | 'startCalibration'
+  | 'startMoveCalibration'
+  | 'setGentler'
+  | 'setSupportAid'
+  | 'processFrame'
+  | 'tick'
+  | 'reset'
+>;
+
+export interface CameraParts {
+  readonly source: PoseSource;
+  readonly bridge: CameraBridge;
+}
+
+export type CameraFactory = (emit: (input: SessionInput) => void) => CameraParts;
+
+/** What one camera session holds. Replaced or cleared when the camera is left. */
+interface CameraSession {
+  readonly parts: CameraParts | undefined;
+  readonly offs: Array<() => void>;
+}
+
 export interface SessionControllerOptions {
   readonly clock: MsClock;
   readonly dateClock: DateClock;
@@ -35,13 +63,13 @@ export interface SessionControllerOptions {
   readonly overlay: RenderTarget;
   readonly scene: SceneTarget;
   readonly visibility: VisibilityHost;
-  /** Camera mode is wired in task 7.3. Without this hook the choice is ignored. */
-  readonly onChooseCamera?: () => void;
   /**
-   * The Pose_Source, when camera mode has one attached (task 7.3). Stop calls
-   * its `stop()` once (D58). The real source plugs in here.
+   * Builds the camera parts for one camera session: a fresh Pose_Source and a
+   * DetectorBridge whose outputs go to `emit`. Called each time the player
+   * chooses Camera (after the notice). Without it, choosing Camera ends in the
+   * keyboard offer, so the player is never stranded.
    */
-  readonly poseSource?: { stop(): void };
+  readonly camera?: CameraFactory;
   /** The session machine's `dispatch`. Injectable so tests can observe the order of calls. */
   readonly dispatch?: (state: SessionState, input: SessionInput, nowMs: number) => SessionState;
 }
@@ -56,7 +84,7 @@ export function uiActionToInput(action: UiAction, render: RenderState): SessionI
     case 'chooseKeyboard':
       return { kind: 'chooseMode', mode: 'keyboard' };
     case 'chooseCamera':
-      return undefined; // handled by the camera hook
+      return { kind: 'chooseMode', mode: 'camera' };
     case 'ready':
       return { kind: 'moveReady' };
     case 'skip':
@@ -74,12 +102,30 @@ export function uiActionToInput(action: UiAction, render: RenderState): SessionI
   }
 }
 
+/** Phases that need the camera. Breath and dawn use no pose result (R6), so the camera is off there. */
+const CAMERA_PHASES: ReadonlySet<SessionState['phase']> = new Set<SessionState['phase']>([
+  'cameraSetup',
+  'framing',
+  'calibrating',
+  'kalari',
+  'yoga',
+]);
+
+function errorToInput(error: PoseSourceError): SessionInput {
+  return error.kind === 'camera-lost'
+    ? { kind: 'cameraLost' }
+    : { kind: 'cameraFailed', reason: error.kind };
+}
+
 export class SessionController {
   private readonly options: SessionControllerOptions;
   private readonly step: (state: SessionState, input: SessionInput, nowMs: number) => SessionState;
   private state: SessionState;
   private render: RenderState;
   private hiddenAtMs: number | undefined;
+  private session: CameraSession | undefined;
+  /** Camera results waiting for the next update, in arrival order. */
+  private readonly cameraQueue: SessionInput[] = [];
   private readonly subscribers = new Set<(state: RenderState) => void>();
   private readonly unsubscribes: Unsubscribe[];
 
@@ -113,16 +159,17 @@ export class SessionController {
   update(): void {
     const nowMs = this.options.clock.nowMs();
     for (const input of this.options.input.drain()) this.apply(input, nowMs);
+    // Camera results first (frames queued since the last update), then the
+    // detector's own timers, then the machine's tick (D25).
+    this.flushCameraInputs(nowMs);
+    this.session?.parts?.bridge.tick(nowMs);
+    this.flushCameraInputs(nowMs);
     this.apply({ kind: 'tick' }, nowMs);
     this.render = toRenderState(this.state, nowMs);
     this.publish();
   }
 
   dispatchUiAction(action: UiAction): void {
-    if (action === 'chooseCamera') {
-      this.options.onChooseCamera?.();
-      return;
-    }
     const input = uiActionToInput(action, this.render);
     if (input === undefined) return;
     const nowMs = this.options.clock.nowMs();
@@ -134,6 +181,7 @@ export class SessionController {
   dispose(): void {
     for (const off of this.unsubscribes) off();
     this.unsubscribes.length = 0;
+    this.endCamera();
     this.subscribers.clear();
     this.options.input.dispose();
   }
@@ -158,11 +206,99 @@ export class SessionController {
       next = { ...next, streak: record };
     }
     this.state = next;
+    this.syncCamera(before, next);
     // Stop (R27.6, R27.7, D58): leaving a session for the title with the notice set.
     if (before.phase !== 'title' && next.phase === 'title' && next.stoppedNotice) {
-      this.options.poseSource?.stop();
       this.options.input.releaseKeys?.();
     }
+  }
+
+  // ---- camera mode -----------------------------------------------------------
+
+  private flushCameraInputs(nowMs: number): void {
+    while (this.cameraQueue.length > 0) {
+      const input = this.cameraQueue.shift();
+      if (input !== undefined) this.apply(input, nowMs);
+    }
+  }
+
+  /**
+   * Starts, drives and ends the camera session from the state change a
+   * dispatch made. The machine decides; this only follows it.
+   */
+  private syncCamera(before: SessionState, next: SessionState): void {
+    const wanted = next.mode === 'camera' && CAMERA_PHASES.has(next.phase);
+    if (!wanted) {
+      this.endCamera();
+      return;
+    }
+    if (this.session === undefined && next.phase === 'cameraSetup' && before.phase !== 'cameraSetup') {
+      this.startCamera();
+    }
+    const bridge = this.session?.parts?.bridge;
+    if (bridge === undefined) return;
+    if (next.phase === 'framing' && before.phase !== 'framing') bridge.startFraming();
+    if (
+      next.phase === 'calibrating' &&
+      (before.phase !== 'calibrating' ||
+        (before.calibrationRetryAtMs !== undefined && next.calibrationRetryAtMs === undefined))
+    ) {
+      bridge.startCalibration();
+    }
+    const move = next.activeMove;
+    if (move?.subState === 'recalibrating' && before.activeMove?.subState !== 'recalibrating') {
+      bridge.startMoveCalibration(move.moveId);
+    }
+    if (next.gentler !== before.gentler) bridge.setGentler(next.gentler);
+    if (next.supportAid !== before.supportAid) bridge.setSupportAid(next.supportAid);
+  }
+
+  private startCamera(): void {
+    const offs: Array<() => void> = [];
+    if (this.options.camera === undefined) {
+      // No camera is wired: end in the keyboard offer.
+      this.session = { parts: undefined, offs };
+      this.cameraQueue.push({ kind: 'cameraFailed', reason: 'model-load-failed' });
+      return;
+    }
+    const emit = (input: SessionInput): void => {
+      if (this.session === session) this.cameraQueue.push(input);
+    };
+    const parts = this.options.camera(emit);
+    const session: CameraSession = { parts, offs };
+    this.session = session;
+    offs.push(
+      parts.source.onFrame((frame) => {
+        if (this.session === session) parts.bridge.processFrame(frame);
+      }),
+      parts.source.onError((error) => {
+        if (this.session === session) this.cameraQueue.push(errorToInput(error));
+      }),
+    );
+    parts.source.start().then(
+      () => {
+        if (this.session === session) this.cameraQueue.push({ kind: 'cameraReady' });
+      },
+      () => {
+        if (this.session === session) {
+          this.cameraQueue.push({ kind: 'cameraFailed', reason: 'model-load-failed' });
+        }
+      },
+    );
+  }
+
+  /**
+   * Leaves camera mode: callbacks off, source stopped once, bridge reset, and
+   * anything it still had queued dropped (D58). Safe to call again.
+   */
+  private endCamera(): void {
+    const session = this.session;
+    if (session === undefined) return;
+    this.session = undefined;
+    for (const off of session.offs) off();
+    this.cameraQueue.length = 0;
+    session.parts?.source.stop();
+    session.parts?.bridge.reset();
   }
 
   private publish(): void {

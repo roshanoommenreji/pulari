@@ -7,7 +7,7 @@ import { SessionController } from './sessionController';
 function setup() {
   let now = 1000;
   const writes: string[] = [];
-  const calls = { poseStop: 0, release: 0 };
+  const calls = { release: 0 };
   const store: StreakStore = { read: () => null, write: (v) => void writes.push(v) };
   const input: InputSource = {
     drain: () => [],
@@ -24,11 +24,6 @@ function setup() {
     overlay: { render: () => undefined },
     scene: { applyRenderState: () => undefined },
     visibility: { onHidden: () => () => undefined, onVisible: () => () => undefined },
-    poseSource: {
-      stop: () => {
-        calls.poseStop += 1;
-      },
-    },
   });
   const act = (a: UiAction): void => {
     now += 500;
@@ -49,16 +44,14 @@ describe('SessionController: Stop', () => {
     expect(controller.renderState.screen).toBe('title');
     expect(controller.renderState.stoppedNotice).toBe(true);
     expect(writes).toEqual([]);
-    expect(calls.poseStop).toBe(1);
     expect(calls.release).toBe(1);
   });
 
-  it('stops the pose source once even when Stop is doubled, and not on Continue', () => {
-    const { controller, calls, act } = setup();
+  it('ignores a doubled Stop, and Continue does not set the Stop notice', () => {
+    const { controller, act } = setup();
     act('begin');
     act('stop');
     act('stop');
-    expect(calls.poseStop).toBe(1);
 
     const other = setup();
     other.act('begin');
@@ -71,14 +64,12 @@ describe('SessionController: Stop', () => {
     expect(other.controller.renderState.screen).toBe('dawn');
     other.act('continue');
     expect(other.controller.renderState.screen).toBe('title');
-    expect(other.calls.poseStop).toBe(0);
     expect(controller.renderState.screen).toBe('title');
   });
 
   it('does nothing on the title', () => {
-    const { controller, calls, act } = setup();
+    const { controller, act } = setup();
     act('stop');
     expect(controller.renderState.stoppedNotice).toBe(false);
-    expect(calls.poseStop).toBe(0);
   });
 });

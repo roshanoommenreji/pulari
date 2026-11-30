@@ -156,28 +156,19 @@ describe('SessionController', () => {
     expect(h.controller.renderState.stoppedNotice).toBe(true);
   });
 
-  it('calls the camera hook for chooseCamera and dispatches nothing', () => {
-    let calls = 0;
-    const log: string[] = [];
-    const controller = new SessionController({
-      clock: { nowMs: () => 1 },
-      dateClock: { now: () => new Date(2026, 9, 31) },
-      store: { read: () => null, write: () => undefined },
-      input: { drain: () => [], dispose: () => undefined },
-      overlay: { render: () => undefined },
-      scene: { applyRenderState: () => undefined },
-      visibility: { onHidden: () => () => undefined, onVisible: () => () => undefined },
-      onChooseCamera: () => {
-        calls++;
-      },
-      dispatch(state, i) {
-        log.push(i.kind);
-        return state;
-      },
-    });
-    controller.dispatchUiAction('chooseCamera');
-    expect(calls).toBe(1);
-    expect(log).toEqual([]);
+  it('without a camera factory, chooseCamera ends in the keyboard offer', () => {
+    const h = harness();
+    for (const a of ['begin', 'acknowledge'] as const) {
+      h.advance(500);
+      h.controller.dispatchUiAction(a);
+    }
+    h.advance(500);
+    h.controller.dispatchUiAction('chooseCamera');
+    expect(h.controller.renderState.screen).toBe('cameraSetup');
+    h.controller.update();
+    h.controller.update();
+    expect(h.controller.renderState.screen).toBe('modeChoice');
+    expect(h.controller.renderState.offerKeyboard).toBeDefined();
   });
 
   it('shifts pending deadlines by the hidden time when the page returns', () => {

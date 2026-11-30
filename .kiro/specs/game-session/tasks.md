@@ -168,7 +168,7 @@ Test file convention: each property test lives in its own file `tests/properties
 - [x] 6. Checkpoint - keyboard slice playable end to end
   - Ensure all tests pass, ask the user if questions arise. Report the manual keyboard run (title to dawn, streak shown, Skip and Gentler work, nothing in the network panel but own files).
 
-- [ ] 7. Phase 4: Camera bridge
+- [x] 7. Phase 4: Camera bridge
   - [x] 7.1 Implement the PoseSource interface and CameraPoseSource
     - `src/game/poseSource.ts` (interface) and `cameraPoseSource.ts` wrapping `createPoseAdapter()` from `src/pose/poseAdapter.ts` (unchanged): `start`, `stop`, `onFrame`, `onError`; reports `camera-denied`, `model-load-failed`; reports camera lost when the video track ends (listening on the exposed stream).
     - Tests added: `cameraPoseSource.test.ts` with a fake adapter and fake stream (start and stop, errors passed on, track `ended` reported as camera lost, `stop` is safe twice).
@@ -181,7 +181,7 @@ Test file convention: each property test lives in its own file `tests/properties
 
     Spec fix: the earlier text said hold-broken produces no session input; the design table (task 3.9) maps it to `holdBroken {side?}`, and the design wins.
 
-  - [~] 7.3 Implement the camera flow in the SessionController
+  - [x] 7.3 Implement the camera flow in the SessionController
     - Camera setup lifecycle (request only after the notice), framing (body in view = one frame and no Gating_Guidance), initial calibration, per-move recalibration with the exact call order (`startCalibration` for every Move including the first; `setActiveMove` or `startHold` only after the result or the third failure; `detector.tick(now)` every update with the same clock), `startHold` with explicit `targetMs`, `supportAid`, restart with the remaining time on Gentler or Support_Aid change, camera loss handling, source stopped on leaving camera mode, Breath uses no pose result.
     - Tests added: `sessionController.camera.test.ts` with a fake detector and fake pose source (call order, nothing counted while calibrating, no `setActiveMove` during recalibration, fallback after three failures with the soft hint, `targetMs` 10000 and 5000, remaining-time restart, camera loss at each sub-step, permission denied and model load failure give the keyboard offer without the file name, source stopped; and Stop in camera mode and during a pending camera start calls `stop()` on the fake source once and ignores late results, added to `sessionController.stop.test.ts`).
     - _Requirements: 27.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 5.1, 5.3, 5.4, 8.2, 8.6, 8.10, 8.14, 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.8, 17.3, 26.8_

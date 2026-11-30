@@ -369,7 +369,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 
 1. WHEN the Breath phase starts, THE Session_Machine SHALL set the breath deadline to 60000 ms later. [unit]
 2. WHILE the Breath phase runs, THE View_Model_Function SHALL show the remaining time in whole seconds and a progress fraction. [unit]
-3. WHILE the Breath phase runs, THE Session_Controller SHALL use no pose detection result to advance or gate it. [unit]
+3. WHEN the Breath phase starts in Camera_Mode, THE Session_Controller SHALL stop the camera and the Pose_Source, because Breath uses no pose data. WHILE the Breath phase runs, THE Session_Controller SHALL use no pose detection result to advance or gate it. THE camera SHALL stay off for the dawn screen, and a later session SHALL start it again only when the player chooses Camera. [unit]
 4. WHEN the breath deadline passes, THE Session_Machine SHALL enter the dawn screen. [unit]
 5. WHEN the player presses Skip during the Breath phase, THE Session_Machine SHALL enter the dawn screen and credit the Breath Weight. [unit]
 6. THE Scene SHALL show an animated lamp during the Breath phase. [manual]
@@ -591,7 +591,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 14 | Detector guidance and hints | 14.1 to 14.11 | — | — | — |
 | 15 | Progress and the sun | 15.1 to 15.4 | 15.5 (P2) | — | 15.6 |
 | 16 | Story and ghosts | 16.1 to 16.4, 16.7 | — | — | 16.5, 16.6 |
-| 17 | Breath phase | 17.1 to 17.5, 17.7 | — | — | 17.6 |
+| 17 | Breath phase | 17.1 to 17.5, 17.7 (17.3: `src/game/sessionController.camera.test.ts`, 'camera is off at Breath') | — | — | 17.6 |
 | 18 | Dawn and streak | 18.1 to 18.10, 18.12 to 18.15 | 18.11 (P4) | — | — |
 | 19 | Keyboard mode | 19.1 to 19.3, 19.5 to 19.10 | (P6, optional, covered by 19.4) | — | — |
 | 20 | Dev-only fixture capture | 20.1 to 20.11, 20.14 to 20.16 | 20.12 (P7, optional) | — | 20.13 |
