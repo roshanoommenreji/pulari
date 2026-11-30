@@ -144,7 +144,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `sessionController.test.ts` with fakes (update order, `shiftTime` after hidden, streak recorded once and shown from memory when the write fails, keyboard session runs from title to dawn with a fake clock, Skip works at every step, the controller never uses Phaser time).
     - _Requirements: 10.20, 10.22, 18.2, 18.12, 18.13, 18.15, 19.5, 23.6, 26.12_
 
-  - [~] 5.4 Implement the overlay layer and the theme
+  - [x] 5.4 Implement the overlay layer and the theme
     - `src/ui/theme.ts` (pure palette data), `src/ui/overlayController.ts` (copies the view model into HTML elements, real `button` elements, `aria-live` region, forwards clicks and keys), and the stylesheet with `clamp(40px, 6vh, 96px)` headlines, `clamp(22px, 3.2vh, 48px)` body text, system font stack, single centred column, buttons in a fixed corner. No Phaser, `src/game`, `src/pose` or `src/detector` imports.
     - Tests added: `src/ui/theme.test.ts` (contrast of every text and background pair is at least 7:1).
     - _Requirements: 1.5, 23.5, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 25.6, 26.9_
