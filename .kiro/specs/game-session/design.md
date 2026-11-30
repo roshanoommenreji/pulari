@@ -4,11 +4,13 @@
 
 Game_Session is the playable Pulari routine, end to end: title, safety and privacy notice, mode choice (Camera or Keyboard), camera setup and calibration, the three phases (Kalari, Yoga, Breath), and the dawn screen with the streak. It wraps the existing `src/detector/` (which only counts reps and holds) with a game layer that owns the routine, the targets, the sides, the order of moves and the story. Keyboard mode plays the identical routine without a camera, so the game is fully playable without pose tracking. Seated mode is out of scope for this spec. Art and sound are placeholders, structured so a later spec (`haunted-ui-and-audio`) can swap them in without touching session logic.
 
-Three new top-level areas are added:
+The game is **hands-free in camera mode**. The player stands about 2 m from the screen and cannot click between moves, so every step after the camera starts advances by itself on a visible countdown: the intro card (8 s), the get-ready step, calibration retries, and the skip offer ("Moving on in 10 s"). Buttons and keys (Enter, S, G, C) always work as well, for someone near the keyboard. Only the screens before the camera starts (title, notice, mode choice) and the dawn screen's Continue need a click, because the player is at the device before the session and the session is over at dawn.
 
-- `src/session/` — pure TypeScript. The routine, the state machine, progress, story state shape and streak logic. No DOM, Phaser, MediaPipe or detector-event types beyond what is declared in `src/detector`'s public `types.ts`.
-- `src/game/` — Phaser 3.90.0 scenes that render the sun, ghosts, lamp and tharavad placeholder, and forward player input/detector events into `src/session/`.
-- `src/ui/` — HTML overlays for the notice, mode choice, intro cards, hints and buttons, for accessibility and large readable text.
+Four areas are added:
+
+- `src/session/` — pure TypeScript. The routine, the state machine and its deadlines, progress, story state shape, streak logic, all player-facing texts, the `RenderState` type and its producer, and the overlay view-model function. No DOM, Phaser, MediaPipe or detector classes (detector *types* only).
+- `src/game/` — Phaser 3.90.0 scenes that render the sun, ghosts, lamp and tharavad placeholder, plus the `SessionController` that forwards input and detector events into `src/session/`.
+- `src/ui/` — a thin DOM layer: it applies the view model to HTML overlays (accessible, large text) and forwards clicks and keys. It holds no decisions.
 - `src/dev/` — dev-only (`import.meta.env.DEV`) fixture capture and fixture-replay pose source, excluded from the production bundle.
 
 ## Architecture
@@ -16,23 +18,23 @@ Three new top-level areas are added:
 ```mermaid
 graph TD
     subgraph "src/session (pure)"
-        SM[SessionMachine]
-        RD[Routine data]
+        SM[SessionMachine + tick deadlines]
+        RD[Routine data + targets]
         PG[Progress function]
         ST[Story state]
-        SK[Streak store logic]
+        SK[Streak logic]
+        TX[Texts]
+        RS[RenderState type + toRenderState]
+        VM[toViewModel]
     end
     subgraph "src/game (Phaser)"
         SC[PulariScene]
         SunV[Sun / Ghost / Lamp views]
         SCtl[SessionController]
     end
-    subgraph "src/ui (HTML overlays)"
-        Notice[Safety & privacy notice]
-        ModeChoice[Mode choice]
-        IntroCard[Intro card]
-        Hint[Hint banner]
-        Buttons[Skip / gentler / chair-wall buttons]
+    subgraph "src/ui (thin DOM layer)"
+        OC[overlayController: applies view model, forwards clicks and keys]
+        Th[theme: palette]
     end
     subgraph "src/pose (existing)"
         Cam[createPoseAdapter]
@@ -46,50 +48,82 @@ graph TD
     end
 
     SCtl --> SM
+    SCtl --> RS
     SCtl --> MD
     SCtl --> Cam
     SCtl -. DEV only .-> Cap
     SCtl -. DEV only .-> Rep
     SC --> SCtl
     SC --> SunV
-    Notice --> SCtl
-    ModeChoice --> SCtl
-    IntroCard --> SCtl
-    Hint --> SCtl
-    Buttons --> SCtl
+    OC --> VM
+    OC --> SCtl
     SM --> RD
     SM --> PG
     SM --> ST
     SM --> SK
+    VM --> TX
+    RS --> SM
 ```
+
+### Module layout (`src/session/`)
+
+| File | Content |
+|---|---|
+| `types.ts` | `SessionState`, `ActiveMoveState`, `SessionInput` |
+| `constants.ts` | timer constants (below), hold grace constants mirrored from the detector config |
+| `routine.ts` | frozen routine table, `targetsFor(move, gentler)`, `TOTAL_WEIGHT` |
+| `sessionMachine.ts` | `SessionMachine.dispatch(input, nowMs)` |
+| `progress.ts` | `sunProgress` |
+| `calibrationPolicy.ts` | `shouldOfferKeyboard(failCount)` |
+| `streak.ts` | `recordSessionFinished`, `parseStreakRecord`, `localDateString` |
+| `texts.ts` | every player-facing string: notice, mode choice, intro cards, hints, offers, dawn |
+| `renderState.ts` | the `RenderState` type and the pure `toRenderState(state, nowMs)` |
+| `viewModel.ts` | the pure `toViewModel(render)`; no DOM imports |
 
 ### Dependency rules
 
 | Folder | May import from | Must not import |
 |---|---|---|
-| `src/session/` | `src/detector` (types only: `MoveId`, `Side`, `GuidanceKind`, `HoldStartOptions['supportAid']` shape) | DOM, Phaser, MediaPipe, `src/game`, `src/ui`, `src/pose`, `src/dev` |
-| `src/game/` | `src/session`, `src/pose`, `src/detector`, Phaser | — (may import anything except `src/dev` outside a DEV guard) |
-| `src/ui/` | `src/session` (types/state only), DOM | Phaser, MediaPipe |
+| `src/session/` | `src/detector` (`import type` only: `MoveId`, `Side`, `GuidanceKind`, `HoldStartOptions`) | DOM, Phaser, MediaPipe, value imports from `src/detector`, `src/game`, `src/ui`, `src/pose`, `src/dev` |
+| `src/game/` | `src/session`, `src/pose`, `src/detector`, Phaser | `src/dev` outside a DEV guard |
+| `src/ui/` | `src/session` (types, `toViewModel`), DOM | Phaser, MediaPipe, `src/game`, `src/pose`, `src/detector`, `src/dev` |
 | `src/pose/` | (existing, unchanged) | — |
 | `src/dev/` | `src/session`, `src/game`, `src/detector`, `src/pose` | must only be reachable behind `import.meta.env.DEV` |
 
-`src/session` importing detector *types* (not the detector class) keeps the session core free of MediaPipe/Phaser/DOM while still sharing `MoveId`/`Side`/`GuidanceKind` vocabulary with the detector bridge, avoiding duplicate type definitions that could drift. This mirrors how `src/detector/fixture.ts` reuses its own `types.ts`.
+`RenderState` is a pure type in `src/session/renderState.ts`. `src/game` and `src/ui` both import it from `src/session`; neither imports it from the other. `toRenderState(state: SessionState, nowMs: number): RenderState` is pure and lives next to the type, so producing it from `SessionState` needs no DOM or Phaser. The overlay view-model function `toViewModel` is also in `src/session` (not `src/ui`), because the ESLint boundary for `src/session` already forbids the DOM, and that places every text and every countdown rule under the same purity guarantee and unit tests. `src/ui` stays a thin layer that copies the view model into DOM nodes.
 
-**ESLint boundary** (new block in `eslint.config.js`, same shape as the existing `src/detector/**/*.ts` block):
+`src/session` importing detector *types* (never the detector class) keeps the session core free of MediaPipe, Phaser and the DOM while sharing the `MoveId`/`Side`/`GuidanceKind` vocabulary, so those types cannot drift. This mirrors how `src/detector/fixture.ts` reuses its own `types.ts`.
+
+**ESLint boundary** (new blocks in `eslint.config.js`, same shape as the existing `src/detector/**/*.ts` block):
 
 ```pascal
 FILES "src/session/**/*.ts":
-  no-restricted-imports:
+  no-restricted-imports (base rule):
     paths: ["phaser"]
     patterns:
       group: ["phaser/*", "@mediapipe/*", "**/pose", "**/pose/**", "**/game", "**/game/**",
                "**/ui", "**/ui/**", "**/dev", "**/dev/**",
                "src/pose", "src/pose/**", "src/game", "src/game/**",
                "src/ui", "src/ui/**", "src/dev", "src/dev/**"]
+  @typescript-eslint/no-restricted-imports:
+    patterns: [{ group: ["**/detector", "**/detector/**", "src/detector", "src/detector/**"],
+                 allowTypeImports: true }]     // value imports from the detector are errors
   no-restricted-globals: [same DOM/network/storage list as src/detector/]
+
+FILES "src/game/**/*.ts":
+  no-restricted-imports:
+    patterns: group: ["**/dev", "**/dev/**"]      // static import of src/dev is an error; dynamic import() is not covered and is allowed
+
+FILES "src/ui/**/*.ts":
+  no-restricted-imports:
+    paths: ["phaser"]
+    patterns: group: ["phaser/*", "@mediapipe/*", "**/game", "**/game/**", "**/pose", "**/pose/**",
+                      "**/detector", "**/detector/**", "**/dev", "**/dev/**"]
 ```
 
-`src/session` gets the same global restrictions as `src/detector` (no `localStorage`, `document`, `fetch`, …) because the streak logic must accept an **injected** storage object, not reach for `localStorage` directly — this is what makes the streak date logic unit-testable and keeps `src/session` pure.
+The `allowTypeImports` option of `@typescript-eslint/no-restricted-imports` was checked against the typescript-eslint documentation through Context7. The index had no page for the pinned 8.73.0, so the current docs were served; the option is set per path or pattern. The first implementation task confirms it against 8.73.0 by adding a failing import and checking that lint rejects it.
+
+`src/session` gets the same global restrictions as `src/detector` (no `localStorage`, `document`, `fetch`, ...) because the streak logic accepts an **injected** storage object instead of reaching for `localStorage`; this keeps the streak date logic unit-testable and the folder pure.
 
 ### Production exclusion of `src/dev`
 
@@ -99,14 +133,15 @@ FILES "src/session/**/*.ts":
     module ← AWAIT dynamic_import("../dev/captureBridge")
     module.installDevTools(controller)
   ```
-- Because `import.meta.env.DEV` is statically replaced by Vite and is `false` in a production build, the dynamic `import()` call is dead code and Rollup's tree-shaking removes the import and the `src/dev` chunk entirely (confirmed against the pinned Vite 8.3.8 docs: `import.meta.env.DEV` usage is tree-shaken in production builds).
-- **Build test** (`tests/build/no-dev-code.test.ts`, run after `vite build`): greps every file under `dist/` for the literal marker string `"__PULARI_DEV_MARKER__"`, which is emitted only by a top-level comment in every file under `src/dev/`. The test asserts the marker is absent from `dist/`. This catches a future accidental static import even though tree-shaking is the primary guarantee.
+- `import.meta.env.DEV` is statically replaced by Vite and is `false` in a production build, so the dynamic `import()` is dead code and Rollup tree-shaking removes the import and the `src/dev` chunk (checked against the pinned Vite 8.3.8 docs: `import.meta.env.DEV` usage is tree-shaken in production builds).
+- **Build test** (`tests/build/no-dev-code.test.ts`): runs Vite's JS `build()` itself into a temporary folder under `.vitest/` (`build.copyPublicDir: false`, so the large MediaPipe files are not copied), then greps every emitted file for the literal marker string `"__PULARI_DEV_MARKER__"` and asserts it is absent. It does not need `dist/`, so the workflow order (test, typecheck, lint, build) does not matter (D49). **The marker is a string literal that `installDevTools` in `captureBridge.ts` uses at run time (for example in a `console.debug` call).** A top-level comment, which the earlier draft used, is removed by the minifier and would make the test pass even when dev code was bundled. Every other file under `src/dev/` also carries a marker comment, for readers. A **positive control** builds a second temporary bundle whose entry statically imports `captureBridge.ts` and asserts that the marker is present, which proves the test can fail. A static import is also stopped earlier by an ESLint block on `src/game/**` (static `import` of `src/dev` is an error; dynamic `import()` is allowed).
+- **Boundary test** (`tests/lint/boundaries.test.ts`): uses the ESLint Node API `lintText` with a `filePath` inside each folder to check that the forbidden imports and globals give errors and the allowed `import type` gives none (D50).
 
 ## Components and Interfaces
 
 ### `SessionMachine` (`src/session/sessionMachine.ts`)
 
-**Purpose**: The pure state machine described in "Session State Machine" below, plus its per-move and calibration sub-machines. Holds no timers of its own; the caller drives it with explicit inputs and a `now` timestamp.
+**Purpose**: The pure state machine described under "Session State Machine", with the per-move and calibration sub-machines. It holds no real timers. Every timed step is a **deadline timestamp stored in `SessionState`**, and the caller advances time by dispatching `{kind: 'tick'}` with the current `nowMs`. A tick that passes a deadline performs the transition. This makes every countdown unit-testable with plain numbers.
 
 ```pascal
 INTERFACE SessionMachine
@@ -116,49 +151,59 @@ END INTERFACE
 ```
 
 **Responsibilities**:
-- Owns routine position, per-move sub-state, `completedOrSkippedWeight`, and `failCount`.
-- Computes `RenderState.story` (via `sunProgress` and the ghost mapping) after every `dispatch`.
+- Owns routine position, per-move sub-state, the session flags `gentler` and `supportAid`, `completedOrSkippedWeight`, and `failCount`.
+- Evaluates deadlines on `tick`: intro auto-advance, get-ready, calibration retry delay, no-progress offer, auto-skip, breath end.
 - Never touches the DOM, Phaser, MediaPipe, `localStorage` or the detector.
 
 ### `SessionController` (`src/game/sessionController.ts`)
 
-**Purpose**: The only component that owns a `MoveDetector`, a `PoseSource`, and an `InputSource`. Bridges detector/keyboard events into `SessionInput`s for `SessionMachine`, and publishes `RenderState` to the scene and the overlays.
+**Purpose**: The only component that owns a `MoveDetector`, a `PoseSource`, and an `InputSource`. Bridges detector/keyboard events into `SessionInput`s for `SessionMachine`, and publishes `RenderState` to the scene and the overlay layer.
 
 ```pascal
 INTERFACE SessionController
   start(mode: 'camera' | 'keyboard'): Promise<void>
-  update(nowMs: number): void       // called once per Phaser scene update(); ticks the detector and timers
-  dispatchUiAction(action: 'skip' | 'gentler' | 'supportAid' | 'ready' | 'continue'): void
+  update(): void                    // called once per Phaser scene update(); reads the injected Clock, ticks the detector, dispatches {kind:'tick'}
+  dispatchUiAction(action: UiAction): void
   readonly renderState: RenderState
   onRenderStateChanged(cb: (state: RenderState) => void): Unsubscribe
 END INTERFACE
+
+TYPE UiAction = 'acknowledge' | 'chooseCamera' | 'chooseKeyboard' | 'ready' | 'skip'
+              | 'gentler' | 'toggleSupportAid' | 'continue'
 ```
 
 **Responsibilities**:
 - Instantiates `CameraPoseSource`/`FixtureReplayPoseSource` (dev-only) or `KeyboardInputSource` depending on mode.
 - Maps `DetectorEvent` → `SessionInput` (table under "Detector Bridge").
-- Calls `detector.tick(now)` every `update()`.
+- **One clock.** The controller reads a single injected `Clock` backed by `performance.now()`. The pose adapter stamps frames with `performance.now()` (`src/pose/poseAdapter.ts`), so the detector, `detector.tick(now)` and the machine's `tick` all share that timeline. The Phaser `update(time, delta)` argument is not used for timing. (Phaser 3.90.0 calls `Scene.update` after `create`, every step; confirmed through Context7. Its `time` is the loop timestamp, which this design deliberately ignores so that a mismatch between clocks cannot break the detector's strictly increasing timestamps.)
 - Reads/writes the streak via an injected `StreakStore`/`Clock`.
 
 ### `PulariScene` (`src/game/pulariScene.ts`)
 
-**Purpose**: The single Phaser `Scene`. Draws `story` (sun, ghosts, lamp, tharavad placeholder) from `RenderState` using the asset manifest and placeholder-drawing module. Forwards no logic decisions — it only reads `RenderState` and draws.
+**Purpose**: The single Phaser `Scene`. Draws `story` (sun, ghosts, lamp, tharavad placeholder) from `RenderState` using the asset manifest and placeholder-drawing module. It makes no logic decisions.
 
 ```pascal
 INTERFACE PulariSceneLike
   applyRenderState(state: RenderState): void
-  update(time: number, delta: number): void   // Phaser lifecycle hook; calls controller.update(time)
+  update(time: number, delta: number): void   // Phaser lifecycle hook; calls controller.update()
 END INTERFACE
+```
+
+### `toRenderState` and `toViewModel` (`src/session/`)
+
+```pascal
+FUNCTION toRenderState(state: SessionState, nowMs: number): RenderState   // pure
+FUNCTION toViewModel(render: RenderState): OverlayViewModel               // pure, no DOM
 ```
 
 ### `overlayController` (`src/ui/overlayController.ts`)
 
-**Purpose**: Shows/hides the six HTML overlay screens (Notice, ModeChoice, IntroCard, HintBanner, MoveHud, Dawn) based on `RenderState.phase`/`activeMove`/`hint`, and forwards button clicks to `SessionController.dispatchUiAction`.
+**Purpose**: The thin DOM layer. It calls `toViewModel(render)`, then writes the result into the overlay elements (show/hide the visible screen, set text, create buttons, set the countdown label, set the `aria-live` text). It forwards button clicks and key presses to `SessionController.dispatchUiAction`. It makes no decisions and is not unit-tested; correctness of what is shown lives in `toViewModel`. It is checked by hand in a browser.
 
 ```pascal
 INTERFACE OverlayController
   render(state: RenderState): void
-  onAction(cb: (action: 'skip' | 'gentler' | 'supportAid' | 'ready' | 'continue') => void): Unsubscribe
+  onAction(cb: (action: UiAction) => void): Unsubscribe
 END INTERFACE
 ```
 
@@ -167,48 +212,83 @@ END INTERFACE
 ```mermaid
 stateDiagram-v2
     [*] --> Title
-    Title --> Notice : start
-    Notice --> ModeChoice : acknowledged
+    Title --> Notice : start (click or Enter)
+    Notice --> ModeChoice : acknowledged (click or Enter)
     ModeChoice --> CameraSetup : chose Camera
     ModeChoice --> RoutineKalari : chose Keyboard
     CameraSetup --> Framing : camera granted
     CameraSetup --> ModeChoice : camera denied/failed (offer keyboard)
-    Framing --> Calibrating : body in view
-    Calibrating --> RoutineKalari : calibration-complete
-    Calibrating --> Calibrating : calibration-failed (fail count < 3)
-    Calibrating --> ModeChoice : calibration-failed (fail count = 3, offer keyboard)
+    Framing --> Calibrating : body in view (automatic)
+    Calibrating --> RoutineKalari : calibration-complete (automatic)
+    Calibrating --> Calibrating : calibration-failed, fail count < 3 (automatic retry after 3 s)
+    Calibrating --> ModeChoice : calibration-failed, fail count = 3 (offer keyboard)
     RoutineKalari --> RoutineYoga : all Kalari moves done/skipped
     RoutineYoga --> Breath : all Yoga moves done/skipped
-    Breath --> Dawn : breath timer elapsed
-    Dawn --> Title : continue
+    Breath --> Dawn : breath timer elapsed, or Skip
+    Dawn --> Title : continue (click or Enter)
 ```
+
+### Hands-free timers
+
+All constants live in `src/session/constants.ts`.
+
+| Timer | Constant | Runs while | Paused by gating guidance? | Ends by |
+|---|---|---|---|---|
+| Intro auto-advance | `INTRO_AUTO_MS = 8000` | the move's intro card is shown | No (see decision below) | → get-ready (camera) or → playing (keyboard); or the player presses "I'm ready" / Enter first |
+| Get ready | `GET_READY_MS = 2500` | camera mode, between intro and recalibration | No | → recalibrating |
+| Initial calibration retry delay | `CALIBRATION_RETRY_MS = 3000` | after a failed initial calibration, `failCount < 3` | No | → calibrating again |
+| No-progress offer | `NO_PROGRESS_MS = 45000` | `playing`, no progress since the move started or last progressed | **Yes**: the deadline moves later by the gated duration | → offer |
+| Auto-skip | `AUTO_SKIP_MS = 10000` | the offer is shown | **Cancelled**, not paused | → move done as skipped |
+| Breath | `BREATH_MS = 60000` | breath phase | No | → dawn |
+
+**Decisions** (each is also recorded under Assumptions):
+
+- **Same timers in both modes.** Keyboard mode uses the same intro auto-advance and the same 45 s / 10 s skip rule. The button, Enter, S, G and C always work, in both modes. One rule set means one set of tests, and a keyboard player who stalls is moved on gently, the same as a camera player. Keyboard mode only skips the camera steps (get-ready and recalibration).
+- **The intro countdown does not pause when the body is out of view.** The card is shown while the player is still walking into position, and the next step (`recalibrating`) already waits for a still, framed body and shows the framing hints. Pausing the card would let a player who is out of view stall the flow with nobody able to click.
+- **The "Moving on in 10 s" countdown is cancelled by any progress event** (a counted rep, a hold-progress event, a hold-complete, a side completing), **by a gating guidance starting**, and by the player choosing Gentler. On cancel, the 45 s timer restarts from that moment. The countdown does not pause: a gating guidance means the problem is framing, not difficulty, so the offer is withdrawn and the hint is shown instead.
+- **Auto-skip never penalises.** It uses the same transition as the Skip button: the move's remaining sun weight is credited, no text blames the player, the streak is unaffected, and the detector is not told anything.
+- **Input guard (analysis D2).** `INPUT_GUARD_MS = 400` in `constants.ts`. After a screen or Move change the machine ignores `startSession`, `acknowledgeNotice`, `moveReady`, `skip` and `continueToTitle` for 400 ms, so a key repeat, or a key plus a button click, acts once and cannot skip the next Move. The Property 1 and 2 generators advance the fake clock by at least 400 ms between player inputs.
+- **Invalid inputs are ignored (D1).** `dispatch` returns the same state for an input that does not apply to the current state (for example `moveReady` while playing, or a second `holdDone` for a finished side).
+- **Deadlines (D14).** Every new deadline is computed from the `nowMs` of the input that starts the step, never from the old deadline, and one `tick` takes at most one timed transition. A long gap between ticks cannot cascade through several steps.
+- **Hidden page (D27).** The controller listens for `visibilitychange`. On return it dispatches `{kind: 'shiftTime', byMs}` with the hidden duration, and the machine moves every pending deadline (intro, get-ready, calibration retry, no-progress, auto-skip, breath) later by that amount. The detector's own grace timers are not shifted: a hold that was running simply breaks, as it would for any gap.
+- **Update order (D25).** On each `update()` the controller first processes the pose frames and detector events, then calls `detector.tick(now)`, then dispatches `{kind: 'tick'}`. A progress event and a deadline in the same frame are resolved in the player's favour.
+- **Date clock versus millisecond clock (D54).** The streak logic uses `DateClock = { now(): Date }`. The controller uses `MsClock = { nowMs(): number }` backed by `performance.now()`. (The earlier draft called both `Clock`.)
 
 ### Per-move sub-machine (used for every move in Kalari and Yoga)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Intro
-    Intro --> GetReady : player ready
-    GetReady --> Recalibrating : countdown elapsed (2-3s)
-    Recalibrating --> Playing : recalibration succeeded
-    Recalibrating --> Playing : recalibration failed (see Open Issue O1)
-    Playing --> Playing : rep/hold progress input
+    Intro --> GetReady : ready pressed, or 8 s elapsed (camera)
+    Intro --> Playing : ready pressed, or 8 s elapsed (keyboard)
+    GetReady --> Recalibrating : countdown elapsed (2.5 s)
+    Recalibrating --> Recalibrating : failed, attempt < 3 (silent retry)
+    Recalibrating --> Playing : succeeded
+    Recalibrating --> Playing : 3 attempts failed (previous profile, soft hint)
+    Playing --> Playing : rep/hold progress
     Playing --> Done : target reached
-    Playing --> Done : Skip pressed
-    Playing --> Hinted : detector guidance / no-progress 45s
-    Hinted --> Playing : guidance cleared / player acts
-    Hinted --> Done : Skip pressed
+    Playing --> Done : Skip (button or S)
+    Playing --> Hinted : gating guidance
+    Playing --> Offer : 45 s without progress
+    Hinted --> Playing : guidance cleared
+    Hinted --> Done : Skip
+    Offer --> Playing : progress, Gentler, or guidance (cancels countdown)
+    Offer --> Done : Skip, or 10 s elapsed (auto-skip)
     Done --> [*]
 ```
 
-Guards and timers on the per-move sub-machine:
+Guards and timers:
 
-- `GetReady → Recalibrating`: a 2–3 s countdown (`GET_READY_MS = 2500`), during which the overlay shows "Get ready: stand still, arms at your sides". Camera mode only; keyboard mode skips `GetReady`/`Recalibrating` entirely and goes `Intro → Playing`.
-- `Recalibrating`: calls `detector.startCalibration()` (see **Detector bridge → Per-move recalibration**, which resolves Open Issue O1).
-- `Playing → Hinted`: entered when (a) a gating `guidance` event arrives (`body-not-in-view`, `too-close`, `low-visibility`), shown as a friendly hint, with the move's own timers paused; or (b) the no-progress timer (`NO_PROGRESS_MS = 45000`) elapses with zero reps/hold-ms gained since the move started or last progressed. Case (b) offers the gentler option or skip; it does not pause timers (there is no detector guidance active).
-- `Hinted → Playing`: a `guidance-cleared` event for case (a); any progress input or a dismiss for case (b).
-- `Playing/Hinted → Done`: target reached (rep count or hold-complete) or Skip pressed. Skip carries no penalty text and is always available, shown as a persistent control.
-- Body-out-of-view pause: while a `body-not-in-view` (or other gating) guidance is active, the `SessionController` does not advance the 45 s no-progress timer or any game-visible move timer; it still calls `detector.tick(now)` every frame so the detector's own hold grace timer runs (the detector pauses the *hold* timer itself per its design, but the *no-progress* and on-screen countdown timers are game-level and must be paused explicitly here).
+- `Intro`: shows the card for `INTRO_AUTO_MS`. `introDeadlineMs = nowMs + INTRO_AUTO_MS` is set on entry. The visible countdown is `ceil((introDeadlineMs - nowMs) / 1000)` seconds.
+- `GetReady → Recalibrating`: `GET_READY_MS = 2500`; the overlay shows "Get ready: stand still, arms at your sides". Camera mode only; keyboard mode goes `Intro → Playing` directly.
+- `Recalibrating`: see **Detector bridge → Per-move recalibration**.
+- `Playing → Hinted`: a gating `guidance` event (`body-not-in-view`, `too-close`, `low-visibility`) arrives. The hint is shown and the game's own timers pause (next bullet).
+- `Playing → Offer`: `noProgressDeadlineMs` passes while not gated. The offer shows "Moving on in 10 s" with "Gentler" and "Skip now" buttons. `autoSkipDeadlineMs = nowMs + AUTO_SKIP_MS`.
+- `Offer → Done`: `autoSkipDeadlineMs` passes (auto-skip), or Skip is pressed.
+- `Hinted → Playing`: `guidance-cleared` for the last active gating kind.
+- `Playing/Hinted/Offer → Done`: target reached or Skip. Skip is a persistent control on every move.
+- **Gating pause rule.** While a gating guidance is active (`gatedSinceMs` set), the machine does not advance `noProgressDeadlineMs`. When the guidance clears, `noProgressDeadlineMs += (nowMs - gatedSinceMs)`. The controller still calls `detector.tick(now)` every frame so the detector's own grace timers run (see "Detector bridge → Guidance pauses a hold").
+- **Next move.** `Done` moves straight to the next routine item's `Intro` (hands-free); the story visuals do the celebrating.
 
 ### Calibration sub-machine (initial session calibration)
 
@@ -218,70 +298,81 @@ stateDiagram-v2
     AwaitingStillness --> AwaitingStillness : guidance (body-not-in-view, etc.)
     AwaitingStillness --> Success : calibration-complete
     AwaitingStillness --> Failed : calibration-failed
-    Failed --> AwaitingStillness : fail count < 3, retry
+    Failed --> AwaitingStillness : fail count < 3, retry after 3 s
     Failed --> OfferKeyboard : fail count = 3
 ```
 
-`failCount` resets to 0 on `Success` and whenever the player returns to `ModeChoice`. It is a `SessionController`-level counter (see below), not part of `src/session`'s pure state, because it governs a side channel to the detector rather than routine progress — but its *threshold rule* (3 strikes → offer keyboard) is a pure, testable function `shouldOfferKeyboard(failCount: number): boolean` living in `src/session/calibrationPolicy.ts` so the rule itself has a unit test independent of the controller.
+`failCount` resets to 0 on `Success` and whenever the player returns to `ModeChoice`. It is part of `SessionState` and updated by `calibrationFailed`; its **threshold rule** (3 strikes → offer keyboard) is the pure function `shouldOfferKeyboard(failCount: number): boolean` in `src/session/calibrationPolicy.ts`, unit-tested on its own. `OfferKeyboard` is a choice screen with no timer: after three failures the player has to decide, and the fallback needs a click or Enter.
 
 ## Routine Data
 
-`src/session/routine.ts` is a pure, frozen data table. Order is fixed; the game never reorders moves. Malayalam/Kerala names follow `culture.md` ("Use correct names: Gaja vadivu, Ashva vadivu, Pranamasana, Virabhadrasana II, Vrikshasana" — all nine names below use the same register).
+`src/session/routine.ts` is a pure, frozen data table. Order is fixed; the game never reorders moves. Names follow `culture.md` (Gaja vadivu, Ashva vadivu, Pranamasana, Virabhadrasana II, Vrikshasana).
 
-| # | Phase | Move Id | Kind | Target | Sides | Hold s | Weight |
-|---|---|---|---|---|---|---|---|
-| 1 | Kalari | `gaja-vadivu` | reps | 5 | — | — | 2 |
-| 2 | Kalari | `ashva-vadivu` | reps | 4 (2+2) | left, right alternating | — | 2 |
-| 3 | Kalari | `kalari-leg-swing` | reps | 4 (2+2) | left, right alternating | — | 2 |
-| 4 | Kalari | `side-dodge` | reps | 4 (2+2) | left, right alternating | — | 2 |
-| 5 | Yoga | `pranamasana` | hold | 1 | — | 10 | 2 |
-| 6 | Yoga | `hasta-uttanasana` | hold | 1 | — | 10 | 2 |
-| 7 | Yoga | `standing-forward-bend` | hold | 1 | — | 10 | 2 |
-| 8 | Yoga | `virabhadrasana-ii` | hold | 2 | left, then right | 10 each | 4 |
-| 9 | Yoga | `vrikshasana` | hold | 2 | left, then right | 10 each | 4 |
-| — | Breath | (no move id) | timer | — | — | ~60 | 4 |
+| # | Phase | Move Id | Kind | Target (normal) | Target (gentler) | Sides | Hold s (normal / gentler) | Weight |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Kalari | `gaja-vadivu` | reps | 5 | 3 | — | — | 2 |
+| 2 | Kalari | `ashva-vadivu` | reps | 4 (2 + 2) | 2 (1 + 1) | left, right | — | 2 |
+| 3 | Kalari | `kalari-leg-swing` | reps | 4 (2 + 2) | 2 (1 + 1) | left, right | — | 2 |
+| 4 | Kalari | `side-dodge` | reps | 4 (2 + 2) | 2 (1 + 1) | left, right | — | 2 |
+| 5 | Yoga | `pranamasana` | hold | 1 | 1 | — | 10 / 5 | 2 |
+| 6 | Yoga | `hasta-uttanasana` | hold | 1 | 1 | — | 10 / 5 | 2 |
+| 7 | Yoga | `standing-forward-bend` | hold | 1 | 1 | — | 10 / 5 | 2 |
+| 8 | Yoga | `virabhadrasana-ii` | hold | 2 | 2 | left, then right | 10 / 5 each | 4 |
+| 9 | Yoga | `vrikshasana` | hold | 2 | 2 | left, then right | 10 / 5 each | 4 |
+| — | Breath | (no move id) | timer | — | — | — | ~60 | 4 |
 
-Total weight: 28 (used by the progress function below).
+`TOTAL_WEIGHT` is **derived** as the sum of the Weight column: 8 (Kalari) + 6 (first three Yoga holds) + 8 (two sided holds) + 4 (Breath) = **26**. (An earlier draft said 28, which did not match its own table. The constant is computed from the table so they cannot disagree, and a unit test pins the sum at 26.) Weights do not change with the gentler option: choosing gentler makes the routine shorter but the sun still ends at full height.
+
+**What "side" means.** Sides are the detector's anatomical sides. For the rep moves: Ashva vadivu is the bent (front) knee, Kalari leg swing is the swinging leg, Side dodge is the direction of the shift (toward the player's left shoulder is "left"). For the holds: Virabhadrasana II is the front (bent) knee, and Vrikshasana is the **standing** leg. The intro cards say which leg to use first in those terms.
+
+### Targets with the gentler option (precise rules)
+
+`targetsFor(move, gentler): MoveTargets` returns the numbers in the table above. The rules:
+
+- **Gaja vadivu**: 5 reps, or 3 when gentler is on.
+- **Ashva vadivu, Kalari leg swing, Side dodge**: 2 reps per side (4 total), or 1 per side (2 total) when gentler is on. The move is done when both sides reach the per-side target.
+- **Holds**: `targetMs` is 10000, or 5000 when gentler is on. The detector accepts any whole `targetMs` of at least 1000 (`fixture.ts` `MIN_TARGET_MS = 1000`; `config.ts` `hold.targetMs.*` range 1000 to 600000; `HoldTracker.start` uses `opts.targetMs ?? config default`), so 5000 is valid. The game always passes `targetMs` explicitly and never depends on the detector default.
+- **Sided holds** (Virabhadrasana II, Vrikshasana) are one hold per side, left then right, at the same `targetMs`.
+- **Support_Aid** (`supportAid`) applies only to Virabhadrasana II and Vrikshasana. It is passed to `startHold`, and it changes the detector grace from `hold.graceMs` (800 ms) to `hold.supportedGraceMs` (1500 ms) and selects the supported pose tolerances. It is **not** turned on by choosing gentler: it is a separate toggle ("Use a chair or wall") because it states a fact about the room. The gentler text for those two moves suggests it.
+- **Sticky for the session** (resolves O6): once the player picks gentler, `gentler` stays true for the current move and every later move of the session. The chair/wall toggle also stays as set until the player toggles it again. Neither is persisted; a new session starts with both off.
+- **Applies to the current move at once.** When gentler is chosen mid-move: rep counts already reached are kept; if they already meet the new target the move completes at once. For a hold in progress the game calls `startHold` again with the new `targetMs` (and `supportAid`), which restarts that side's hold at zero in the detector, so the game keeps the time already earned in `holdBaseMs` and passes `targetMs = max(1000, newTarget - holdBaseMs)`; the displayed held time is `holdBaseMs` plus the detector's time, and the side completes when that total reaches the new target (analysis D17, rule R2: earned hold time is never taken away). If the held time already reached is at least the new target, the game treats that side as complete instead of restarting. Toggling Support_Aid mid-hold works the same way (D18). A `hold-broken` still resets `holdBaseMs` to 0, as in the detector. The game completes a hold side on the detector's `hold-complete`, or on a `hold-progress` whose `holdMs` is at least the session's current target.
 
 ### Intro card text (per move)
 
-Each card: **name**, one instruction line, a **gentler option** line. Text is written to the tone of the product (warm, unhurried, never shaming) and to `safety.md` (never push for depth, always offer gentler, Vrikshasana rule, chair/wall for balance poses).
+Each card shows: the move name, one instruction line, the target ("5 reps", "2 on each side", "Hold 10 seconds, left then right"), a gentler line, and the countdown ("Starting in N s") with the "I'm ready" button. Text follows the product tone (warm, unhurried, never shaming) and `safety.md` (never push for depth, always a gentler option, the Vrikshasana rule, chair or wall for balance poses).
 
-1. **Gaja vadivu (elephant squat)**
-   Instruction: "Clasp your hands and reach straight forward at shoulder height, then bend your knees like an elephant settling down."
-   Gentler: "Only bend as far as feels easy — a small bend still counts."
+**Two rules for every card text and hint** (checked by a unit test, see Testing Strategy):
 
-2. **Ashva vadivu (horse stance lunge)**
-   Instruction: "Step one foot back into a long, low lunge, then return. We'll do both sides."
-   Gentler: "Keep the step short, or rest a hand on a chair back for balance."
+1. **Instruction lines match what the detector counts.** Each line was checked against `src/detector/moves/*.ts` and `src/detector/config.ts`.
+2. **No sentence promises that a smaller movement counts.** The detector counts only movements past its thresholds (squat knee below 135 degrees; leg swing hip flexion above 30 degrees with a straight knee; side dodge torso shift above 0.5 shoulder widths; palms within 0.6 shoulder widths; arms overhead above 130 degrees; forward bend about 70 degrees of hip flexion). A player who follows "a small bend still counts" would see nothing happen. The gentler option is therefore only: fewer reps, shorter holds, a chair or wall for balance, and Skip at any time with the sun rising anyway.
 
-3. **Gentle Kalari leg swing**
-   Instruction: "Swing one leg forward and back, gently, like warming up before a fight that never comes."
-   Gentler: "Keep the swing small and slow — even a little lift counts."
+| # | Move | Instruction line (card text) | Gentler line (card text) |
+|---|---|---|---|
+| 1 | Gaja vadivu (elephant squat) | "Clasp your hands and reach straight forward at shoulder height. Bend both knees into a squat, then stand tall again. Keep your arms the same on every rep." | "Do fewer: 3 instead of 5. Skip anytime; the sun still rises." |
+| 2 | Ashva vadivu (horse lunge) | "Step forward into a short lunge: bend the front knee and keep the back leg long and nearly straight, then step back. Left foot forward first, then right." | "Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like. Skip anytime; the sun still rises." |
+| 3 | Gentle Kalari leg swing | "Keep the leg straight and swing it forward to about knee height, then lower it. Left, then right." | "Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like. Skip anytime; the sun still rises." |
+| 4 | Side dodge | "Step to one side so your hips and shoulders both move, then come back to the same spot." | "Do fewer: 1 each way instead of 2. Skip anytime; the sun still rises." |
+| 5 | Pranamasana (prayer pose) | "Bring your palms together at your chest with your elbows bent, and hold. Breathe easily." | "Hold for 5 seconds instead of 10. Skip anytime; the sun still rises." |
+| 6 | Hasta Uttanasana (raised arms pose) | "Reach both arms straight up overhead with your elbows straight, and hold." | "Hold for 5 seconds instead of 10. Skip anytime; the sun still rises." |
+| 7 | Standing forward bend | "Fold forward until your hands reach your knees or lower; bend your knees as much as you like." | "Hold for 5 seconds instead of 10. Skip anytime; the sun still rises." |
+| 8 | Virabhadrasana II (warrior II) | "Step your feet wide and bend your front knee, keeping the back leg straight. Hold your arms straight out to the sides at shoulder height. Left knee forward first, then right." | "Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like. Skip anytime; the sun still rises." |
+| 9 | Vrikshasana (tree pose) | "Rest the sole of one foot on your standing calf or inner thigh, never on the knee. A wall or chair is fine for balance. Stand on your left leg first, then your right." | "Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance. Skip anytime; the sun still rises." |
 
-4. **Side dodge**
-   Instruction: "Step to one side and back to dodge an unseen blow, then the other way."
-   Gentler: "A small shift of weight from foot to foot is enough."
+Lines 2, 3, 4, 7 and the first sentence of the Vrikshasana gentler line are used **verbatim** as supplied in the review; the "Left foot forward first" ordering for Ashva vadivu follows the detector's per-knee sides.
 
-5. **Pranamasana (prayer pose)**
-   Instruction: "Bring your palms together at your chest and hold, breathing easily."
-   Gentler: "Rest your hands anywhere comfortable in front of your chest."
+**Detector check behind each instruction line** (so no line promises something that is not counted):
 
-6. **Hasta Uttanasana (raised arms pose)**
-   Instruction: "Reach both arms overhead and hold, palms facing in."
-   Gentler: "Raise your arms only as high as is comfortable."
-
-7. **Standing forward bend**
-   Instruction: "Hinge gently forward from your hips and let your arms hang."
-   Gentler: "Bend only a little — knees may stay soft and bent."
-
-8. **Virabhadrasana II (warrior II)**
-   Instruction: "Step your feet wide, bend your front knee, and hold, arms out to the sides. We'll do left, then right."
-   Gentler: "Make the stance narrower, or hold the back of a chair for balance."
-
-9. **Vrikshasana (tree pose)**
-   Instruction: "Rest the sole of one foot on your standing calf or inner thigh, never on the knee, and hold. We'll do left, then right."
-   Gentler: "A wall or the back of a chair is fine for balance — or just rest the toes on the floor beside your ankle."
+| Move | What the detector counts | Where |
+|---|---|---|
+| Gaja vadivu | Both knee angles below 135, then both above 160 (a full stand). No arm test: the "clasped hands, same on every rep" line is for consistent framing and is not counted. A rising hip (a jump) voids the rep. | `gajaVadivu.ts`, `squat.bentDeg/straightDeg` |
+| Ashva vadivu | One knee below 130 then above 160, while the other knee is not also below 130. | `ashvaVadivu.ts`, `lunge.*` |
+| Kalari leg swing | Hip flexion above 30 then below 15, swinging knee at least 160 (straight), support knee at least 160. Higher counts the same. | `kalariLegSwing.ts`, `swing.*` |
+| Side dodge | Torso shift above 0.5 shoulder widths in one direction, then back under 0.2. | `sideDodge.ts`, `dodge.*` |
+| Pranamasana | Wrist-to-wrist distance at most 0.6 shoulder widths (0.8 while keeping), wrists in the chest band, elbow angles 30 to 110. | `pranamasana.ts` |
+| Hasta Uttanasana | Both shoulder angles above 130, elbows above 150, wrists above shoulders. | `hastaUttanasana.ts` |
+| Standing forward bend | Hip flexion above 70 on both sides and both wrists below the hips; knees may be bent. | `standingForwardBend.ts` |
+| Virabhadrasana II | Front knee 100 to 135, back knee above 160, wrists within 0.25 shoulder widths of shoulder height, shoulder angles 70 to 120. Supported values are wider. | `virabhadrasanaII.ts` |
+| Vrikshasana | Lifted ankle within 0.55 shoulder widths of the standing calf or thigh and above the knee band, or the kickstand (heel against the standing ankle, toe low, heel lifted). The side is the standing leg. | `vrikshasana.ts` |
 
 ## Data Models
 
@@ -294,50 +385,70 @@ STRUCTURE SessionState
   mode: 'camera' | 'keyboard' | undefined   // undefined before ModeChoice
   routineIndex: number              // index into the frozen routine table, for move phases
   activeMove: ActiveMoveState | undefined
+  gentler: boolean                  // session flag, sticky (O6)
+  supportAid: boolean               // session flag, only used by virabhadrasana-ii and vrikshasana
   completedOrSkippedWeight: number  // monotone, drives sunProgress
   failCount: number                 // initial-calibration failures, 0..3
+  calibrationRetryAtMs: number | undefined
+  breathDeadlineMs: number | undefined
+  guardUntilMs: number | undefined  // Input_Guard: player inputs of the guarded kinds are ignored until this time
+  ghostPresence: ReadonlyArray<number>   // Yakshi, Odiyan, Chathan; only ever decreases
+  kalariRepCount: number            // running count of counted Kalari reps, picks the next ghost
+  offerKeyboardReason: 'camera-denied' | 'model-load-failed' | 'calibration-failed' | 'camera-lost' | undefined   // 'camera-lost' is used only for a loss before the routine; a loss during a Move shows a hint (D8)
   streak: StreakRecordV1 | undefined
 END STRUCTURE
 
 STRUCTURE ActiveMoveState
   moveId: MoveId
-  subState: 'intro' | 'getReady' | 'recalibrating' | 'playing' | 'hinted' | 'done'
-  side: Side | undefined            // current side being asked for, sided moves only
-  leftCount: number                 // capped progress, per-rep alternating moves
+  subState: 'intro' | 'getReady' | 'recalibrating' | 'playing' | 'hinted' | 'offer' | 'done'
+  side: Side | undefined            // the side currently ASKED FOR (prompted), sided moves only
+  leftCount: number                 // raw counts as reported, for display
   rightCount: number
-  holdMsBySide: Partial<Record<Side | 'none', number>>
+  heldMsBySide: Partial<Record<Side | 'none', number>>   // total held = holdBaseMs + the detector's held time
+  holdBaseMs: number                // time earned before a hold restart (gentler or chair/wall mid-hold), kept per R2
+  creditedSides: number             // sided holds: how many sides already credited to the sun
+  ghostFillHighWater: number        // highest hold fill seen for the current side, so a refill does not lower ghosts twice
   recalAttempt: number              // 0..3, per-move recalibration retries (O1)
-  noProgressSinceMs: number         // wall clock of last progress, for the 45s timer
-  gatedSinceMs: number | undefined  // set while a gating guidance is active (pauses timers)
-  supportAid: boolean
+  introDeadlineMs: number | undefined
+  getReadyDeadlineMs: number | undefined
+  noProgressDeadlineMs: number | undefined
+  autoSkipDeadlineMs: number | undefined     // set only in 'offer'
+  gatedSinceMs: number | undefined           // set while a gating guidance is active
+  activeGating: ReadonlyArray<GuidanceKind>
+  outcome: 'completed' | 'skipped' | undefined   // set on 'done'
 END STRUCTURE
 ```
 
-**Validation rules**: `routineIndex` is always within `[0, routine.length)`; `completedOrSkippedWeight` only increases (enforced by `SessionMachine.dispatch`, never set directly); `leftCount`/`rightCount` are capped at each move's per-side target for progress purposes but store the raw detector/keyboard count for display (see "Per-side rep target mapping").
+**Validation rules**: `routineIndex` is always within `[0, routine.length)`; `completedOrSkippedWeight` only increases (enforced by `SessionMachine.dispatch`, never set directly); `leftCount`/`rightCount` store the raw detector/keyboard count for display, and the move's progress uses `min(count, perSideTarget)` per side (see "Per-side rep target mapping").
 
 ### `SessionInput` (`src/session/types.ts`)
 
 ```pascal
 TYPE SessionInput =
-  | { kind: 'acknowledgeNotice' }
+  | { kind: 'tick' }                                   // advances deadlines; carries no data, time is dispatch's nowMs
+  | { kind: 'acknowledgeNotice' } | { kind: 'startSession' }
   | { kind: 'chooseMode'; mode: 'camera' | 'keyboard' }
-  | { kind: 'cameraReady' } | { kind: 'cameraFailed' }
+  | { kind: 'cameraReady' } | { kind: 'cameraFailed'; reason: 'camera-denied' | 'model-load-failed' | 'camera-lost' }
   | { kind: 'bodyInView' }
   | { kind: 'calibrationOk' } | { kind: 'calibrationFailed' }
-  | { kind: 'moveReady' }                              // Intro -> GetReady
+  | { kind: 'moveReady' }                              // Intro -> GetReady/Playing, button or Enter
   | { kind: 'recalibrationOk' } | { kind: 'recalibrationFailed' }
   | { kind: 'repProgress'; side?: Side; sideCount?: number; totalCount: number }
   | { kind: 'holdProgress'; side?: Side; holdMs: number; targetMs: number }
   | { kind: 'holdDone'; side?: Side }
-  | { kind: 'hintShown'; kind: GuidanceKind } | { kind: 'hintCleared'; kind: GuidanceKind }
-  | { kind: 'skip' } | { kind: 'setGentler'; supportAid: boolean }
-  | { kind: 'breathTimerElapsed' }
+  | { kind: 'hintShown'; guidance: GuidanceKind } | { kind: 'hintCleared'; guidance: GuidanceKind }
+  | { kind: 'skip' }                                   // button, S key; auto-skip is produced by tick
+  | { kind: 'setGentler' } | { kind: 'setSupportAid'; on: boolean }
   | { kind: 'continueToTitle' }
+  | { kind: 'shiftTime'; byMs: number }                // page was hidden: move every pending deadline later (D27)
+  | { kind: 'cameraLost' }                             // mid-session camera loss: keyboard input, progress kept (D8)
 ```
 
-### `RenderState` (`src/game/renderState.ts`, shared contract — see "Render-State Interface" below for the full shape)
+(The earlier draft declared `hintShown` with two `kind` fields; the guidance kind is now `guidance`. There is no `breathTimerElapsed`: the breath ends on `tick` at `breathDeadlineMs`.)
 
-Declared once below under "Render-State Interface and Placeholder Art Strategy" and reused by both `src/game` and `src/ui`.
+### `RenderState` (`src/session/renderState.ts`)
+
+Declared under "Render-State, View Model and Overlay Screens" below. It lives in `src/session` so that `src/game` and `src/ui` both import it from there.
 
 ## Progress Function (Sun Height)
 
@@ -345,10 +456,9 @@ Pure function in `src/session/progress.ts`:
 
 ```pascal
 FUNCTION sunProgress(state: SessionProgressState): number  // 0..1
-INPUT: state.completedOrSkippedWeight — sum of Weight for every move/phase item
-       marked done (completed or skipped) so far, plus the Breath weight once
-       the breath timer finishes
-       TOTAL_WEIGHT = 28 (constant, derived from the routine table)
+INPUT: state.completedOrSkippedWeight — sum of Weight credited so far, plus the
+       Breath weight once the breath ends
+       TOTAL_WEIGHT = 26 (constant, derived from the routine table)
 OUTPUT: completedOrSkippedWeight / TOTAL_WEIGHT, clamped to [0, 1]
 
 PRECONDITION: completedOrSkippedWeight only increases across the session
@@ -356,7 +466,7 @@ POSTCONDITION: result is monotone non-decreasing over the session and
                equals 1 exactly when every item (including Breath) is done
 ```
 
-Each Kalari/Yoga move contributes its table `Weight` once (not per rep/hold-side); a sided hold (Virabhadrasana II, Vrikshasana) contributes its `Weight` once per side (2 each, 4 total), crediting half when the left side finishes and half when the right side finishes, so the sun visibly rises mid-move. `completedOrSkippedWeight` is a monotone counter stored in `SessionState`; the state machine only ever adds to it (on `Done` transitions), never subtracts, which is what guarantees Property 2.
+Each Kalari/Yoga move contributes its table `Weight` once on `Done` (not per rep). A sided hold contributes half its weight when the first side completes and the rest when the second side completes or the move is skipped, so the sun visibly rises mid-move. A skipped move credits its **remaining uncredited weight**, so completing and skipping give the same sun. `completedOrSkippedWeight` is stored in `SessionState` and only ever added to, which guarantees Property 2. Gentler targets and auto-skips do not change the weights.
 
 ## Story / Ghost Model (state shape only — visuals are placeholders)
 
@@ -373,7 +483,7 @@ STRUCTURE StoryState
 END STRUCTURE
 ```
 
-Kalari: each `rep-completed` nudges the relevant ghost's `presence` down by a fixed step (driven back, never shamed by name). Yoga: `presence` fades smoothly as each hold's progress/complete advances. The exact mapping of which ghost reacts to which move, and the visual treatment, is deferred to the art/audio spec; `StoryState` is the only contract `src/game` needs today, and placeholder shapes (coloured rectangles/circles with a label) stand in for ghost art, sun disc and lamp.
+Kalari: each counted rep nudges the relevant ghost's `presence` down by a fixed step (driven back, never shamed by name). Yoga: `presence` fades smoothly as each hold's progress/complete advances. The mapping of which ghost reacts to which move, and the visual treatment, is deferred to the art/audio spec; `StoryState` is the only contract `src/game` needs today. Placeholder shapes (coloured rectangles/circles with a label) stand in for ghost art, sun disc and lamp. Ghost humour is fine; humour about the yoga or the martial art itself is not (`culture.md`).
 
 ## Detector Bridge
 
@@ -383,48 +493,82 @@ Kalari: each `rep-completed` nudges the relevant ghost's `presence` down by a fi
 
 | DetectorEvent | Session input | Notes |
 |---|---|---|
-| `rep-completed {moveId, count, side, sideCount}` | `RepProgress {moveId, side?, sideCount?, totalCount}` | See per-side mapping below. |
-| `hold-progress {moveId, holdMs, targetMs, side}` | `HoldProgress {moveId, side?, holdMs, targetMs}` | Drives the on-screen fill bar. |
-| `hold-complete {moveId, side}` | `HoldDone {moveId, side?}` | For sided holds, completes that side only; the game then asks for the other side. |
-| `hold-broken {moveId}` | *(no session input)* | Detector returns to Seeking on its own; the game shows no penalty — the fill bar simply resets, consistent with "never shame a missed rep". |
-| `guidance {kind}` | `HintShown {kind}` | Mapped to friendly text (table below); gating kinds (`body-not-in-view`, `too-close`, `low-visibility`) also pause move timers. |
-| `guidance-cleared {kind}` | `HintCleared {kind}` | Resumes timers if no other gating guidance is active. |
-| `calibration-complete {profile}` | `CalibrationOk` | Session-calibration: advances `Calibrating → RoutineKalari`. Per-move: advances `Recalibrating → Playing`. |
-| `calibration-failed` | `CalibrationFailed` | Session-calibration: increments `failCount`; per-move: see Open Issue O1. |
+| `rep-completed {moveId, count, side, sideCount}` | `repProgress {side?, sideCount?, totalCount}` | See per-side mapping below. Ignored when `moveId` is not the active move. |
+| `hold-progress {moveId, holdMs, targetMs, side}` | `holdProgress {side?, holdMs, targetMs}` | Drives the on-screen fill bar. Counts as progress for the no-progress timer. |
+| `hold-complete {moveId, side}` | `holdDone {side?}` | For sided holds, completes that side only; the game then asks for the other side. |
+| `hold-broken {moveId}` | *(no session input)* | The detector returns to Seeking and zeroes its hold time; the fill bar resets. No penalty text. |
+| `guidance {kind}` | `hintShown {guidance}` | Friendly text (table below). Gating kinds (`body-not-in-view`, `too-close`, `low-visibility`) also pause the game's timers. |
+| `guidance-cleared {kind}` | `hintCleared {guidance}` | Resumes timers if no other gating guidance is active. |
+| `calibration-complete {profile}` | `calibrationOk` / `recalibrationOk` | Initial: `Calibrating → RoutineKalari`. Per-move: `Recalibrating → Playing`. |
+| `calibration-failed` | `calibrationFailed` / `recalibrationFailed` | Initial: increments `failCount`. Per-move: silent retry (O1). |
 
-Guidance → hint text (shown in the HTML hint banner, never blocking the Skip button):
+The controller filters rep and hold events by `moveId` (and by side for holds) against the active move, because the detector keeps its last active move until the game replaces it.
+
+Guidance → hint text (shown in the hint banner, never blocking the Skip button):
 
 | GuidanceKind | Hint text |
 |---|---|
 | `body-not-in-view` | "Step back so your whole body is in view." |
 | `too-close` | "A little further from the camera helps." |
 | `low-visibility` | "More light would help the camera see you." |
-| `keep-feet-grounded` | "No need to jump — small, grounded moves work best." |
+| `keep-feet-grounded` | "Please keep both feet on the floor. No jumping." |
 | `foot-near-knee` | "Rest your foot on your calf or inner thigh, not your knee." |
+
+(`keep-feet-grounded` changed from "small, grounded moves work best", which could be read as "smaller moves count". Other fixed hint texts: after a side is capped, "Now the other side."; after a sided hold side, "Now the {other} side."; recalibration fallback, "Using your last position. Stand where you started for best results."; skip offer, the headline "No rush." and the countdown label "Moving on in {n} s" (two parts, D23), with the buttons "Gentler" (omitted when gentler is already on, D19) and "Skip now".)
+
+### Detector call order (what `startCalibration` and the setters reset)
+
+Verified in `src/detector/detector.ts`:
+
+- `startCalibration()` sets `calibrationPending` and cancels the calibrator. It does not touch the active move.
+- While calibrating, `processFrame` returns after the calibration events: **no rep or hold events are emitted during calibration**.
+- On `calibration-complete`, `adoptProfile` stores the profile, rebuilds the calibrated config and a new `HoldTracker`, and calls `resetMoveState()`, which **rebuilds the rep counter from zero and restarts any hold** that was set. A failed calibration adopts nothing and keeps the previous profile.
+- `setActiveMove(id)` clears the hold options, stops the hold tracker and resets the rep state. `startHold(opts)` clears the active rep move and starts the tracker. `setCalibrationProfile` is not used by the game.
+
+Therefore the controller calls **`setActiveMove` / `startHold` only after the move's recalibration completes, or after the fallback to the previous profile**, never before. Calling them earlier would be undone by `adoptProfile`, and a stale hold from the previous move would be restarted by it. Keyboard mode has no detector and no recalibration. Order for one camera-mode move:
+
+```pascal
+PROCEDURE enterPlaying(move)             // called on recalibrationOk, or after the 3rd failed attempt
+  IF move.kind = reps THEN
+    detector.setActiveMove(move.id)
+  ELSE
+    detector.startHold({moveId: move.id, side: firstSide(move), targetMs: targets.holdMs, supportAid: flag})
+  END IF
+```
 
 ### Per-move detector calls
 
-- Entering a rep move: `detector.setActiveMove(moveId)`.
-- Entering a hold move (unsided): `detector.startHold({moveId, targetMs: 10000})`.
-- Entering a sided hold, left first: `detector.startHold({moveId, side: 'left', targetMs: 10000, supportAid})`; after `hold-complete` for left, `detector.startHold({moveId, side: 'right', targetMs: 10000, supportAid})`.
-- Every render frame while a move or calibration is active: `detector.tick(now)` (using the Phaser scene's `update(time)` clock), in addition to `detector.processFrame(frame)` whenever the pose source emits a frame. This satisfies the detector's requirement that `tick` carries time forward between frames and during gaps.
+- Entering a rep move: `detector.setActiveMove(moveId)` (after recalibration, as above).
+- Entering a hold move (unsided): `detector.startHold({moveId, targetMs})` with `targetMs` 10000, or 5000 when gentler is on.
+- Entering a sided hold, left first: `detector.startHold({moveId, side: 'left', targetMs, supportAid})`; after `hold-complete` for left, `detector.startHold({moveId, side: 'right', targetMs, supportAid})`.
+- Gentler or chair/wall changed mid-move: see "Applies to the current move at once".
+- Every render frame while a move or calibration is active: `detector.tick(now)` with the controller's single `Clock`, in addition to `detector.processFrame(frame)` whenever the pose source emits a frame. `tick` carries time forward between frames and during gaps; a timestamp not after the last accepted one is ignored by the detector.
+
+### Guidance pauses a hold (what really happens)
+
+Verified in `src/detector/holdTracker.ts`:
+
+- While a gating guidance is active, every frame is invalid for the hold: **no hold time is credited**. The hold's own time does not advance.
+- If the gating lasts longer than the grace (800 ms, or 1500 ms with `supportAid`), the detector emits `hold-broken`, zeroes its hold time and returns to Seeking. When the guidance clears and the pose is valid again, the hold starts again from zero.
+- A gating shorter than the grace costs nothing: hold time resumes where it was.
+- The game pauses **its own** timers (no-progress deadline, and the offer is withdrawn) for as long as the guidance is active, shows the hint, and never shows blame. A broken hold only resets the fill bar. A `hold-broken` is not progress and not a failure.
 
 ### Per-side rep target mapping
 
-For `ashva-vadivu`, `kalari-leg-swing`, `side-dodge` (target 4, 2 per side, alternating):
+For `ashva-vadivu`, `kalari-leg-swing`, `side-dodge` (per-side target 2, or 1 with gentler):
 
-- The game tracks `leftCount`/`rightCount` for the active move, each capped at 2 for progress purposes.
-- A **third rep on one side** (e.g. three lefts before a right) is **not discarded** — `rep-completed` still fires and the fill/count UI still reflects the detector's raw `count`/`sideCount` so the player's effort is never hidden — but it does **not** advance that side's capped progress past 2, so the move only completes once both capped sides reach 2. The detector itself never flags missed alternation (by design); the game's only extra behaviour is: once a side is capped, a hint banner line gently nudges the next side, e.g. "Great — now the other side", never phrased as a correction or shame.
-- "Alternating" in the game means: after a side reaches its cap, the hint suggests switching, but a rep on the still-open side is always accepted and counted; the game does not block or ignore detector events. The move is "done" when `min(leftCount, 2) + min(rightCount, 2) == 4`, i.e. both sides capped.
+- The game tracks `leftCount`/`rightCount`, each capped at the per-side target for progress.
+- **The prompted side.** The game always *prompts* the left side first, then the right. The prompted side is `ActiveMoveState.side`. It starts as `left` and becomes `right` once the left side reaches its cap.
+- **The accepted side.** A rep on **either open side is accepted**; the game does not block or ignore detector events. Prompting left first does not stop a right-side rep from counting if the right side is open.
+- A **rep over the cap** on one side is not discarded: the displayed count shows the raw number so the effort is never hidden, but it does not advance progress past the cap. After a side is capped a hint gently nudges the other side ("Now the other side."), never phrased as a correction.
+- The move is done when `min(left, cap) + min(right, cap) = 2 × cap`.
 
 ### Per-move recalibration (Open Issue O1, resolved)
 
-`Recalibrating` calls `detector.startCalibration()` with no game-chosen profile (the player is asked to stand still exactly as in session-level calibration). Decision:
+`Recalibrating` calls `detector.startCalibration()` (the player is asked to stand still, as in session-level calibration). The result:
 
-- **On success** (`calibration-complete`): adopt the new profile (the detector does this internally) and go to `Playing`.
-- **On failure** (`calibration-failed`): retry automatically up to 2 times (3 attempts total) with the same `GetReady` countdown, **without** incrementing the session-level `failCount` used for the 3-strikes keyboard offer — per-move recalibration failures are a different, lower-stakes concern (the player is mid-routine, already proven once that calibration works) and retrying silently avoids interrupting flow. If all 3 per-move attempts fail, the move starts anyway using the **previous** profile (no `setCalibrationProfile` call needed — the detector keeps the last-adopted profile until a new one replaces it), and a hint banner says "Using your last position — stand where you started for best results." Side-dodge in particular depends on a correct centre, so this is a readable degradation rather than a hard stop.
-
-This keeps the single session-level 3-strikes rule (`ModeChoice` offer) reserved for the *initial* calibration, where failing really does mean the player cannot be tracked at all.
+- **On success** (`calibration-complete`): the detector has adopted the new profile; the game then calls `setActiveMove`/`startHold` and goes to `Playing`.
+- **On failure** (`calibration-failed`): retry automatically, up to 3 attempts in total, with the same get-ready countdown and no message, **without** incrementing the session-level `failCount` used for the keyboard offer. If all 3 attempts fail, the move starts with the **previous** profile (the detector keeps the last adopted profile), the game calls `setActiveMove`/`startHold`, and the hint says "Using your last position. Stand where you started for best results." The 3-strikes keyboard rule is reserved for the initial calibration.
 
 ## Input Abstraction and Keyboard Mode
 
@@ -437,15 +581,15 @@ INTERFACE InputSource
 END INTERFACE
 ```
 
-`SessionController` consumes `InputSource` events as session inputs (`RepProgress`, `HoldProgress`/`HoldDone`, `Skip`) identically whether they originate from the detector bridge or from keyboard. Two implementations:
+`SessionController` consumes `InputSource` events as session inputs identically whether they come from the detector bridge or the keyboard. Two implementations:
 
-- **DetectorInputSource** (camera mode): wraps the detector-event mapping table above; `onHoldStart`/`onHoldEnd` are synthesised from `hold-progress`(first progress = start)/`hold-complete`/`hold-broken`.
-- **KeyboardInputSource** (keyboard mode): listens on `window.addEventListener('keydown'/'keyup', ...)` from `src/game` (never from `src/session`, preserving purity).
-  - **Space** keydown: fires `onRep(side)` once (debounced per keydown, not per frame) where `side` is whichever side the game is currently asking for (same "ask for a side, accept the active one" rule as camera mode — for alternating moves the game always has a "next expected side", and a Space press counts a rep for that side, no penalty for anything, there is no wrong input to reject in keyboard mode).
-  - **Space** held down, during a hold move: fires `onHoldStart()` on keydown, and the controller accrues hold time at 1 ms of hold time per 1 ms of wall time while held (mirrored one-to-one with the detector's `hold-progress` cadence) until target is reached (`onHoldDone`) or released.
-  - **Space** keyup during a hold: fires `onHoldEnd()`, and the controller applies the **same grace/no-shame rule** as the detector's hold grace (`hold.graceMs` = 800 ms, or 1500 ms with a declared chair/wall support aid): releasing Space does not immediately reset the hold-progress bar; a `KeyboardHoldGrace` timer (same constants, duplicated as named constants in `src/session/constants.ts` so `src/session` has no runtime dependency on `src/detector/config.ts`) must elapse before the bar resets to "seeking". Re-pressing Space within the grace window resumes from where it left off.
-  - **S** keydown: fires `onSkip()`.
-- Keyboard mode shows the identical screens, routine, intro cards and story as camera mode; only the `InputSource` implementation and the absence of `CameraSetup`/`Framing`/`Calibrating` states differ (per the top-level state diagram, `ModeChoice → RoutineKalari` directly).
+- **DetectorInputSource** (camera mode): wraps the detector-event mapping table above.
+- **KeyboardInputSource** (keyboard mode): listens for `keydown`/`keyup` from `src/game` (never from `src/session`).
+  - **Space** keydown: one rep (once per keydown) for whichever side the game is currently prompting; there is no wrong input to reject.
+  - **Space** held during a hold move: accrues hold time 1 ms per 1 ms of wall time until the current `targetMs` is reached.
+  - **Space** released: the same grace as the detector (`hold.graceMs` 800 ms, or 1500 ms with `supportAid`), kept as named constants in `src/session/constants.ts` so `src/session` does not depend on `src/detector/config.ts` at run time. Re-pressing within the grace resumes where it left off.
+  - **S**: skip. **Enter**: acknowledge notice, "I'm ready", continue at dawn. **G**: gentler. **C**: toggle chair/wall. These shortcuts work in both modes (a camera player sitting at the keyboard can use them).
+- Keyboard mode shows the identical screens, routine, cards, timers and story as camera mode; it only lacks `CameraSetup`/`Framing`/`Calibrating` and the get-ready/recalibration steps (`ModeChoice → RoutineKalari`, and `Intro → Playing`).
 
 ## Pose Source Abstraction and Lifecycle
 
@@ -459,12 +603,12 @@ END INTERFACE
 ```
 
 - **CameraPoseSource**: thin wrapper around the existing `createPoseAdapter()` (`src/pose/poseAdapter.ts`), unchanged. `PoseSourceError` reuses `PoseAdapterError` (`camera-denied`, `model-load-failed`).
-- **FixtureReplayPoseSource** (dev-only, `src/dev/fixtureReplayPoseSource.ts`): implements the same interface by reading a `Fixture` (via `parseFixture` from `src/detector`) and replaying its `frames` on a fixed schedule (default: real-time using each frame's own `t` deltas; a `speed` multiplier option divides the inter-frame delay, default `1`). Selecting a fixture per active move: the dev tool keys a small manifest `{[moveId]: fixtureFile}` (file input, or `?fixture=<name>` query param, both read only inside the `import.meta.env.DEV` branch) and swaps the replayed fixture when the active move changes, looping the current file's frames if the move's on-screen duration exceeds the fixture length.
-- **Lifecycle** (both sources, driven by `SessionController`):
-  - `CameraSetup` state calls `source.start()`. On `camera-denied` or `model-load-failed`, the controller shows the privacy/camera-denied message and transitions to `ModeChoice` with keyboard highlighted.
-  - Leaving any camera-mode state tree (session end, or player backs out to `ModeChoice`) calls `source.stop()`.
-  - `onFrame` frames are passed to `detector.processFrame(frame)`; frames never reach `src/session`.
-  - `onError` after a successful start (e.g. the user revokes the permission mid-session) is treated the same as initial denial: offer keyboard mode without losing the player's progress (`SessionState` is preserved; only the active `InputSource`/`PoseSource` pairing is swapped to keyboard, and if the current move depended on camera framing, the player restarts just that move's `GetReady` step in keyboard terms, i.e. skips straight to `Playing`).
+- **FixtureReplayPoseSource** (dev-only, `src/dev/fixtureReplayPoseSource.ts`): implements the same interface by reading a `Fixture` (via `parseFixture` from `src/detector`) and replaying its `frames` on a fixed schedule (default: real time using each frame's own `t` deltas; a `speed` multiplier divides the delay, default `1`). Frame timestamps are re-based onto the controller's clock so they stay strictly increasing across loops. The dev tool keys a small manifest `{[moveId]: fixtureFile}` (file input, or `?fixture=<name>` query parameter, both read only inside the `import.meta.env.DEV` branch) and swaps the replayed fixture when the active move changes, looping the file's frames if the move runs longer than the fixture.
+- **Lifecycle** (driven by `SessionController`):
+  - `CameraSetup` calls `source.start()`. On `camera-denied` or `model-load-failed`, the controller shows the camera message and goes to `ModeChoice` with keyboard highlighted.
+  - Leaving any camera-mode state (session end, or backing out to `ModeChoice`) calls `source.stop()`.
+  - `onFrame` frames go to `detector.processFrame(frame)`; frames never reach `src/session`.
+  - `onError` after a successful start (permission revoked mid-session) is treated like initial denial: offer keyboard mode without losing progress. `SessionState` is kept; only the input pairing switches to keyboard, and the current move continues at `Playing`.
 
 ## Streak Storage
 
@@ -477,8 +621,9 @@ END STRUCTURE
 ```
 
 - **Storage key**: `pulari.streak.v1`, `localStorage` only (no cookies, no IndexedDB).
-- **Clock injection**: `src/session/streak.ts` exports `recordSessionFinished(store: StreakStore, clock: Clock, record: StreakRecordV1 | undefined): StreakRecordV1`, where `Clock = { now(): Date }` and `StreakStore = { read(): string | null, write(value: string): void }`. `src/game` supplies the real `localStorage`-backed `StreakStore` and a `SystemClock`; tests supply fakes. This keeps `src/session` free of the `localStorage` global per the ESLint boundary above.
-- **Local date**: `localDateString(d: Date): string` formats using the **local** `getFullYear`/`getMonth`/`getDate` (never UTC), zero-padded, so a session finished at 11:59 PM and one at 12:01 AM count as different days in the player's own timezone, matching how a person experiences "a day".
+- **When it is recorded**: once, when the session reaches `Dawn`. A session in which moves were skipped (by button, key or auto-skip) still reaches dawn and still counts; the streak never depends on how many reps were counted.
+- **Clock injection**: `src/session/streak.ts` exports `recordSessionFinished(store: StreakStore, clock: Clock, record: StreakRecordV1 | undefined): StreakRecordV1`, where `Clock = { now(): Date }` and `StreakStore = { read(): string | null, write(value: string): void }`. `src/game` supplies the real `localStorage`-backed store and the system clock; tests supply fakes.
+- **Local date**: `localDateString(d: Date): string` formats using the **local** `getFullYear`/`getMonth`/`getDate` (never UTC), zero-padded, so a session finished at 11:59 PM and one at 12:01 AM are different days in the player's own timezone.
 - **Update rule**:
   ```pascal
   FUNCTION recordSessionFinished(store, clock, previous): StreakRecordV1
@@ -493,116 +638,174 @@ END STRUCTURE
     // any gap of 2+ days, or a future-dated/corrupt record: restart
     RETURN {version: 1, lastCompletedDate: today, currentStreak: 1}
   ```
-- **Validation of corrupt or hostile content**: `parseStreakRecord(raw: string | null): StreakRecordV1 | undefined` returns `undefined` (treated as "no record") unless the parsed JSON has `version === 1`, `lastCompletedDate` matches `^\d{4}-\d{2}-\d{2}$` and parses to a real calendar date, and `currentStreak` is a finite integer `>= 1`. A negative, huge (`> 100000`), non-integer, or future-dated (`lastCompletedDate` after `today`) record is also treated as invalid and discarded (restart at 1), so a hand-edited or adversarial `localStorage` value cannot corrupt the UI or crash the game.
-- **DST / midnight edge cases**: because comparisons are done on the `yyyy-mm-dd` **string** via calendar-day arithmetic on a local `Date` constructed from `(year, month, day)` components (never by adding/subtracting 86 400 000 ms, which breaks across a DST transition), a DST spring-forward or fall-back night still yields exactly "yesterday" or "today" correctly.
-- **Storage unavailable** (private browsing, quota exceeded, disabled storage): `store.write` failures are caught by the `localStorage`-backed adapter in `src/game` and swallowed; the session still completes and shows that run's streak number computed in memory (so the dawn screen is never broken), but the value will not persist. No error is surfaced to the player (consistent with "never shame" — a plumbing failure is not the player's fault and is not worth alarming them over).
+- **Validation of corrupt or hostile content**: `parseStreakRecord(raw: string | null): StreakRecordV1 | undefined` returns `undefined` (treated as "no record") unless the parsed JSON has `version === 1`, `lastCompletedDate` matches `^\d{4}-\d{2}-\d{2}$` and is a real calendar date, and `currentStreak` is a finite integer `>= 1`. A negative, huge (`> 100000`), non-integer or future-dated record is also discarded (restart at 1), so a hand-edited `localStorage` value cannot corrupt the UI or crash the game.
+- **DST / midnight edge cases**: comparisons use the `yyyy-mm-dd` string and calendar-day arithmetic on a local `Date` built from `(year, month, day)`, never `± 86 400 000 ms`, so a DST night still yields exactly "yesterday" or "today".
+- **Storage unavailable** (private browsing, quota, disabled): write failures are caught by the `localStorage`-backed adapter in `src/game` and swallowed. The session completes and the dawn screen shows this run's streak from memory; it will not persist. No error is shown to the player.
 
 ## Dev-Only Fixture Capture
 
-`src/dev/captureBridge.ts`, loaded only via the dynamic-import guard in `sessionController.ts`.
+`src/dev/captureBridge.ts`, loaded only via the dynamic-import guard in `sessionController.ts`. The label rule is a pure function, `buildCaptureLabel(move, outcome, raw)`, in `src/dev/captureLabel.ts`, so it is unit-tested without a browser.
 
-- **Capture buffer**: for the currently active move, buffers every `PoseFrame` emitted by the active `PoseSource` from the start of that move's `Recalibrating` step (the recalibration's own frames become the fixture's neutral segment, exactly as the recorder does) through the end of `Playing`/`Hinted` (the move period).
-- **neutralSegmentEnd**: the frame index up to and including the frame that produced `calibration-complete` for that move's recalibration — identical rule to the recorder (`recorderState.ts`'s `beginNeutral`/`handleCalibrationEvents`, where "the frame that produced the profile is already the last neutral frame").
+- **Why captures exist.** These captures exist to find detector failures. A player who did 5 squats but saw only 3 counted and pressed Skip is exactly the take wanted as a failing fixture. So the label says what the **game asked for**, never what the detector reached.
+- **Capture buffer**: for the active move, buffers every `PoseFrame` from the start of that move's `Recalibrating` step (its frames become the fixture's neutral segment, as in the recorder) through the end of `Playing`/`Hinted`/`Offer`.
+- **When a take is saved**: only when the move reached `Playing` and at least one frame arrived after the neutral segment. A move skipped during intro, get-ready or recalibration saves nothing.
+- **neutralSegmentEnd**: the index of the frame that produced `calibration-complete` for that move's recalibration (same rule as `recorderState.ts`: the frame that produced the profile is the last neutral frame). If the move fell back to the previous profile, the neutral segment is empty and the take is not saved (a fixture needs the calibration frames to replay).
 - **Fixture fields**:
   - `moveId`, `playMode: 'standing'` (seated is out of scope).
-  - `replay`: `{ side, supportAid, targetMs }`, each included only when the move used it (sided holds get `side`; the gentler option's chair/wall choice sets `supportAid: true`; `targetMs: 10000` always, since that's the game's constant hold target — matches the fixture format's `MIN_TARGET_MS` floor of 1000).
-  - `expected`: built from what the **game** asked for, not from a human judgement call — `{kind:'reps', count: targetCount, perSide}` for rep moves (`targetCount` = the table's target, e.g. 4; `perSide` filled from the capped `leftCount`/`rightCount` at the moment the move finished) or `{kind:'hold', result:'complete', completeCount:1, brokenCount:0}` for a finished hold. A **skipped** move still saves its take, with `expected` reflecting what was actually reached when Skip was pressed (e.g. `{kind:'reps', count: <reps so far>}`), never a fabricated "complete" result — this keeps capture fixtures honest about what happened, consistent with "a skipped move still saves its take."
-  - `notes`: `"game capture: detector reported N reps"` or `"game capture: detector reported hold complete"` / `"game capture: detector reported hold broken"`, where `N` is the detector's own raw count at save time — never a player name or identity, per the fixture format's privacy rule and `fixtures/poses/README.md`.
-- **Validation before download**: the in-memory `Fixture` object is passed through the existing `serializeFixture` (no reimplementation), and before offering the download, `parseFixture(serializeFixture(fixture))` is round-tripped and checked `.ok` as a cheap internal sanity check (catches a capture-buffer bug before it reaches disk); on failure the capture is discarded with a console warning (dev-only, never shown to a player since this whole module is DEV-gated).
-- **File name**: `<move>-standing-<side-or-'none'>-game-<timestamp>.json`, e.g. `vrikshasana-standing-left-game-20260214T073012.json`. One file is downloaded per move (via a Blob + `<a download>`, no network request), including skipped moves.
-- **Privacy**: capture buffers hold only the same `PoseFrame` landmark numbers the pose adapter already produces; nothing is uploaded; `notes` never contains a name, matching `privacy.md` and the detector's own fixture rule.
+  - `replay`: `{ side, supportAid, targetMs }`, each included only when used. `side` for sided holds; `supportAid: true` when the chair/wall toggle was on; `targetMs` is the target **actually asked for** (10000, or 5000 with gentler), always at least the fixture floor of 1000.
+  - `expected` (the label): the target the game asked for.
+    - Rep moves: `{kind:'reps', count: totalTarget, perSide?: {left: perSideTarget, right: perSideTarget}}` where the targets are the ones in force for that move (5 or 3; 2+2 or 1+1). `perSide` is present for the three sided rep moves.
+    - Hold moves: `{kind:'hold', result:'complete', completeCount:1, brokenCount:0}`.
+    - This holds for **completed and skipped moves alike**. A skipped move is **never** labelled with the reps reached so far. If the player really did not do the move, the developer deletes the file.
+  - `notes`: completed: `"game capture: detector reported N"`; skipped (button, key or auto): `"skipped; detector reported N"`. `N` is the detector's raw count at save time for rep moves, or `"hold complete"`, `"hold broken"` or the held milliseconds for holds. Never a name or identity, per the fixture format and `fixtures/poses/README.md`.
+- **Surplus reps**: a completed rep move whose raw side count exceeded the cap is still labelled with the capped targets (as designed); the raw counts go into `notes`. The developer decides whether to keep it.
+- **Sided holds**: one fixture per hold side (`replay.side` set). The right-side fixture reuses the move's neutral segment followed by the right-side frames only.
+- **Validation before download**: the in-memory `Fixture` goes through the existing `serializeFixture`; `parseFixture(serializeFixture(fixture))` must return `.ok`. On failure the capture is discarded with a console warning (dev only).
+- **File name**: `<move>-standing-<side-or-'none'>-game-<timestamp>.json`, for example `vrikshasana-standing-left-game-20260214T073012.json`. One file per rep move, one per hold side, downloaded through a Blob and `<a download>`; no network request.
+- **Privacy**: buffers hold only the `PoseFrame` landmark numbers the pose adapter already produces; nothing is uploaded.
 
 ## Dev-Only Fixture Replay Source
 
-Already specified under **Pose Source Abstraction** (`FixtureReplayPoseSource`). Playback speed defaults to `1` (real-time, matching recorded inter-frame deltas); the dev UI exposes a `speed` select (`0.5`, `1`, `2`, `4`) for faster manual testing of a full session without a person in front of the camera.
+Specified under **Pose Source Abstraction** (`FixtureReplayPoseSource`). Playback speed defaults to `1`; the dev UI offers a `speed` select (`0.5`, `1`, `2`, `4`) for testing a full session without a person in front of the camera. Because the controller's timers are wall-clock, replaying at speed 4 does not change the 8 s intro or 45 s offer timing.
 
-## Render-State Interface and Placeholder Art Strategy
+## Render-State, View Model and Overlay Screens
 
 ```pascal
-INTERFACE RenderState
-  phase: 'title' | 'notice' | 'modeChoice' | 'cameraSetup' | 'framing' | 'calibrating'
-       | 'move' | 'breath' | 'dawn'
-  story: StoryState               // sunHeight, ghosts, phase
-  activeMove?: { moveId, side?, progressFraction: number, subState: 'intro'|'getReady'|'recalibrating'|'playing'|'hinted'|'done' }
-  hint?: { kind: GuidanceKind, text: string }
-  streak?: { days: number }
+// src/session/renderState.ts (pure type)
+STRUCTURE RenderState
+  screen: 'title' | 'notice' | 'modeChoice' | 'cameraSetup' | 'framing' | 'calibrating'
+        | 'move' | 'breath' | 'dawn'
+  mode: 'camera' | 'keyboard' | undefined
+  story: StoryState
+  gentler: boolean
+  supportAid: boolean
+  move: MoveRender | undefined
+  hint: { kind: HintKind, text: string } | undefined
+  offerKeyboard: { reason: 'camera-denied' | 'model-load-failed' | 'calibration-failed' | 'camera-lost' } | undefined
+  breath: { remainingS: number, progressFraction: number } | undefined
+  streak: { days: number } | undefined
+END STRUCTURE
+
+STRUCTURE MoveRender
+  moveId: MoveId
+  displayName: string                 // "Gaja vadivu (elephant squat)"
+  position: { index: number, of: 9 }
+  subState: 'intro' | 'getReady' | 'recalibrating' | 'playing' | 'hinted' | 'offer'
+  side: Side | undefined              // the side being asked for
+  progressFraction: number            // 0..1
+  reps: { done: number, target: number, perSide?: { left: number, right: number, cap: number } } | undefined
+  hold: { heldMs: number, targetMs: number } | undefined
+  introCountdownS: number | undefined       // whole seconds, ceil
+  getReadyCountdownS: number | undefined
+  movingOnCountdownS: number | undefined    // whole seconds, only in 'offer'
+  showSupportToggle: boolean          // true only for virabhadrasana-ii and vrikshasana
+END STRUCTURE
+
+// src/session/viewModel.ts (pure, no DOM)
+STRUCTURE OverlayViewModel
+  screen: RenderState.screen
+  headline: string
+  lines: string[]                       // body text lines, in order
+  buttons: ButtonVm[]                   // { id: UiAction, label, pressed?, emphasised? }
+  countdown: { label: string, seconds: number } | undefined
+  hint: string | undefined
+  hud: { countText: string, fillFraction: number, srText: string } | undefined
+  skipVisible: boolean                  // true on every move and in breath
 END STRUCTURE
 ```
 
-- `SessionController` recomputes one `RenderState` object per tick/event and pushes it to **both** the Phaser scene (`PulariScene.applyRenderState(state)`) and the HTML overlay controller (`src/ui/overlayController.ts`'s `render(state)`), so the two layers never read from each other, only from this one object. This is the seam a future art pass swaps behind: Phaser draws whatever `story`/`activeMove` says using an **asset manifest keyed by id** (`src/game/assets/manifest.ts`, e.g. `{ 'ghost.yakshi': 'placeholder-rect', 'sun': 'placeholder-circle', ... }`), and today every manifest entry maps to a **placeholder-drawing module** (`src/game/assets/placeholders.ts`) that draws a labelled `Phaser.GameObjects.Graphics` shape (circle for the sun, rectangles for ghosts/tharavad, a simple ellipse for the lamp) instead of a sprite. Swapping in real art later means replacing `placeholders.ts`'s renderer for a given manifest key with a sprite loader — no change to `SessionController`, `RenderState`, or the scene's per-id draw calls.
-- HTML overlay screens (`src/ui/`, one controller per screen, shown/hidden by `phase`):
-  1. **Notice** — safety + privacy text (exact strings in Requirements).
-  2. **ModeChoice** — Camera / Keyboard buttons, plus the "offer keyboard" variant shown after camera denial or 3 failed calibrations.
-  3. **IntroCard** — name, instruction, gentler option, "I'm ready" button.
-  4. **HintBanner** — persistent small banner area, shows `hint.text` when present, always coexists with the Skip button (never a modal that blocks it).
-  5. **MoveHud** — rep count / hold fill readout (numeric + described in text for screen readers), Skip button, and (for balance/sided holds) a "Use a chair or wall" toggle that sets `supportAid`.
-  6. **Dawn** — "Dawn has come to the tharavad", streak days, "Come back tomorrow", "Continue" button back to Title.
-- All interactive controls (Skip, mode choice, "I'm ready", chair/wall toggle, Continue) are real HTML `<button>` elements, not Phaser-drawn hit areas, for keyboard/screen-reader accessibility and because large, high-contrast text is far simpler to guarantee in HTML/CSS than in a canvas.
+- `SessionController` recomputes one `RenderState` per tick or event and pushes it to **both** `PulariScene.applyRenderState` and `overlayController.render`, so the two layers read only this one object. This is the seam a later art pass swaps behind: Phaser draws whatever `story`/`move` says using an **asset manifest keyed by id** (`src/game/assets/manifest.ts`), and today every entry maps to a **placeholder-drawing module** (`src/game/assets/placeholders.ts`) that draws a labelled `Phaser.GameObjects.Graphics` shape. Swapping in real art replaces the renderer for a manifest key; `SessionController`, `RenderState` and the scene's per-id draw calls do not change.
+- **`toViewModel` is the single place** that decides which screen is visible, which text each shows, which buttons exist, which countdown label is shown and whether Skip is visible. The DOM layer copies it. Countdown seconds are whole numbers, so the DOM only updates when the number changes.
+- Overlay screens (all strings are in `src/session/texts.ts`; exact strings are in Requirements):
+  1. **Notice**: safety and privacy text, then "I understand".
+  2. **ModeChoice**: Camera / Keyboard buttons, plus the keyboard-offer variant after camera denial or 3 failed calibrations.
+  3. **IntroCard**: name, instruction, target, gentler line, "Starting in N s", "I'm ready", "Gentler", and for the two balance holds a "Use a chair or wall" toggle.
+  4. **HintBanner**: shows `hint.text` when present, always alongside the Skip button.
+  5. **MoveHud**: rep count or hold fill (numeric, with a text version for screen readers), the Skip button, and the skip offer ("Moving on in N s", "Gentler", "Skip now").
+  6. **Dawn**: "Dawn has come to the tharavad", the streak days, "Come back tomorrow", and a "Continue" button back to Title.
+- All interactive controls are real HTML `<button>` elements, not Phaser hit areas, for keyboard and screen-reader access and because large, high-contrast text is easier to guarantee in HTML/CSS.
 
 ## Accessibility and Readability Rules
 
 Read from about 2 m (standing play distance):
 
-- Headline text (move names, dawn message): minimum 64 px at a 1080p viewport height, scaled with `clamp()`/viewport units so it stays proportionally large on other sizes (`font-size: clamp(40px, 6vh, 96px)`).
-- Body text (instructions, hints, counts): minimum 32 px at 1080p (`font-size: clamp(22px, 3.2vh, 48px)`).
-- No text anywhere below 22 px at any viewport size (absolute floor, for small windows/judge laptops).
-- Contrast ratio ≥ 7:1 (WCAG AAA) between text and its background for all overlay text, verified by picking overlay background/text colour pairs from a fixed palette table in `src/ui/theme.ts` with ratios computed and asserted by a unit test (`tests/unit/theme.test.ts`) using the standard relative-luminance formula.
-- Layout: overlays use a single centred column, max text line length ~40 characters (readable at a glance from across a room), generous padding, and the Skip/mode buttons are always in the same screen corner across screens so a player never has to search for them.
+- Headline text (move names, dawn message): at least 64 px at a 1080p viewport height, scaled with `clamp()`/viewport units (`font-size: clamp(40px, 6vh, 96px)`).
+- Body text (instructions, hints, counts, countdowns): at least 32 px at 1080p (`font-size: clamp(22px, 3.2vh, 48px)`).
+- No text below 22 px at any viewport size.
+- Contrast ratio at least 7:1 (WCAG AAA) between text and background for all overlay text. Colour pairs come from a fixed palette in `src/ui/theme.ts`, and a unit test (`src/ui/theme.test.ts`) computes each ratio with the standard relative-luminance formula. `theme.ts` is a pure data file with no DOM access, so it is testable in the `node` environment.
+- Layout: a single centred column, line length about 40 characters, generous padding, and the Skip/mode buttons in the same screen corner on every screen. The countdown label is large body text, always visible next to the "I'm ready" button.
 
 ## Error Handling
 
 | Situation | Behaviour |
 |---|---|
-| Camera permission denied | `PoseSourceError {kind:'camera-denied'}` → show "No camera access — you can still play with the keyboard." → `ModeChoice` with Keyboard highlighted. |
-| Model load failed (`.task` or WASM 404/parse error) | `PoseSourceError {kind:'model-load-failed', file}` → same keyboard offer; file name logged to console only (dev diagnosis), never shown to the player. |
-| Camera revoked mid-session | Treated as a late `camera-denied`; progress preserved, `InputSource`/`PoseSource` swapped to keyboard, current move resumes at `Playing`. |
-| Calibration fails 1–2 times (initial) | Retry prompt, same screen, `failCount` increments. |
+| Camera permission denied | `PoseSourceError {kind:'camera-denied'}` → show "No camera access. You can still play with the keyboard." → `ModeChoice` with Keyboard highlighted. |
+| Model load failed (`.task` or WASM 404/parse error) | `{kind:'model-load-failed', file}` → same keyboard offer; the file name is logged to the console only. |
+| Camera revoked or stopped mid-session (`onError`, or the video track `ended`) | During a Move: progress preserved (counts, held time, weight), input swapped to keyboard, hint "The camera stopped. You can keep going with the keyboard.". An intro card stays until its deadline; get-ready and recalibrating go to `Playing` at once; playing, hinted and offer stay; a hold's held time becomes the keyboard hold's start value. Before the routine (setup, framing, calibrating): back to `ModeChoice` with keyboard offered. In Breath and Dawn: nothing changes. |
+| Page hidden then shown | `shiftTime` moves every deadline later by the hidden time (D27). |
+| Repeated or doubled input (key repeat, key plus button, Space held across a screen change) | Key repeats are ignored; the Input_Guard ignores guarded inputs for 400 ms after a screen or Move change; held keys are released on screen change, blur and hidden (D2, D38, D39). |
+| `localStorage` read throws or is unavailable | The adapter returns null, the record counts as missing (D37). |
+| Fixture missing or unparsable in replay mode (DEV only) | No frames for that Move, one console message; calibration times out and falls back, Skip and timers work (D46). |
+| Window resized | Fixed 1920 by 1080 logical canvas scaled to fit, overlay in viewport units; state unchanged (D51). |
+| Tab closed mid-session | Nothing is stored; the streak changes only at dawn (PENDING USER DECISION, see Analysis decisions). |
+| Calibration fails 1–2 times (initial) | No failure message (D13), the line "Stand still with your arms at your sides." stays, automatic retry after 3 s, `failCount` increments. |
 | Calibration fails 3 times (initial) | Offer keyboard mode (`ModeChoice`), `failCount` resets on return. |
-| Per-move recalibration fails (any of 3 attempts) | Silent retry (see O1); after 3, continue the move with the previous profile and a soft hint. |
-| Gating guidance active during a move | Move timers paused; hint shown; Skip remains available. |
-| No progress for 45 s | Gentle offer of the gentler option or Skip; no penalty text; timer only runs while not already gated by guidance. |
-| `localStorage` write fails (streak) | Session completes normally; in-memory streak shown once; persistence silently skipped. |
-| Corrupt/hostile streak record in storage | Treated as absent; streak restarts at 1 on this finish. |
-| Fixture capture round-trip fails (DEV only) | Capture discarded, console warning, no player-visible effect (feature is DEV-gated). |
+| Per-move recalibration fails (any of 3 attempts) | Silent retry; after 3, continue with the previous profile and a soft hint. |
+| Gating guidance during a move | Game timers pause, the offer is withdrawn, hint shown, Skip stays available. |
+| No progress for 45 s | The offer "Moving on in 10 s" with Gentler and Skip now; progress cancels it; otherwise the move is skipped without penalty. |
+| `localStorage` write fails (streak) | Session completes normally; the in-memory streak is shown once; persistence silently skipped. |
+| Corrupt/hostile streak record | Treated as absent; streak restarts at 1 on this finish. |
+| Fixture capture round-trip fails (DEV only) | Capture discarded, console warning. |
 
 ## Testing Strategy
 
-### Unit tests (`src/session/**/*.test.ts`, `src/game/**/*.test.ts` where feasible without a real canvas)
+No new test dependency is added (no `jsdom`). Overlay logic is a pure function, so it is tested with plain objects in the existing `node` environment; the DOM layer is thin and checked by hand.
 
-- Routine table shape (all 9 moves present, order fixed, weights sum to 28, sided holds have exactly 2 sides).
-- `sunProgress` on specific sequences (one example per phase boundary).
-- `shouldOfferKeyboard` threshold (`failCount` 0,1,2 → false; 3 → true).
-- Streak: same-day no-op, consecutive-day increment, one-day-gap restart, invalid/corrupt record rejected, future-dated record rejected, DST-adjacent dates (a session the night before a "spring forward" and the morning after still count as consecutive local days).
-- Per-side rep capping: a third same-side rep before the other side reaches its cap does not complete the move, and does not get lost from the displayed count.
-- `RenderState` contrast table assertions (`theme.test.ts`).
-- Keyboard hold grace: release within grace resumes; release past grace resets to seeking.
+### Unit tests (`src/session/**/*.test.ts`, `src/dev/*.test.ts`, `src/ui/theme.test.ts`)
 
-### Property-based tests (fast-check 4.11.0, Vitest `tests/properties/` project, 100+ iterations, `tests: Feature: game-session, Property N` tag)
+- Routine table: nine moves in fixed order, weights sum to 26, sided holds have two sides, `targetsFor` returns the table values for gentler on and off, gentler targets never exceed normal ones, gentler `targetMs` is at least 1000.
+- `sunProgress` on specific sequences (one example per phase boundary); a skipped sided hold credits only the remainder.
+- `shouldOfferKeyboard` (`failCount` 0, 1, 2 → false; 3 → true).
+- **Timers, with a fake `nowMs`** (the machine has no real timers): intro auto-advances at 8000 ms in camera mode (→ getReady) and keyboard mode (→ playing); "I'm ready" before 8 s advances at once and the deadline no longer fires; the intro countdown is not paused by guidance; get-ready lasts 2500 ms; initial calibration retries after 3000 ms; the offer appears at 45000 ms without progress; auto-skip fires 10000 ms later and credits the same weight as Skip; a progress event during the offer cancels it and restarts the 45 s timer; a gating guidance during the offer cancels it; the 45 s deadline moves later by the gated duration.
+- Gentler: choosing it mid-move keeps counts, completes the move if the counts already meet the new target, and stays on for later moves; the chair/wall toggle only affects the two balance holds and changes the grace constant; a new session starts with both off.
+- Detector bridge call order, with a fake detector: `setActiveMove`/`startHold` are called only after `recalibrationOk` or after the third `recalibrationFailed`; never during `recalibrating`; events for a non-active move are ignored; a hold side completes at the session's current target.
+- Streak: same-day no-op, consecutive-day increment, one-day-gap restart, corrupt record rejected, future-dated record rejected, DST-adjacent dates.
+- Per-side rep capping: an over-cap rep does not complete the move and is kept in the displayed count; either open side is accepted; the prompted side starts at `left`.
+- **View model** (`toViewModel`, one example per screen): title; notice with the exact safety and privacy strings; mode choice and the keyboard-offer variant; intro card for each of the nine moves (name, instruction, target, gentler line, countdown "Starting in N s", "I'm ready"); get-ready; hint banner; HUD with count and hold fill; the offer with "Moving on in N s" and the two buttons; breath; dawn with the streak days and "Continue". Skip is visible on every move and in breath.
+- **Text rules** (`texts.test.ts`): every instruction line equals the supplied text; no card text or hint matches a denylist of promises that a smaller movement counts (`still counts?`, `even a (little|small)`, `a small`, `a little`, `a bit`, `only as`, `as (high|far|low) as`, `is enough`, `any comfortable`, `comfortable`); gentler lines contain the numbers from `targetsFor` ("3 instead of 5", "1 on each side", "5 seconds instead of 10"); the Vrikshasana main line says "calf or inner thigh" and "never on the knee"; Vrikshasana and Virabhadrasana II gentler lines mention a chair or wall.
+- Capture label (`buildCaptureLabel`): a skipped rep move is labelled with the target (not the reps reached) and notes "skipped; detector reported N"; a skipped hold is labelled `complete`; gentler targets are used; completed moves are unchanged; moves skipped before `Playing` save nothing.
+- Theme contrast ratios (`theme.test.ts`).
+- Keyboard hold grace: release within the grace resumes; release past the grace resets to seeking.
 
-Exactly four **required** properties (P1–P4), matching the user's mandate. Generators described per property; everything else is explicitly optional.
+### Property-based tests (fast-check 4.11.0, Vitest `tests/properties/` project, 100+ iterations, tag `Feature: game-session, Property N`)
 
-- **(Required) Property 1 — Every path reaches dawn.**
-  Generator: a random finite sequence of `{complete, skip}` inputs applied to each pending move/phase item in turn (never more inputs than items remain), i.e. generate a random interleaving where every item eventually receives exactly one terminal input. Drive the pure `SessionMachine` (no detector, no DOM) with that sequence. Assert the final state is `Dawn`.
-- **(Required) Property 2 — Sun progress is monotone and ends at 1.**
-  Generator: same random complete/skip sequence as P1. Sample `sunProgress` after every transition. Assert the sampled sequence is non-decreasing and the last sample equals 1.
-- **(Required) Property 3 — Sided moves are always left then right.**
-  Generator: random valid input sequences restricted to the four sided items (`ashva-vadivu`, `kalari-leg-swing`, `side-dodge`, `virabhadrasana-ii`, `vrikshasana`... note the first three are per-rep alternating, the latter two are per-hold sequential). Assert that for `virabhadrasana-ii` and `vrikshasana` the machine never requests/accepts a `right`-side hold start before the `left` side for that move has reached `Done`; assert that for the per-rep alternating moves, the *first* accepted progress-capped side in a session is always `left` (the fixed starting side), i.e. the "next expected side" hint/target always begins at `left`.
-- **(Required) Property 4 — Streak rules across midnight and missed days.**
-  Generator: random sequences of `(dateOffsetDays: integer, sameDayRepeat: boolean)` pairs applied via a fake `Clock`, including offsets that straddle a generated DST transition date. Assert: consecutive-day offsets (+1) increment `currentStreak` by exactly 1; a `sameDayRepeat` second call on the same local date leaves `currentStreak` unchanged; any offset ≥ 2 days resets `currentStreak` to 1; the resulting record always round-trips through `parseStreakRecord`.
+Exactly four **required** properties (P1 to P4). Everything else is optional.
 
-Optional property tests (marked optional; may be added during implementation, not required for sign-off):
+- **(Required) Property 1: Every path reaches dawn.** Generator: a random finite sequence over the pending items where each item receives exactly one terminal input (complete by progress inputs, manual skip, or auto-skip by letting the offer run out), interleaved with random `setGentler` and `setSupportAid` and random timer ticks. Drive the pure `SessionMachine` with a fake clock. Assert the final state is `Dawn`.
+- **(Required) Property 2: Sun progress is monotone and ends at 1.** Same generator. Sample `sunProgress` after every transition. Assert the samples are non-decreasing and the last is 1.
+- **(Required) Property 3: Sided moves are prompted left first.** Generator: random valid input sequences for the five sided items. Assert: for the three rep moves the *prompted* side (`ActiveMoveState.side`) at the start of the move is always `left`, and it becomes `right` only after the left side reaches its cap (a rep on the open right side before that is still accepted and counted, so the first *accepted* side may be either); for `virabhadrasana-ii` and `vrikshasana` the machine never requests or accepts a `right` hold before the `left` hold completed.
+- **(Required) Property 4: Streak rules across midnight and missed days.** Generator: random `(dateOffsetDays, sameDayRepeat)` pairs on a fake `Clock`, including offsets that straddle a DST date. Assert: +1 day increments by exactly 1; a same-day repeat leaves the streak unchanged; an offset of 2 or more resets to 1; every record round-trips through `parseStreakRecord`.
 
-- *(Optional)* Property 5 — Detector `rep-completed`/`hold-complete` events for a given move never decrease the move's displayed progress fraction (regression guard on the detector-bridge mapping, using a model of the detector rather than the real one).
-- *(Optional)* Property 6 — Keyboard-mode hold grace is a faithful mirror of the camera-mode grace constant (same numeric threshold used in both code paths).
-- *(Optional)* Property 7 — Fixture round-trip for dev capture: for any generated in-buffer capture, `parseFixture(serializeFixture(fixture)).ok === true` and the parsed fixture is deep-equal to the input (this duplicates detector-level round-trip coverage but guards the game's fixture-building code specifically).
+Optional property tests (may be added during implementation; not required for sign-off):
 
-### Scene/overlay tests (minimal, example-based)
-
-- `PulariScene`/`overlayController` are tested by constructing them against a **fake `RenderState`** and asserting the resulting DOM/Phaser-object structure for one representative state per screen (title, notice, intro card, hint banner visible, dawn) — not a full Phaser headless run, since Phaser's own rendering is out of scope to test; only "does this `RenderState` produce the right DOM nodes / Phaser object properties" is asserted, using `document` in the overlay tests (Vitest `environment: 'jsdom'` for `src/ui/**/*.test.ts` only — **Open Issue O3**) and a minimal mock of the Phaser `Graphics`/`Text` API surface for `src/game/**/*.test.ts`.
+- *(Optional)* Property 5: detector progress never regresses displayed progress (until `hold-broken`).
+- *(Optional)* Property 6: keyboard hold grace equals the camera hold grace constants.
+- *(Optional)* Property 7: dev capture fixtures round-trip through `serializeFixture`/`parseFixture`.
+- *(Optional)* Property 8: any progress input received while the skip offer is showing cancels the auto-skip, so the move is never auto-skipped after progress.
+- *(Optional)* Property 9: for every move, gentler targets are at most the normal targets and every hold `targetMs` is a whole number of at least 1000.
 
 ### Build test
 
-- `tests/build/no-dev-code.test.ts`: runs after a `vite build` (invoked by the test itself via Vitest's child-process or a pre-step documented in the test file's comment) and asserts the `__PULARI_DEV_MARKER__` string is absent from every file under `dist/`.
+- `tests/build/no-dev-code.test.ts`: builds the production bundle itself into a temporary folder and asserts the `__PULARI_DEV_MARKER__` string is absent from every emitted file, with a positive-control build that must contain it (see "Production exclusion of `src/dev`"). It, together with the pure view-model tests, replaces any DOM test harness.
+
+### Other tests added by the analysis
+
+- `tests/lint/boundaries.test.ts` (ESLint Node API, R23.8) and `tests/hygiene/files.test.ts` (R25.7), both in the existing `unit` project.
+- Keyboard source tests (key repeat, held key released on screen change, `preventDefault`), machine tests for `shiftTime`, the Input_Guard and the update order, and a camera-loss test per sub-step (R4.4).
+
+### Checked by hand in a browser (not automated)
+
+The Phaser rendering, the DOM layer's look (type sizes at 2 m, contrast on a real screen), the camera permission prompt, a full camera session standing 2 m away with no clicking, and the placeholder art. Each criterion in Requirements marked "manual" is in this list.
 
 ## Correctness Properties
 
@@ -610,97 +813,196 @@ Optional property tests (marked optional; may be added during implementation, no
 
 ### Property 1: Every path reaches dawn
 
-**Required.** For any sequence of complete/skip inputs that eventually resolves every move and phase item exactly once, the session state machine reaches the `Dawn` state.
+**Required.** For any sequence of complete, skip (manual or automatic), gentler and chair/wall inputs that eventually resolves every move and phase item exactly once, the session state machine reaches the `Dawn` state.
 
-**Validates: Flow bullet (title → notice → mode choice → phases → dawn)**
+**Validates: Requirements 1.1, 1.2, 1.6**
 
 ### Property 2: Sun progress never decreases and ends at 1
 
-**Required.** For any sequence of complete/skip inputs that eventually resolves every move and phase item exactly once, the sampled `sunProgress` values after each transition form a non-decreasing sequence whose final value is 1.
+**Required.** For any such sequence, the sampled `sunProgress` values after each transition form a non-decreasing sequence whose final value is 1.
 
-**Validates: Progress-and-story bullet (sun height never goes down, reaches full dawn)**
+**Validates: Requirements 15.2, 15.5**
 
-### Property 3: Sided moves always proceed left then right
+### Property 3: Sided moves are prompted left first
 
-**Required.** For any valid sequence of inputs to a sided move (`virabhadrasana-ii`, `vrikshasana`, and the per-rep alternating moves `ashva-vadivu`, `kalari-leg-swing`, `side-dodge`), the left side is always the first side offered or accepted, and for the two sequential-hold moves the right side's hold is never started before the left side's hold has completed.
+**Required.** For any valid sequence of inputs to a sided move, the side the game prompts first is always `left`. For the per-rep alternating moves (`ashva-vadivu`, `kalari-leg-swing`, `side-dodge`) a rep on either open side is accepted, so the *prompted* side is what is asserted, not the first accepted side. For the sequential holds (`virabhadrasana-ii`, `vrikshasana`) the right side's hold is never started before the left side's hold has completed.
 
-**Validates: Phase 2 bullet (Virabhadrasana II and Vrikshasana left then right); per-move bullet (per-side rep mapping and alternating)**
+**Validates: Requirements 7.4, 7.9, 7.10**
 
 ### Property 4: Streak rules hold across midnight and missed days
 
-**Required.** For any sequence of session-finish events separated by generated day offsets (including offsets that straddle a DST transition), a same local-day repeat leaves the streak unchanged, a one-day gap increments the streak by exactly 1, and a gap of two or more days resets the streak to 1; every resulting stored record is valid per `parseStreakRecord`.
+**Required.** For any sequence of session-finish events separated by generated day offsets (including offsets that straddle a DST transition), a same local-day repeat leaves the streak unchanged, a one-day gap increments it by exactly 1, and a gap of two or more days resets it to 1; every resulting record is valid per `parseStreakRecord`.
 
-**Validates: Progress-and-story bullet (streak in localStorage, consecutive local calendar days, missed day restarts at 1)**
+**Validates: Requirements 18.6, 18.7, 18.8, 18.11**
 
 ### Property 5: Detector progress never regresses displayed progress
 
-**Optional.** For any sequence of `rep-completed`/`hold-progress` events for one move, the mapped on-screen progress fraction for that move is non-decreasing until a `hold-broken` event, which is the only event allowed to reduce it.
+**Optional.** For any sequence of `rep-completed`/`hold-progress` events for one move, the mapped progress fraction is non-decreasing until a `hold-broken` event, which is the only event allowed to reduce it.
 
-**Validates: Per-move bullet (live feedback: rep count toward target, or the hold timer filling)**
+**Validates: Requirements 12.6**
 
 ### Property 6: Keyboard hold grace matches camera hold grace
 
-**Optional.** For any hold move and any support-aid setting, the keyboard-mode grace window used before resetting an interrupted hold equals the numeric constant used for the same move/support-aid combination in the detector-bridge mapping.
+**Optional.** For any hold move and any support-aid setting, the keyboard-mode grace window equals the constant used for the same combination in the detector bridge.
 
-**Validates: Keyboard-mode bullet (hold timer pauses with the same grace/no-shame rule)**
+**Validates: Requirements 19.3, 19.4**
 
 ### Property 7: Dev capture fixtures round-trip
 
 **Optional.** For any generated in-buffer capture built by the dev capture module, serializing then parsing the fixture succeeds and yields a value deep-equal to the input.
 
-**Validates: Dev-only bullet (fixture capture switch, Fixture v1 format)**
+**Validates: Requirements 20.11, 20.12**
+
+### Property 8: Progress cancels a pending auto-skip
+
+**Optional.** For any moment during the skip offer, a progress input (counted rep, hold progress, hold complete) returns the move to `playing`, clears the auto-skip deadline and restarts the no-progress deadline, so the move cannot be auto-skipped from that offer.
+
+**Validates: Requirements 10.10**
+
+### Property 9: Gentler targets never exceed normal targets
+
+**Optional.** For every move in the routine, the gentler rep target is at most the normal rep target, the gentler hold `targetMs` is at most the normal one, and every hold `targetMs` is a whole number of at least 1000.
+
+**Validates: Requirements 8.1, 8.3**
 
 ## Dependency and Package Changes
 
 - Add `phaser` at exactly `3.90.0` (no `^`/`~`) to `dependencies` in `package.json`.
-- No other new dependencies. fast-check 4.11.0 is already pinned (devDependencies) and reused for the property tests above.
-- `vite.config.ts`: no change required to run Phaser (it has no special bundler needs at this pin); if a dev-only chunk warning appears for `src/dev/*`, address it with `build.rollupOptions` chunking only if actually hit during implementation (not assumed here).
-- `eslint.config.js`: add the `src/session/**/*.ts` restricted-imports/globals block described above.
-- `.gitignore`: add `.vitest/` (Vitest 5.1.1's local cache/temp directory), keeping `fixtures/video/` and never adding `.kiro/`. *(This edit is made now, as part of this spec's housekeeping — see below.)*
+- No other new dependencies. In particular **no `jsdom`**. fast-check 4.11.0 is already pinned (devDependencies) and reused.
+- `vite.config.ts`: no change required to run Phaser; add `build.rollupOptions` chunking for `src/dev/*` only if a warning actually appears during implementation. The Vitest `projects` array stays at `unit` and `properties`, both `node`; the `unit` project already includes `src/**/*.test.ts` and `tests/**/*.test.ts`.
+- `eslint.config.js`: add the `src/session/**/*.ts` and `src/ui/**/*.ts` blocks described above.
+- `.gitignore`: `.vitest/` and `fixtures/video/` are already listed (checked); nothing to add, and `.kiro/` is never added.
 
 ## Open Issues and Assumptions
 
-These are the places where the feature description left a choice open, or where this design made an interpretation. Each is the kind of question that would otherwise have been asked of the user.
+### Resolved
 
-- **O1 — Per-move recalibration failure policy.** Resolved as: silent retry up to 3 attempts, not counted toward the 3-strikes keyboard offer, falling back to the previous profile after 3 failures. Alternative considered: counting per-move failures toward the same `failCount` as initial calibration. Rejected because it would let a single flaky mid-session moment accidentally force a player to keyboard mode after they already proved camera mode works once.
-- **O2 — Hold target source of truth.** The design fixes every hold's `targetMs` at 10000 (10 s) from the routine table and always passes it explicitly to `startHold`/capture, rather than relying on the detector's own `hold.targetMs` defaults (which are also 10 s per `HOLD_TARGET_DEFAULT_MS` today, but the game should not depend on that constant staying in sync). **Open question for the user**: should the gentler option also shorten the hold target (e.g. 7 s) rather than only setting `supportAid`? This design currently assumes gentler affects *support*, not *duration*, to keep "never push for depth" framed as stability support rather than a shorter workout — but a shorter option may be friendlier for very deconditioned players. Flagged for product review.
-- **O3 — Test environment split.** `vite.config.ts`'s current Vitest `projects` array has `unit` and `properties` projects, both `environment: 'node'`. This design needs `environment: 'jsdom'` for `src/ui/**/*.test.ts` DOM-assertion tests. Proposed approach: add a third project `ui` scoped to `src/ui/**/*.test.ts` with `environment: 'jsdom'`, leaving `unit`/`properties` on `node`. This requires adding `jsdom` as a new pinned devDependency (not yet installed) — **flagged**, since the instructions say "nothing else" for dependency changes; the user should confirm whether `jsdom` is acceptable or whether overlay DOM tests should instead use minimal hand-rolled DOM stubs to avoid the new dependency.
-- **O4 — Keyboard "next expected side" when both sides are already satisfied early.** If a player somehow drives one side's count past its cap very quickly (keyboard: rapid Space taps) while the detector/keyboard source keeps emitting progress, the design (Per-side rep target mapping) keeps accepting and displaying every rep but never grants credit for capped sides. Confirmed as intended ("ignored for the target, still shown"); flagged here only because the user's prompt asked the design to "state" this explicitly — done.
-- **O5 — Breath phase input.** Breath is "timer only, no pose detection" per the product steering. This design assumes the detector/pose source is fully stopped (or at least not actively gating) during Breath, and Skip is still available (consistent with "a Skip control on every move" — Breath is treated as a move-like item for this purpose, with its own Skip, even though it is not in the routine table's move list). Confirmed assumption, not asked of the user.
-- **O6 — Gentler option persistence.** Whether choosing "gentler" (or the chair/wall toggle) for one move carries forward as a default for later moves in the same session, or must be chosen fresh per move, is left as a per-move, non-persisted choice in this design (simplest, no hidden state). Flagged as a product question: a returning player who always needs the chair might prefer it to stick for the session or even persist like the streak.
-- **O7 — Dawn screen's exact "today's streak" number.** Uses the streak value *after* `recordSessionFinished` is applied for this run (so a first-ever finish shows "1", not "0"). Assumed obviously correct from the product brief's wording ("today's streak"); not re-confirmed with the user.
-- **O8 — Chair/wall UI affordance.** The design offers the chair/wall choice as a toggle shown alongside the Move HUD for Virabhadrasana II and Vrikshasana specifically (the two balance/sided holds named in the safety steering), not as a global settings toggle. Matches "balance poses always offer chair or wall" literally; flagged only to confirm scope (not, e.g., Ashva vadivu, which is a lunge not formally a balance pose in the steering list).
+- **O1 — Per-move recalibration failure policy.** Resolved: silent retry, 3 attempts in total, not counted toward the 3-strikes keyboard offer, then fall back to the previous profile with the soft hint "Using your last position. Stand where you started for best results."
+- **O2 — Hold target and the gentler option.** Resolved: **yes**, gentler shortens the hold to 5 s (`startHold` `targetMs` 5000). Checked: the detector accepts any whole `targetMs` of at least 1000 (`MIN_TARGET_MS` in `fixture.ts`, `hold.targetMs.*` range in `config.ts`); `HoldTracker.start` uses the value passed. The game always passes `targetMs` explicitly.
+- **O3 — Test environment.** Resolved: **no new dependency, no `jsdom`.** The overlay logic is the pure `toViewModel` in `src/session` (RenderState in, view model out: visible screen, texts, buttons, countdowns) and is unit-tested in `node`. The DOM layer in `src/ui` is thin and untested; the build test and the view-model tests replace any DOM harness. Chosen location: `src/session/viewModel.ts`, because the ESLint boundary there already forbids the DOM and `src/ui` may import `src/session`.
+- **O4 — Over-cap reps on one side.** Agreed as designed: shown, not credited past the cap.
+- **O5 — Breath phase input.** Agreed: timer only, pose source not gating, Skip available, same `BREATH_MS`.
+- **O6 — Gentler persistence.** Resolved: once chosen, gentler (and the chair/wall toggle, until switched off) stays on for the rest of the session. Not persisted across sessions.
+- **O7 — Dawn streak number.** Agreed: the streak after `recordSessionFinished` for this run.
+- **O8 — Chair/wall affordance.** Agreed: shown for Virabhadrasana II and Vrikshasana only.
+
+### Assumptions made in this revision
+
+- **A1.** The intro countdown does not pause while the body is out of view (reasons above).
+- **A2.** A gating guidance that starts during the skip offer withdraws the offer and restarts the 45 s timer.
+- **A3.** The same timers apply in keyboard mode. Enter, S, G, C and the buttons are always available.
+- **A4.** After a failed initial calibration the retry is automatic after 3 s (`CALIBRATION_RETRY_MS`). Title, notice, mode choice, the keyboard offer after three failures, and the dawn Continue are the only screens that need a click or Enter.
+- **A5.** Gentler is one-way for the session (no "undo"); the chair/wall control is a toggle. The G and C keys are shortcuts added for near-keyboard players.
+- **A6.** Choosing gentler or toggling chair/wall in the middle of a hold restarts that side's hold in the detector, unless the time already held reaches the new target. The time already held is kept (`holdBaseMs`, see D17), so nothing earned is lost.
+- **A7.** `TOTAL_WEIGHT` is 26. The earlier draft said 28, which contradicted its own table; it is now derived from the table.
+- **A8.** Timing uses one `performance.now()` clock, not the Phaser loop time, because the pose adapter stamps frames with `performance.now()`.
+- **A9.** Sided-hold captures produce one fixture per side. A take is saved only when the move reached `Playing` and the move's own recalibration produced a neutral segment.
+- **A10.** The streak counts a session that reaches dawn, whatever was skipped.
+- **A11.** A completed rep move with surplus reps on one side is labelled with the capped targets and the raw counts go in `notes`.
+- **A12.** The `keep-feet-grounded` hint was reworded to "Please keep both feet on the floor. No jumping." so it cannot be read as "smaller moves count".
+- **A13.** The Gaja vadivu card tells the player to keep the arms the same on every rep but the detector does not count the arms; the line is advice for steady framing, not a counted condition, and says so in the detector check table.
+- **A14.** Pre-session privacy text is shown on the Notice screen, before the camera permission request.
+
+## Analysis decisions
+
+Analyze Requirements was done by hand against this design and the steering files. Rules used: R1 strict reading of wording (every SHALL stands alone, no clause depends on another unless it says IF, WHEN or WHERE); R2 never take progress away; R3 camera mode works hands-free from 2 m; R4 dev tools degrade gracefully; R5 controls behave as expected; R6 choose the simpler answer; R7 already decided (silent per-move recalibration retries, gentler is sticky, camera loss keeps progress and continues in keyboard mode, overlay logic tested as a pure view model). "Req" is the requirement criterion where the decision is written.
+
+| ID | Req | Question | Decision | Rule |
+|---|---|---|---|---|
+| D1 | 1.7 | What happens to an input that does not fit the current state? | Ignored, state unchanged. | R6 |
+| D2 | 1.8 | How is a doubled press (key repeat, key plus button) kept from skipping two screens or Moves? | 400 ms Input_Guard after a screen or Move change, plus key-repeat filtering (D38). | R6 |
+| D3 | 1.9 | What does Continue reset? | Everything except the stored streak; Pose_Source stopped. | R2 |
+| D4 | 1.10, 1.11, 4.3, 4.8, 4.10, 17.7 | What do the title, camera setup, model-failure, camera-lost and breath screens say? | Default texts written in; PENDING USER DECISION (wording W). | PENDING |
+| D5 | 13.7 | Is there a way to stop before dawn, and what does closing the tab do? | Default: no control besides Skip; nothing stored on close; streak only at dawn. PENDING USER DECISION. | PENDING |
+| D6 | 3.6 | Can the player retry the camera after a failure? | Yes, the camera is requested anew. | R5 |
+| D7 | 4.7 | What if the camera fails during setup, framing or initial calibration? | Back to mode choice with the keyboard offered, source stopped. | R6 |
+| D8 | 4.4, 4.8 | Where does a camera loss during a Move resume? | Per sub-step as in 4.4; counts, held time and weight kept; hint shown instead of the mode choice screen. | R7 |
+| D9 | 4.9 | How is a silent camera loss (unplugged) detected? | The video track `ended` event is reported through `onError`. No "no frames" watchdog, because the adapter sends no frame when nobody is in view. | R7 |
+| D10 | 4.10, 5.5 | What if the permission prompt is ignored, or the player cannot fit in view in a small room? | Camera setup, framing and calibrating screens show a "Play with keyboard" button; framing has no time limit. | R3 |
+| D11 | 5.4 | What does "body in view" mean? | At least one processed frame and no Gating_Guidance active. | R6 |
+| D12 | 5.2 | Are hints shown while calibrating too? | Yes, framing and calibrating. | R6 |
+| D13 | 6.7 | Is there a message after a failed calibration (the design table said "Message")? | No message; the same line stays. | R2 |
+| D14 | 10.21 | Can a long gap between ticks cascade through steps? | No: deadlines are computed from the input's `nowMs`, one timed transition per tick. | R6 |
+| D15 | 7.12 | Is there a hint after the left hold of a sided hold? | "Now the right side." (was only in the design). | R6 |
+| D16 | 7.13 | Duplicate hold-complete for a finished side? | Ignored; weight credited once. | R6 |
+| D17 | 8.6 | Does a mid-hold gentler restart lose earned hold time? | No: time kept in `holdBaseMs`; the detector gets the remaining time (at least 1000 ms). | R2 |
+| D18 | 8.14 | Same for toggling chair or wall mid-hold? | Same mechanism. | R2 |
+| D19 | 8.15, 10.19 | G when gentler is already on; Gentler button when on? | No-op; the intro button shows as pressed and is omitted from the offer. | R5 |
+| D20 | 8.16 | Where is the chair or wall toggle offered? | Intro card and every playing, hinted and offer screen of the two balance Moves. | R1 |
+| D21 | 9.13 | The denylist phrase "a little" matches the hint "A little further from the camera helps." Conflict. | The test covers intro cards and the movement hints only; the three framing hints are about distance and light and keep their text. | R1 |
+| D22 | 9.17 | What exact target lines do intro cards show? | Written in from the design. | R6 |
+| D23 | 10.8 | Offer text: "Moving on in N s" or "No rush. Moving on in N s."? | Two parts: headline "No rush." and countdown "Moving on in N s". | R6 |
+| D24 | 10.18 | A Move enters playing while a gating guidance is active. | The 45 s timer starts stopped. | R6 |
+| D25 | 10.20 | Order of events and tick inside one update? | Frames and events first, then the tick. | R6 |
+| D26 | 14.9 | Do non-gating guidances (keep feet grounded, foot near knee) pause timers? | No. | R1 |
+| D27 | 10.22 | A hidden tab or a sleeping laptop could pass every deadline at once. | `shiftTime` on return; no timer runs while hidden. | R2 |
+| D28 | 14.10 | Several guidances at once? | Fixed priority order. | R6 |
+| D29 | 14.11 | Where are hints shown? | Every Move step; none in Breath and Dawn. | R6 |
+| D30 | 11.3 | Does a silent retry go back to get-ready? | Yes, the get-ready step again, no message. | R7 |
+| D31 | 11.1, 11.8, 11.9 | Is the first Move recalibrated? Once per side or per Move? Text during recalibrating? | Every Move including the first, once per Move, same get-ready line. | R6 |
+| D32 | 13.2 | At which steps can Skip be used? | Intro, get-ready, recalibrating, playing, hinted, offer. | R1 |
+| D33 | 16.2, 16.3, 16.7 | "A fixed step", which ghost, and Yoga fade were open. | 0.05 per Kalari rep, round-robin Yakshi, Odiyan, Chathan; Yoga 0.1 times the rise of the fill above its high-water mark; ghosts never return. Visuals are replaced by the later art spec. | R2 |
+| D34 | 17.3 | Does the camera run during Breath? | Stays on until the session ends, output unused; hints hidden. | R6 |
+| D35 | 18.9 | Unparsable JSON in storage? | Treated as missing. | R1 |
+| D36 | 18.15 | Can the streak be recorded twice? | Exactly once, at the transition into dawn. | R1 |
+| D37 | 18.14 | `localStorage` read throws? | Adapter returns null; record missing. | R6 |
+| D38 | 19.8 | Key repeat? | Ignored for every key (the Enter key held on the title screen would otherwise skip the notice). | R6 |
+| D39 | 19.9 | Space held across a screen change, blur or hidden page? | Keys treated as released; a new press is needed. | R6 |
+| D40 | 19.10 | Focused button plus key fires twice? | `preventDefault` on handled keys. | R6 |
+| D41 | 20.7 | Which target does a capture use if gentler was chosen mid-Move? | The target in force when the Move ended. | R6 |
+| D42 | 20.15 | Capture while replaying fixtures, or in keyboard mode? | Saves nothing, no failure. | R4 |
+| D43 | 20.16 | Unbounded buffer when the player stays gated? | Stops at 10000 frames, saves nothing for that Move. | R4 |
+| D44 | 21.4 | Does speed 2 mean faster? | Delay divided by speed. | R5 |
+| D45 | 21.7 | How does `?fixture=` choose a Move? | By the fixture's own `moveId` and `replay.side`; the name is a file in `fixtures/poses/` served by the dev server. | R4 |
+| D46 | 21.5 | Fixture missing or unparsable? | No frames, one console message; calibration times out, falls back; Skip works. | R4 |
+| D47 | 21.6 | When does a replayed fixture start? | From its first frame when the Move's recalibration starts. | R6 |
+| D48 | 22.2, 22.3 | A comment marker is stripped by the minifier, so the build test could pass with dev code bundled. | Marker is a run-time string literal; a positive-control build proves it survives. | R6 |
+| D49 | 22.4 | The workflow runs `npm test` before `npm run build`, so `dist/` may be missing or stale. | The Build_Test builds into a temporary folder itself. | R6 |
+| D50 | 23.8 | How are the ESLint boundaries tested? | ESLint Node API `lintText` test. | R6 |
+| D51 | 24.8 | Window resize? | Fixed 1920 by 1080 logical canvas, Phaser FIT, centred; overlay in viewport units. | R6 |
+| D52 | 25.6 | Fonts and network? | System font stack, no external file; Phaser banner off. | R6 |
+| D53 | 25.7 | How is the privacy and BOM rule enforced? | Hygiene test scanning the feature's files. | R6 |
+| D54 | design | Two types both named `Clock`. | `DateClock` for the streak, `MsClock` for the controller. | R6 |
+| D55 | 1.1, 2.6 | Is the notice shown again after Continue? | Yes, every session starts at the title and passes the notice. | R1 |
+| D56 | 10.16 | Is "no clicks" true if a framing hint never clears? | Yes: the player stays in framing until the body is in view; only the keyboard button leaves it. | R3 |
+
+**Needs the user (marked PENDING USER DECISION in `requirements.md`):**
+
+1. **Wording W.** The title ("Pulari", "Begin"), camera setup ("Starting the camera..."), model-failure ("The camera could not start. You can still play with the keyboard."), camera-lost hint ("The camera stopped. You can keep going with the keyboard.") and breath texts ("Breathe", "Breathe in slowly as the lamp grows. Breathe out as it softens.") are player-facing and no rule covers them. The recommended defaults are written in. Criteria: 1.10, 4.3, 4.8, 4.10, 17.7.
+2. **Stop control.** `safety.md` says "Stop if anything hurts". The default is no control other than Skip (skipping every Move reaches dawn quickly, and that session counts for the streak), and nothing is stored if the tab is closed. Criterion: 13.7.
 
 ## Requirements Traceability
 
-This maps the user's feature bullets to the design sections above, since `requirements.md` will be derived from this design next.
+This maps the user's feature bullets to the design sections above. `requirements.md` is derived from this design.
 
 | Feature bullet (abbreviated) | Design section(s) |
 |---|---|
 | Flow: title → notice → mode choice → camera/calibration → 3 phases → dawn | Session State Machine (top-level diagram) |
-| Safety/privacy notice text and timing | Session State Machine (`Notice` state); Render-State → HTML overlay screens (`Notice`) |
+| Hands-free camera play: intro auto-advance, "Moving on" auto-skip, buttons and keys still work | Overview; Session State Machine → Hands-free timers; Per-move sub-machine; Input Abstraction and Keyboard Mode |
+| Safety/privacy notice text and timing | Session State Machine (`Notice`); Render-State → overlay screens (`Notice`) |
 | Camera ask after notice, denial → keyboard, framing via guidance | Session State Machine (`CameraSetup`, `Framing`); Pose Source Abstraction and Lifecycle; Error Handling |
-| Calibration prompt, palms-together break, 3-failure keyboard offer | Session State Machine (Calibration sub-machine); Error Handling |
-| Phase 1 Kalari moves and counts | Routine Data (table rows 1–4) |
-| Phase 2 Yoga moves, sides, 10 s holds | Routine Data (table rows 5–9); Detector Bridge (sided hold calls) |
+| Calibration prompt, 3-failure keyboard offer, automatic retry | Session State Machine (Calibration sub-machine); Hands-free timers; Error Handling |
+| Phase 1 Kalari moves and counts | Routine Data (rows 1–4) |
+| Phase 2 Yoga moves, sides, 10 s holds | Routine Data (rows 5–9); Detector Bridge (sided hold calls) |
 | Phase 3 Breath ~60 s guided, timer only | Routine Data (Breath row); Open Issue O5 |
-| Dawn screen text, streak, back to title | Render-State → HTML overlay screens (`Dawn`); Streak Storage |
-| Per-move intro card text, gentler option | Routine Data → Intro card text |
-| Get-ready recalibration before each move, side-dodge centre | Session State Machine (per-move sub-machine); Detector Bridge → Per-move recalibration (Open Issue O1) |
-| Live feedback: rep count / hold fill | Render-State and Placeholder Art Strategy (`activeMove.progressFraction`); Detector Bridge (mapping table) |
-| Skip always available, no penalty; 45 s gentle offer; never shame | Session State Machine (per-move sub-machine guards); Render-State (`MoveHud`); Error Handling |
-| Detector guidance → friendly hint; pause timers while out of view | Detector Bridge (guidance → hint table); Session State Machine (per-move sub-machine, `Hinted`) |
-| Detector only counts; game owns targets/sides/order; `tick(now)` every frame | Architecture (dependency rules); Detector Bridge (per-move detector calls) |
-| Per-side rep mapping, third-rep behaviour, alternating meaning | Detector Bridge → Per-side rep target mapping |
-| Hold `startHold`, `targetMs`, `supportAid`, grace, chair/wall offer | Detector Bridge (per-move detector calls); Open Issue O2; Open Issue O8 |
-| Sun progress = monotone weighted completion, never decreases | Progress Function (Sun Height) |
+| Dawn screen text, streak, back to title | Render-State → overlay screens (`Dawn`); Streak Storage |
+| Per-move intro card text; instruction lines match the detector | Routine Data → Intro card text and detector check table |
+| Gentler option: fewer reps, shorter holds, chair or wall, Skip; never promises a smaller movement counts | Routine Data → Targets with the gentler option; Intro card text rules; Open Issues O2, O6 |
+| Get-ready recalibration before each move; call order | Per-move sub-machine; Detector Bridge → Detector call order; Per-move recalibration (O1) |
+| Live feedback: rep count / hold fill | Render-State (`MoveRender`, `hud`); Detector Bridge (mapping table) |
+| Skip always available, no penalty; 45 s offer; never shame | Hands-free timers; Per-move sub-machine; Error Handling |
+| Detector guidance → friendly hint; guidance pauses timers; hold in progress | Detector Bridge (hint table, "Guidance pauses a hold"); Per-move sub-machine |
+| Detector only counts; game owns targets/sides/order; `tick(now)` every frame | Architecture (dependency rules); Detector Bridge (per-move calls); Components (`SessionController` clock) |
+| Per-side rep mapping, over-cap reps, prompted vs accepted side | Detector Bridge → Per-side rep target mapping |
+| Hold `startHold`, `targetMs`, `supportAid`, grace, chair/wall offer | Routine Data → Targets; Detector Bridge (per-move calls); Open Issues O2, O8 |
+| Sun progress = monotone weighted completion | Progress Function (Sun Height) |
 | Kalari ghosts driven back by reps; Yoga ghosts fade with holds | Story / Ghost Model |
 | Streak: local calendar days, same-day dedup, gap restarts at 1 | Streak Storage |
-| Keyboard mode: Space reps/holds, S skip, same screens/routine | Input Abstraction and Keyboard Mode |
-| Dev fixture capture switch, buffer, fields, file naming, privacy | Dev-Only Fixture Capture |
+| Keyboard mode: Space reps/holds, S skip, same screens, routine and timers | Input Abstraction and Keyboard Mode |
+| Dev fixture capture switch, buffer, labels incl. skipped rule, file naming, privacy | Dev-Only Fixture Capture |
 | Dev fixture-replay pose source, selection, speed | Dev-Only Fixture Replay Source; Pose Source Abstraction |
-| `src/session` pure, ESLint boundary, allowed imports | Architecture (dependency rules, ESLint boundary) |
+| `src/session` pure, ESLint boundary, `RenderState` and view model location | Architecture (module layout, dependency rules, ESLint boundary) |
 | Required properties P1–P4; others optional | Testing Strategy; Correctness Properties |
-| Phaser vs HTML split; SessionController; pose lifecycle; render loop; existing adapter wiring; entry boot | Architecture (diagram); Detector Bridge; Pose Source Abstraction and Lifecycle; Render-State and Placeholder Art Strategy |
+| Phaser vs HTML split; SessionController; pose lifecycle; render loop; entry boot | Architecture (diagram); Components; Pose Source Abstraction and Lifecycle; Render-State, View Model and Overlay Screens |
 | Readability: large type, high contrast, minimum sizes | Accessibility and Readability Rules |
 | `.vitest/` gitignore housekeeping | Dependency and Package Changes |
