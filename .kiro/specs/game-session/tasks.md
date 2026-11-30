@@ -230,7 +230,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - Ensure all tests pass, ask the user if questions arise. Report the replay test (9.5), the manual camera run (9.7) and any detector miss seen.
 
 - [ ] 10. Phase 6: Build test and readability
-  - [~] 10.1 Write the production build test
+  - [x] 10.1 Write the production build test
     - `tests/build/no-dev-code.test.ts` runs Vite's JS `build()` into a temporary folder under `.vitest/` with `build.copyPublicDir` false, greps every emitted file for `__PULARI_DEV_MARKER__` and expects none; a positive-control build whose entry statically imports `src/dev/captureBridge.ts` must contain it. Check the Vite 8.3.8 build API with Context7 first.
     - Tests added: the build test (both builds).
     - _Requirements: 22.2, 22.4, 22.5, 26.5_

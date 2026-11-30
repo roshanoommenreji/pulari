@@ -1,8 +1,8 @@
 // Requirement 25.8: the pages carry a Content-Security-Policy with connect-src 'self',
 // which blocks the usage logger inside @mediapipe/tasks-vision.
-// The built dist/index.html is checked only when a build exists; the build test of
-// task 10.1 will build into a temporary folder and make that check unconditional.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+// The built page is checked in tests/build/no-dev-code.test.ts, which builds into a
+// temporary folder, so the check does not depend on dist/.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -33,10 +33,6 @@ describe('Content-Security-Policy (requirement 25.8)', () => {
 
   it('dev/recorder.html carries connect-src limited to self', () => {
     expectStrictPolicy(readFileSync('dev/recorder.html', 'utf8'));
-  });
-
-  it.skipIf(!existsSync('dist/index.html'))('dist/index.html carries the same policy', () => {
-    expectStrictPolicy(readFileSync('dist/index.html', 'utf8'));
   });
 });
 

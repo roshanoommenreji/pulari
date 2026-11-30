@@ -450,3 +450,7 @@ Task 9.7 stays open. The user ran the production build at 9dfaa65 in headless Ch
 ## Entry 112: game-session checkpoint 8 camera bridge
 
 Task 8, Checkpoint - camera bridge, run with task 9.7 open by the user's decision. No code changed. npm test passed with 70 files, 1001 passed and 23 skipped; typecheck, lint and build passed. The replay test gave the expected outcome on all five committed fixtures, the 11 camera-flow tests passed, dist has no dev code and carries the connect-src self policy, and src/detector has no diff since 0d13852. No detector misses were found through the committed fixtures; the six moves without a real-body take are untested on real data.
+
+## Entry 113: game-session task 10.1 production build test
+
+Task 10.1, Write the production build test. Added tests/build/no-dev-code.test.ts, which runs Vite's build into a temporary folder (no wasm copy, public/ untouched) and checks the output has no dev marker or dev identifiers, no recorder page, the connect-src self policy, no CDN host, and no URL outside an allowed list (W3C namespaces, the MediaPipe logging string that the CSP blocks, Phaser banner links). A second build with DEV forced on must contain the marker, so the check can fail. Vitest sets NODE_ENV=test, which would have hidden a missing gate, so the test sets production around each build. The built-page CSP check moved here from csp.test.ts. npm test passed twice with 71 files, 1007 passed and 23 skipped; typecheck, lint and build passed.
