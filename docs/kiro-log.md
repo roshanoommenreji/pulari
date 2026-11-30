@@ -378,3 +378,7 @@ Task 3.15, Implement viewModel.ts. Added src/session/viewModel.ts (toViewModel: 
 ## Entry 94: game-session task 3.17 Stop input
 
 Task 3.17, Implement the Stop input in the machine, the render state and the view model. Changed src/session/sessionMachine.ts (stop on any screen from the notice to breath resets the session to the title with the rest-well notice, never guarded, never records a streak; ignored on title and dawn) and added sessionMachine.stop.test.ts, covering every screen and Move step. The render state and view model parts were already in place from 3.14 and 3.15. The machine stays pure, so the controller stops the camera when a dispatch lands on the title with the notice set. Begin keeps the normal 400 ms guard after a stop, as after Continue. P1 and P2 passed unchanged. npm test passed with 53 files, 798 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 95: game-session checkpoint 4 session core
+
+Task 4, Checkpoint - session core. No code changed. npm test passed twice with 53 files, 798 passed and 17 skipped; typecheck, lint and build passed. The four required properties P1 to P4 pass, each file under 1.1 s. src/session imports only its own files and detector types (type-only), src/detector has no diff since commit 0d13852, and no player-facing sentence sits outside texts.ts. Decisions made along the way under the user's rules: an explicit holdBroken input, a camera-stopped notice and setup hints, and Begin keeping its 400 ms guard after a stop.

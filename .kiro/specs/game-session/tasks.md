@@ -125,7 +125,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `sessionMachine.stop.test.ts` (Stop from every Stop_Screen and every Move step gives title with the flag and a full reset; works inside the first 400 ms; ignored on title and dawn; `startSession` clears the flag; no credited weight carried over) and additions to `viewModel.test.ts` (`stopVisible` and the Stop button on every Stop_Screen, none on title and dawn, `REST_WELL` only while the flag is true, "Begin" still present).
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.8, 1.8, 26.15_
 
-- [~] 4. Checkpoint - session core
+- [x] 4. Checkpoint - session core
   - Ensure all tests pass, ask the user if questions arise. Report the four required property tests (P1 to P4), the Stop tests (3.17) and the test counts.
 
 - [ ] 5. Phase 3: Keyboard-mode vertical slice (playable without a camera)
