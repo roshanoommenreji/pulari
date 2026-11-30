@@ -139,7 +139,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Compares the session constants with `DEFAULT_THRESHOLDS.hold.graceMs` and `supportedGraceMs`.
     - **Validates: Requirements 19.3, 19.4**
 
-  - [~] 5.3 Implement the SessionController in keyboard mode
+  - [x] 5.3 Implement the SessionController in keyboard mode
     - `src/game/sessionController.ts`: owns the machine, the clock and the input source; `update()` processes input events, then dispatches `tick`; publishes `RenderState` to subscribers; records the streak once on the transition into dawn; `visibilitychange` dispatches `shiftTime`; `dispatchUiAction`. The page-visibility and event targets are injected so the controller is tested without a DOM.
     - Tests added: `sessionController.test.ts` with fakes (update order, `shiftTime` after hidden, streak recorded once and shown from memory when the write fails, keyboard session runs from title to dawn with a fake clock, Skip works at every step, the controller never uses Phaser time).
     - _Requirements: 10.20, 10.22, 18.2, 18.12, 18.13, 18.15, 19.5, 23.6, 26.12_
