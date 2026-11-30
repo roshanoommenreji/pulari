@@ -322,3 +322,7 @@ Task 1.4, Create the game entry and the dev gating hook. Added src/main.ts, a pl
 ## Entry 80: game-session checkpoint 2 scaffold
 
 Task 2, Checkpoint - scaffold. No code changed. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed; src/detector has no diff across the scaffold commits. CI passed on every scaffold commit after the task 1.3 fix (the hygiene test had matched its own sample path, and passed locally only because the file was untracked). From here each task marks its new files with git add --intent-to-add before the tests, so the hygiene scan reads them.
+
+## Entry 81: game-session task 3.1 types, constants, routine
+
+Task 3.1, Create types, constants and the routine table. Added src/session/types.ts (SessionState, ActiveMoveState, SessionInput including stop and shiftTime, StreakRecordV1), constants.ts (the hands-free timers: intro 8 s, get-ready 2.5 s, retry 3 s, offer 45 s, auto-skip 10 s, breath 60 s, input guard 400 ms; keyboard grace 800 and 1500 ms), routine.ts (the nine moves with normal and gentler targets, sides, weights totalling 26 with breath) and routine.test.ts. The session boundary rejected a value import of the detector defaults even in a test, so that grace comparison moves to the Property 6 test under tests/. npm test passed with 38 files, 344 passed and 17 skipped; typecheck, lint and build passed.

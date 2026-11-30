@@ -43,7 +43,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - Ensure all tests pass, ask the user if questions arise. Report that `src/detector/` is unchanged (`git diff --stat src/detector` is empty).
 
 - [ ] 3. Phase 2: Pure session core in `src/session/`
-  - [~] 3.1 Create types, constants and the routine table
+  - [x] 3.1 Create types, constants and the routine table
     - `src/session/types.ts` (`SessionState`, `ActiveMoveState` including `holdBaseMs` and `ghostFillHighWater`, `SessionInput` including `shiftTime` and `cameraLost`), `constants.ts` (`INTRO_AUTO_MS` 8000, `GET_READY_MS` 2500, `CALIBRATION_RETRY_MS` 3000, `NO_PROGRESS_MS` 45000, `AUTO_SKIP_MS` 10000, `BREATH_MS` 60000, `INPUT_GUARD_MS` 400, keyboard grace 800 and 1500), `routine.ts` (frozen table, `targetsFor(move, gentler)`, `TOTAL_WEIGHT` derived from the table). Import detector types with `import type` only.
     - Tests added: `routine.test.ts` (nine Moves in order, normal and gentler targets, sided hold sides, Weights sum to 26, `targetsFor` for gentler on and off, gentler never above normal, hold `targetMs` whole and at least 1000, side meanings).
     - _Requirements: 7.1, 7.2, 7.3, 7.11, 8.1, 8.3, 8.13, 10.14_
