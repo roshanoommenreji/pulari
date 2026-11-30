@@ -26,6 +26,11 @@ const restrictedGlobals = RESTRICTED_GLOBAL_NAMES.map((name) => ({
   message: `src/detector/ is pure. "${name}" (network, storage or DOM) is not allowed here.`,
 }));
 
+const sessionRestrictedGlobals = RESTRICTED_GLOBAL_NAMES.map((name) => ({
+  name,
+  message: `src/session/ is pure. "${name}" (network, storage or DOM) is not allowed here. Inject it instead.`,
+}));
+
 export default defineConfig([
   globalIgnores([
     "node_modules/",
@@ -99,6 +104,115 @@ export default defineConfig([
           ignoreTypeIndexes: true,
           // Named unit constants (`const MS_PER_SECOND = 1000`) are allowed.
           enforceConst: true,
+        },
+      ],
+    },
+  },
+  {
+    // Session purity: no DOM, Phaser, MediaPipe or other layer imports. Detector
+    // imports must be type-only (checked by @typescript-eslint/no-restricted-imports).
+    files: ["src/session/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "phaser", message: "src/session/ must not import Phaser." },
+          ],
+          patterns: [
+            {
+              group: ["phaser/*", "@mediapipe/*"],
+              message: "src/session/ must not import Phaser or MediaPipe.",
+            },
+            {
+              group: [
+                "**/pose",
+                "**/pose/**",
+                "**/game",
+                "**/game/**",
+                "**/ui",
+                "**/ui/**",
+                "**/dev",
+                "**/dev/**",
+                "src/pose",
+                "src/pose/**",
+                "src/game",
+                "src/game/**",
+                "src/ui",
+                "src/ui/**",
+                "src/dev",
+                "src/dev/**",
+              ],
+              message:
+                "src/session/ must not import from src/pose, src/game, src/ui or src/dev.",
+            },
+          ],
+        },
+      ],
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "**/detector",
+                "**/detector/**",
+                "src/detector",
+                "src/detector/**",
+              ],
+              allowTypeImports: true,
+              message: "src/session/ may import from src/detector with import type only.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": ["error", ...sessionRestrictedGlobals],
+    },
+  },
+  {
+    // The game layer may reach src/dev only through a guarded dynamic import().
+    files: ["src/game/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/dev", "**/dev/**"],
+              message:
+                "src/game/ must not statically import src/dev. Use a dynamic import() behind import.meta.env.DEV.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The UI layer is a thin DOM layer over src/session.
+    files: ["src/ui/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "phaser", message: "src/ui/ must not import Phaser." }],
+          patterns: [
+            {
+              group: [
+                "phaser/*",
+                "@mediapipe/*",
+                "**/game",
+                "**/game/**",
+                "**/pose",
+                "**/pose/**",
+                "**/detector",
+                "**/detector/**",
+                "**/dev",
+                "**/dev/**",
+              ],
+              message:
+                "src/ui/ may import only from src/session. No Phaser, MediaPipe, src/game, src/pose, src/detector or src/dev.",
+            },
+          ],
         },
       ],
     },

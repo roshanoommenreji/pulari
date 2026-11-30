@@ -302,3 +302,7 @@ Design review applied to .kiro/specs/game-session/design.md (hands-free camera m
 ## Entry 75: game-session task 1.1 Phaser pinned
 
 Task 1.1, Add Phaser 3.90.0 pinned and the dependency test. Changed package.json and package-lock.json (phaser 3.90.0 exact, no other dependency changed) and added tests/hygiene/deps.test.ts, which checks the Phaser pin, that the dependency lists are exactly the known ones, that nothing pulls in jsdom, that every version is exact, and the .gitignore entries. npm test passed with 35 files, 304 passed and 17 skipped; typecheck, lint and build passed. Before this task the game-session spec gained the Stop control (Requirement 27), kept the default wording, and moved the fixture-replay source ahead of the real webcam check (commit 0d13852, CI passed).
+
+## Entry 76: game-session task 1.2 ESLint boundaries
+
+Task 1.2, Add the ESLint boundary blocks and the boundary test. Changed eslint.config.js (new blocks for src/session, src/game and src/ui; the src/detector blocks unchanged) and added tests/lint/boundaries.test.ts, which runs ESLint lintText on virtual files in each folder. src/session may import detector types only (allowTypeImports, checked against the installed typescript-eslint 8.73.0) and no DOM, network or storage globals; src/game may load src/dev only through a dynamic import. npm test passed with 36 files, 323 passed and 17 skipped; typecheck, lint and build passed.

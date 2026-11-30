@@ -24,7 +24,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `tests/hygiene/deps.test.ts` (phaser exactly `3.90.0`, no other dependency beyond the allowed list, no `jsdom`, `.gitignore` entries).
     - _Requirements: 25.1, 25.2, 25.3_
 
-  - [~] 1.2 Add the ESLint boundary blocks and the boundary test
+  - [x] 1.2 Add the ESLint boundary blocks and the boundary test
     - In `eslint.config.js` add the blocks for `src/session/**/*.ts`, `src/ui/**/*.ts` and `src/game/**/*.ts` from the design ("ESLint boundary"). Confirm `allowTypeImports` of `@typescript-eslint/no-restricted-imports` against typescript-eslint 8.73.0 by adding a failing value import and checking that lint rejects it; then remove the probe.
     - Tests added: `tests/lint/boundaries.test.ts` using the ESLint Node API `lintText` with a `filePath` in each folder (DOM, Phaser, `src/game`, detector value import, `localStorage` in `src/session` fail; detector `import type` passes; Phaser in `src/ui` fails; static `src/dev` import in `src/game` fails).
     - _Requirements: 23.1, 23.2, 23.8, 26.13_
