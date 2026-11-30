@@ -87,7 +87,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `sessionMachine.moves.test.ts` (over-cap rep kept for display and not credited, either open side accepted, left prompted first, sided hold order, gentler mid-rep and mid-hold, support aid rules, credit equals for skip and complete, weight never decreases, ghosts never rise, hold-broken resets fill without failure text).
     - _Requirements: 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.12, 7.13, 8.4, 8.5, 8.6, 8.7, 8.10, 8.11, 8.12, 8.14, 8.15, 12.4, 13.3, 13.5, 15.2, 15.3, 15.4, 16.2, 16.3, 16.7_
 
-  - [~] 3.10 Write property test for every path reaching dawn (required)
+  - [x] 3.10 Write property test for every path reaching dawn (required)
     - **Property 1: Every path reaches dawn**
     - Create the shared generator `tests/generators/session.ts` (items resolved by complete, manual skip or auto-skip, with random Gentler, Support_Aid and ticks, at least 400 ms between player inputs). The generator's alphabet is complete, skip, setGentler, setSupportAid and tick only; it never produces `stop` (tested in 3.17). At least 100 runs.
     - **Validates: Requirements 1.1, 1.2, 1.6, 26.14**
