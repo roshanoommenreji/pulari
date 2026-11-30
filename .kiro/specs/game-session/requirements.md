@@ -46,6 +46,11 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 - **Stop_Control**: The "Stop" button and the Esc key. Both produce the session input `stop`.
 - **Stopped_Notice**: The session flag `stoppedNotice`. While it is true, the title screen shows the text `REST_WELL`, "Rest well. Come back when you're ready."
 - **Stop_Screens**: The screens and steps on which Stop_Control is available: notice, mode choice, camera setup, framing, calibrating, every Move step (intro, get-ready, recalibrating, playing, hinted, offer) and breath. The title and dawn screens are not Stop_Screens.
+- **Compact_Step**: A Move step other than the intro: get-ready, recalibrating, playing, hinted and offer.
+- **HUD_Zones**: The two viewport rectangles that hold the overlay during a Compact_Step: left 2% to 39% and right 61% to 98% of the viewport width, 56% to 98% of the viewport height.
+- **Intro_Zones**: The same two columns as the HUD_Zones, from 2% to 98% of the viewport height, used by the Intro_Card.
+- **Sun_Path**: The logical-canvas rectangle that the sun disc and its label sweep through from sun height 0 to 1, defined in `src/game/assets/storyMath.ts`.
+- **Ghost_Boxes**: The three logical-canvas rectangles that hold each ghost shape and its label, defined in `src/game/assets/storyMath.ts`.
 
 ## Requirements
 
@@ -119,8 +124,11 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 9. WHEN the video track of the camera ends, THE Pose_Source SHALL report the camera as lost through its error callback. [unit]
 10. WHILE the camera permission is pending or the camera is starting, THE View_Model_Function SHALL show the camera setup screen with the line "Starting the camera..." and a "Play with keyboard" button. Decided (wording W): default kept. [unit]
 11. IF the camera is lost before the routine starts (criterion 7), THEN THE View_Model_Function SHALL show "The camera stopped. You can keep going with the keyboard." with the keyboard offer, and SHALL NOT reuse the criterion 3 line, which describes a camera that could not start. [unit]
-12. WHEN the camera is lost during a Move (criterion 8), THE Session_Machine SHALL set a camera-stopped notice, and WHILE the notice is set THE View_Model_Function SHALL show the hint of criterion 8 on every step of every Move (intro, get-ready, recalibrating, playing, hinted and offer). The hint SHALL rank below a detector guidance hint and above the "last position" hint and the side hints. A camera loss when the session is already in Keyboard_Mode SHALL set no notice. [unit]
+12. WHEN the camera is lost during a Move (criterion 8), THE Session_Machine SHALL set a camera-stopped notice, and WHILE the notice is set THE View_Model_Function SHALL show the hint of criterion 8 on every step of every Move (intro, get-ready, recalibrating, playing, hinted and offer). The hint SHALL rank below a detector guidance hint and above the "last position" hint. A camera loss when the session is already in Keyboard_Mode SHALL set no notice. [unit]
 13. THE Session_Machine SHALL clear the camera-stopped notice when the next Move's Intro_Card starts, when Breath starts, when the dawn screen starts, on Continue, and on a fresh session, so that the hint stays visible until the player carries on to the next Move. THE View_Model_Function SHALL show no such hint in Breath or on the dawn screen. [unit]
+14. WHILE the camera setup screen is shown, THE View_Model_Function SHALL show the line "Loading the pose tracker. The first time can take a minute." below the line of criterion 10. The text is given by the user and is used verbatim. [unit]
+
+   _Reason (found in the 9.7 automated browser run): camera setup showed only "Starting the camera..." for 15 to 30 s on software rendering, and a first visit downloads about 24 MB of tracker files. A real computer should be faster, but the player needs to know that waiting is normal._
 
 ### Requirement 5: Framing check
 
@@ -166,14 +174,16 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 2. THE Routine SHALL set these normal targets: Gaja vadivu 5 reps; Ashva vadivu, Kalari leg swing and Side dodge 2 reps per side (4 in total); every hold 10 s; Virabhadrasana II and Vrikshasana one hold per side. [unit]
 3. THE Routine SHALL set these Weights: 2 for each of the first seven Moves, 4 for each of Virabhadrasana II and Vrikshasana, and 4 for the Breath item, a total of 26. [unit]
 4. WHEN a sided rep Move starts, THE Session_Machine SHALL set the Prompted_Side to left. [unit]
-5. WHEN the left side of a sided rep Move reaches its per-side target, THE Session_Machine SHALL set the Prompted_Side to right and show the hint "Now the other side." [unit]
+5. WHEN the left side of a sided rep Move reaches its per-side target, THE Session_Machine SHALL set the Prompted_Side to right, and THE View_Model_Function SHALL show the side prompt line "Right side now" of Requirement 12, criterion 8 and no separate side hint. [unit]
 6. WHEN a rep arrives on a side that has not yet reached its per-side target, THE Session_Machine SHALL count it, whichever side is prompted. [unit]
 7. WHEN a rep arrives on a side that has reached its per-side target, THE Session_Machine SHALL keep the raw count for display and add no progress for that rep. [unit]
 8. WHEN both sides of a sided rep Move have reached their per-side targets, THE Session_Machine SHALL mark the Move done. [unit]
 9. WHEN the left hold of Virabhadrasana II or Vrikshasana completes, THE Session_Controller SHALL start the right hold, and THE Session_Machine SHALL not accept a right hold before the left hold has completed. [unit]
 10. FOR ALL valid input sequences on a sided Move, THE Session_Machine SHALL prompt the left side first, and for Virabhadrasana II and Vrikshasana SHALL never start the right hold before the left hold has completed (Property 3). [property]
 11. THE Routine SHALL define the side of Vrikshasana as the standing leg and the side of Virabhadrasana II as the bent front knee, matching the Move_Detector. [unit]
-12. WHEN the left hold of Virabhadrasana II or Vrikshasana completes, THE View_Model_Function SHALL show the hint "Now the right side." [unit]
+12. WHEN the left hold of Virabhadrasana II or Vrikshasana completes, THE View_Model_Function SHALL show the side prompt line "Right side now" of Requirement 12, criterion 8 and no separate side hint. [unit]
+
+   _Reason (criteria 5 and 12 reworded, found in the 9.7 automated browser run): the old hints "Now the other side." and "Now the right side." appeared together with the line "Right side now", so the player saw the same instruction twice. The side prompt line stays because it is always shown and is derived from the Prompted_Side, so the screen has one source for the side._
 13. WHEN a hold-complete input arrives for a hold side that has already completed, THE Session_Machine SHALL ignore it and credit no Weight a second time. [unit]
 
 ### Requirement 8: Gentler option and chair or wall support
@@ -291,6 +301,12 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 5. THE View_Model_Function SHALL provide a text version of the count or fill for screen readers. [unit]
 6. FOR ALL sequences of rep and hold-progress events for one Move, THE mapped progress fraction SHALL not decrease until a hold-broken event (Property 5, optional). [property]
 7. WHEN the Session_Machine receives `holdBroken` for the prompted side of a hold Move, THE Session_Machine SHALL reset the shown fill and the time kept from before a restart, also right after a mid-hold restart, SHALL leave the credited Weight, the Sun_Progress and the ghosts unchanged, and SHALL NOT restart the 45000 ms timer. A repeated `holdBroken`, a `holdBroken` for a rep Move and a `holdBroken` for the other side SHALL change nothing. [unit]
+8. WHEN a Move is playing, hinted or in the offer step and has a Prompted_Side, THE View_Model_Function SHALL show exactly one side line, "Left side now" or "Right side now", naming the Prompted_Side, and SHALL show no other line or hint that names the side to use. [unit]
+
+   _Reason (found in the 9.7 automated browser run): "Right side now" appeared together with "Now the right side." and with "Now the other side.". One source of truth removes the repeat; see Requirement 7, criteria 5 and 12._
+9. WHILE a Move is in a compact step (get-ready, recalibrating, playing, hinted or offer), THE View_Model_Function SHALL show the Move's name without its bracketed gloss (for example "Gaja vadivu" for "Gaja vadivu (elephant squat)"), and the Intro_Card SHALL keep the full name. [unit]
+
+   _Reason: the compact HUD has two zones of 37% of the window width (Requirement 24, criterion 11), and the long name does not fit in them at the headline size of criterion 1 of that requirement._
 
 ### Requirement 13: Skip rules and no shame
 
@@ -498,15 +514,24 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 
 #### Acceptance Criteria
 
-1. THE Overlay_Layer SHALL set headline text to at least 64 px at a viewport height of 1080 px, scaled with `clamp(40px, 6vh, 96px)`. [manual]
-2. THE Overlay_Layer SHALL set body text, hints, counts and countdowns to at least 32 px at a viewport height of 1080 px, scaled with `clamp(22px, 3.2vh, 48px)`. [manual]
-3. THE Overlay_Layer SHALL use no text size below 22 px at any viewport size. [manual]
+1. THE Overlay_Layer SHALL set headline text with `clamp(56px, 9vh, 140px)`, which is 97 px at a viewport height of 1080 px and 69 px at 768 px. [unit]
+2. THE Overlay_Layer SHALL set body text, hints, countdowns and button labels with `clamp(32px, 5vh, 72px)`, which is 54 px at a viewport height of 1080 px and 38 px at 768 px. [unit]
+3. THE Overlay_Layer SHALL use no text size below 32 px at any viewport size. [unit]
 4. THE palette in `src/ui/theme.ts` SHALL give a contrast ratio of at least 7:1 for every text and background pair. [unit]
 5. THE Overlay_Layer SHALL place the Skip button and the mode buttons in the same screen corner on every screen. [manual]
-6. THE Overlay_Layer SHALL use a single centred column with about 40 characters per line. [manual]
+6. THE Overlay_Layer SHALL show the screens that are not a Move step (title, notice, mode choice, camera setup, framing, calibrating, breath and dawn) as one centred card of at most 80vw, with lines wrapped to the card width. The earlier goal of about 40 characters per line is dropped because the larger type of criteria 1 and 2 gives about 30 to 50 characters in 80vw. [manual]
 7. THE Overlay_Layer SHALL expose the countdown and the hint text to screen readers through an `aria-live` region. [manual]
-8. THE Scene SHALL use a fixed 1920 by 1080 logical canvas scaled to fit the window and centred, and WHEN the window is resized THE Scene and THE Overlay_Layer SHALL keep the session state unchanged and stay readable. [manual]
+8. THE Scene SHALL use a fixed 1920 by 1080 logical canvas scaled to cover the whole window (Phaser `Scale.ENVELOP`) and centred, so that no bar is left at any side of the window, and WHEN the window is resized THE Scene and THE Overlay_Layer SHALL keep the session state unchanged and stay readable. [manual]
 9. THE Overlay_Layer SHALL show the Stop button on every Stop_Screen with the same button size and body-text size as the Skip button (at least 32 px text at a viewport height of 1080 px), in the same screen corner as the Skip button and the mode buttons, so that it is large and easy to find. [manual]
+10. THE Overlay_Layer SHALL set the rep count and the held seconds with `clamp(72px, 12vh, 200px)`, which is 130 px at a viewport height of 1080 px and 92 px at 768 px. [unit]
+11. WHILE a Move is in a Compact_Step, THE Overlay_Layer SHALL draw all its content inside the HUD_Zones: a left zone from 2% to 39% and a right zone from 61% to 98% of the viewport width, both from 56% to 98% of the viewport height, so that the Sun_Path and the three Ghost_Boxes stay visible. [unit]
+12. WHILE an Intro_Card is shown, THE Overlay_Layer SHALL draw all its content inside the Intro_Zones: the same two columns as criterion 11, from 2% to 98% of the viewport height, so that the Sun_Path stays visible. The Intro_Card MAY cover the Ghost_Boxes. [unit]
+13. FOR ALL tested viewport sizes (1366 by 768, 1920 by 1080, and one size each at the aspect ratios 4:3, 16:10 and 2:1), THE Sun_Path box and the three Ghost_Boxes, mapped from the logical canvas to the viewport with the ENVELOP transform, SHALL NOT intersect the HUD_Zones, and the Sun_Path box SHALL NOT intersect the Intro_Zones. [unit]
+14. FOR ALL tested viewport sizes of criterion 13, THE Sun_Path box and the three Ghost_Boxes SHALL lie fully inside the viewport after the ENVELOP transform, so that nothing the player must see is cropped. A viewport wider than 2:1 or narrower than 4:3 is outside the supported range. [unit]
+15. FOR ALL tested viewport sizes of criterion 13, THE estimated height of the text in each zone and in each centred card SHALL NOT exceed the height of that zone or card, and no estimated line SHALL be wider than its zone or card, for the longest strings of every screen and Compact_Step, estimated with the assumptions of the design section "Overflow check". [unit]
+16. WHEN the game is run in a real browser at 1366 by 768 and at 1920 by 1080, THE Overlay_Layer SHALL show every screen and every Compact_Step without clipped or overlapping text, with the sun and all three ghosts visible during a Move, and the text SHALL be readable from about 2 m. [manual]
+
+   _Reason for criteria 1 to 3 and 6 to 16 (found in the 9.7 automated browser run): the centred card hid the sun (the progress bar) and the middle ghost (Odiyan), the type was small for a player 2 m away, and the scene left dark bars at the left and right of the window. Criterion 15 proves only what its assumptions allow (an assumed average glyph width, not the real font), so criterion 16 stays a manual check._
 
 ### Requirement 25: Dependencies and housekeeping
 
@@ -529,6 +554,12 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 8. THE `index.html` page and the dev `recorder.html` page SHALL each carry a `<meta http-equiv="Content-Security-Policy">` whose `connect-src` directive is exactly `'self'` (no host, no scheme and no `*`), so that the browser blocks the usage logger inside `@mediapipe/tasks-vision`, which POSTs to `odml.pa.googleapis.com`, and the built `dist/index.html` SHALL carry the same policy; only in the Vite dev server MAY `ws:` be added to `connect-src`, for hot reload. [unit]
 
    _Reason: steering `tech.md` and workflow rule 6 forbid any network call except loading our own files. The source and built pages are checked by test; that the request is blocked in a real browser is checked by hand in task 9.7._
+
+9. THE `index.html` page and the dev `recorder.html` page SHALL each carry a `<link rel="icon">` whose `href` is a relative path (no scheme, no host and no leading `/`) that resolves from the page's own folder to an icon file in the repository, and that icon file SHALL be a self-made file of at most 10000 bytes. [unit]
+
+   _Reason (found in the 9.7 automated browser run): the page requested `favicon.ico`, which did not exist, so every visit logged a 404. The check reads both pages and the file; it makes no request._
+
+10. THE `README.md` file SHALL state in one sentence that the usage logger inside MediaPipe is blocked by the page's Content-Security-Policy, naming the policy and the host `odml.pa.googleapis.com`. [unit]
 
 ### Requirement 26: Testing requirements
 
@@ -553,6 +584,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 13. THE test suite SHALL include the boundary test of Requirement 23, criterion 8, and the hygiene test of Requirement 25, criterion 7. [unit]
 14. THE input alphabet of Properties 1 and 2 SHALL stay complete, skip, setGentler, setSupportAid and tick (Requirement 1, criterion 6 is unchanged), and the generators SHALL NOT produce `stop`, so that Property 1 (every path reaches dawn) is unaffected by Requirement 27. [unit]
 15. THE test suite SHALL include the Stop unit tests of Requirement 27: Stop from every Stop_Screen and Move step, the streak store untouched, the Pose_Source stopped, Esc and the button giving the same input, and the `REST_WELL` text covered by the text-rule tests. [unit]
+16. THE test suite SHALL include pure layout tests for Requirement 24, criteria 1 to 3 and 10 to 15 (type sizes, HUD and Intro zones against the Sun_Path and Ghost_Boxes, the cropping check and the overflow estimate), and the view-model and text tests for Requirement 4 criterion 14, Requirement 7 criteria 5 and 12, and Requirement 12 criteria 8 and 9. [unit]
 
 ### Requirement 27: Stop control
 
@@ -582,15 +614,15 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 1 | Session flow and screens | 1.1 to 1.4, 1.7 to 1.11 | 1.6 (P1) | — | 1.5 |
 | 2 | Safety and privacy notice | 2.1 to 2.7 | — | — | — |
 | 3 | Mode choice | 3.1 to 3.6 | — | — | — |
-| 4 | Camera permission and failure fallback | 4.1 to 4.5, 4.7 to 4.13 | — | — | 4.6 |
+| 4 | Camera permission and failure fallback | 4.1 to 4.5, 4.7 to 4.14 | — | — | 4.6 |
 | 5 | Framing check | 5.1 to 5.7 | — | — | — |
 | 6 | Initial calibration | 6.1 to 6.7 | — | — | — |
-| 7 | Phases and routine | 7.1 to 7.9, 7.11 to 7.13 | 7.10 (P3) | — | — |
+| 7 | Phases and routine | 7.1 to 7.9, 7.11 to 7.13 (7.5 and 7.12 reworded: side prompt line, no side hint) | 7.10 (P3) | — | — |
 | 8 | Gentler option and chair or wall support | 8.1, 8.2, 8.4 to 8.16 | 8.3 (P9, optional) | — | — |
 | 9 | Per-move intro cards | 9.1 to 9.14, 9.16, 9.17 | — | — | 9.15 |
 | 10 | Hands-free advance | 10.1 to 10.15, 10.17 to 10.22 | (P8, optional, covered by 10.10) | — | 10.16 |
 | 11 | Per-move recalibration and detector call order | 11.1 to 11.9 | — | — | — |
-| 12 | Live feedback | 12.1 to 12.5 | 12.6 (P5, optional) | — | — |
+| 12 | Live feedback | 12.1 to 12.5, 12.7 to 12.9 | 12.6 (P5, optional) | — | — |
 | 13 | Skip rules and no shame | 13.1 to 13.3, 13.5, 13.6 | — | — | 13.4, 13.7 |
 | 14 | Detector guidance and hints | 14.1 to 14.11 | — | — | — |
 | 15 | Progress and the sun | 15.1 to 15.4 | 15.5 (P2) | — | 15.6 |
@@ -602,9 +634,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 21 | Fixture replay pose source | 21.1 to 21.7 | — | — | — |
 | 22 | Production exclusion of dev code | 22.1, 22.3 | — | 22.2, 22.4, 22.5 | — |
 | 23 | Architecture boundaries | 23.1 to 23.4, 23.6, 23.8 | — | — | 23.5, 23.7 |
-| 24 | Readability | 24.4 | — | — | 24.1 to 24.3, 24.5 to 24.9 |
-| 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7, 25.8 | — | — | 25.5, 25.6 |
-| 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.15 | 26.1 | 26.5 | 26.10 |
+| 24 | Readability | 24.1 to 24.4, 24.10 to 24.15 | — | — | 24.5 to 24.9, 24.16 (24.1 to 24.3 also checked in the browser) |
+| 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7 to 25.10 | — | — | 25.5, 25.6 |
+| 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.16 | 26.1 | 26.5 | 26.10 |
 | 27 | Stop control | 27.1 to 27.9, 27.11, 27.12 | — | — | 27.10 |
 
 Note: 19.4 is tagged `[unit]` and also backs the optional Property 6; 8.3 is tagged `[property]` and is the optional Property 9.

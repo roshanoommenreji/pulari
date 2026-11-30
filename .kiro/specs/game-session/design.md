@@ -436,7 +436,7 @@ STRUCTURE ActiveMoveState
 END STRUCTURE
 ```
 
-**Task 3.9 notes.** A rep Move without sides keeps its raw count in `leftCount`. The hints "Now the other side." (a sided rep Move whose left side is capped, prompted side right) and "Now the right side." (a sided hold with `creditedSides` 1) are derived from the state, not stored. A broken hold is an explicit input, `holdBroken` (see the Detector Bridge table), not an inference from the numbers: a `holdProgress` whose total is lower than the one shown is simply the new total. This also covers a break right after a mid-hold restart (`holdBaseMs` > 0, detector time back at 0), where the total does not drop and an inference would miss it. On `holdBroken` the machine resets the shown fill and `holdBaseMs` to 0 for the current side (the prompted side; an event for another side is ignored). It keeps `creditedWeight`, `completedOrSkippedWeight`, `creditedSides`, `ghostFillHighWater` and the ghosts unchanged, so the sun and the ghosts never go back, and a refill does not lower the ghosts twice. It shows no text (never shame). A break is not progress, so it does NOT restart the 45 s no-progress timer, in any sub-state (the rule for progress events is that only forward progress restarts it). A second `holdBroken` with the fill already at zero changes nothing, and `holdBroken` on a rep Move, outside playing, hinted or offer, or on a finished side is ignored. In keyboard mode a released Space beyond the keyboard grace (800 ms, or 1500 ms with Support_Aid) is the keyboard equivalent; the keyboard source (task 5.1) will emit `holdBroken` for it. Rep and hold events are accepted only while the Move is playing, hinted or in the offer. A completed Move moves straight to the next intro, like Skip. The sun is credited per rep (`Weight * counted / total`), per hold side (`Weight * sides / holds`), and the rest on completion or skip; at the end of a Move the sum is rounded to the nearest whole number, since all Weights are whole numbers.
+**Task 3.9 notes.** A rep Move without sides keeps its raw count in `leftCount`. The hints "Now the other side." (a sided rep Move whose left side is capped, prompted side right) and "Now the right side." (a sided hold with `creditedSides` 1) were derived from the state, not stored. **Removed in the 9.7 review (D69):** the side prompt line ("Left side now" or "Right side now", derived from the Prompted_Side) is the only side text, so the two hints and their constants are deleted. A broken hold is an explicit input, `holdBroken` (see the Detector Bridge table), not an inference from the numbers: a `holdProgress` whose total is lower than the one shown is simply the new total. This also covers a break right after a mid-hold restart (`holdBaseMs` > 0, detector time back at 0), where the total does not drop and an inference would miss it. On `holdBroken` the machine resets the shown fill and `holdBaseMs` to 0 for the current side (the prompted side; an event for another side is ignored). It keeps `creditedWeight`, `completedOrSkippedWeight`, `creditedSides`, `ghostFillHighWater` and the ghosts unchanged, so the sun and the ghosts never go back, and a refill does not lower the ghosts twice. It shows no text (never shame). A break is not progress, so it does NOT restart the 45 s no-progress timer, in any sub-state (the rule for progress events is that only forward progress restarts it). A second `holdBroken` with the fill already at zero changes nothing, and `holdBroken` on a rep Move, outside playing, hinted or offer, or on a finished side is ignored. In keyboard mode a released Space beyond the keyboard grace (800 ms, or 1500 ms with Support_Aid) is the keyboard equivalent; the keyboard source (task 5.1) will emit `holdBroken` for it. Rep and hold events are accepted only while the Move is playing, hinted or in the offer. A completed Move moves straight to the next intro, like Skip. The sun is credited per rep (`Weight * counted / total`), per hold side (`Weight * sides / holds`), and the rest on completion or skip; at the end of a Move the sum is rounded to the nearest whole number, since all Weights are whole numbers.
 
 **Validation rules**: `routineIndex` is always within `[0, routine.length)`; `completedOrSkippedWeight` only increases (enforced by `SessionMachine.dispatch`, never set directly); `leftCount`/`rightCount` store the raw detector/keyboard count for display, and the move's progress uses `min(count, perSideTarget)` per side (see "Per-side rep target mapping").
 
@@ -510,7 +510,20 @@ Kalari: each counted rep nudges the relevant ghost's `presence` down by a fixed 
 
 The scene only draws. The numbers it draws with come from pure functions in `src/game/assets/storyMath.ts`, tested without Phaser or a DOM:
 
-- Canvas: fixed 1920 by 1080 logical size, Phaser FIT, `CENTER_BOTH`, `banner: false` (D51, D52).
+- Canvas: fixed 1920 by 1080 logical size, Phaser `Scale.ENVELOP`, `CENTER_BOTH`, `banner: false`, in a parent element that fills the window with `overflow: hidden` (D51, D52, D68). ENVELOP scales the canvas by `max(W/1920, H/1080)` and centres it, so the window is always covered and the parts of the canvas outside the window are cropped. This replaces FIT, which left dark bars at the left and right (found in the 9.7 automated browser run).
+- Envelope transform (new, pure, in `storyMath.ts`): `envelopeTransform(viewportW, viewportH)` returns `{ scale, offsetX, offsetY }` with `scale = max(W/1920, H/1080)`, `offsetX = (W - 1920*scale)/2` and `offsetY = (H - 1080*scale)/2`. `logicalToViewport(box, transform)` maps a logical rectangle to viewport pixels. Both are used by the layout tests; the scene itself needs no resize code because Phaser applies the same scale.
+- Scene layout constants (moved from `pulariScene.ts` into `storyMath.ts` so tests can read them): `SUN_X` 960; the ghost centres are Yakshi (420, 300), Odiyan (960, 260) and Chathan (1500, 300). The ghosts moved up (they were at y 500, 380 and 500) so the bottom band of the window is free for the compact HUD (D66).
+- Sun_Path box (logical): the sun disc has radius 110 and its label is 28 px text from `y + 125` to `y + 159`, centred on x 960. Over sun heights 0 to 1 the centre y runs 820 to 230, so `SUN_PATH_BOX = { x0: 850, y0: 120, x1: 1070, y1: 979 }`.
+- Ghost_Boxes (logical), each the shape plus its label (top at `y + 210`, 34 px high, 120 px wide):
+
+  | Ghost | Centre | Shape extent | Box (x0, y0, x1, y1) |
+  |---|---|---|---|
+  | Yakshi (wisp) | (420, 300) | ellipse ±75 by ±120, tail to y + 190 | (345, 180, 495, 544) |
+  | Odiyan (ring) | (960, 260) | ring radius 100 plus 13 stroke | (847, 147, 1073, 504) |
+  | Chathan (column) | (1500, 300) | rectangle ±55 by ±130 | (1445, 170, 1555, 544) |
+
+  Odiyan stands in the sun's column on purpose: the ghost fades as the sun rises. The tests treat the two as separate things to keep visible, not as boxes that must not touch each other.
+- Supported window: at least 1366 by 768, aspect ratio from 4:3 to 2:1. ENVELOP crops the canvas symmetrically: at 4:3 the visible logical x range is 240 to 1680, and at 2:1 the visible y range is 60 to 1020. The Sun_Path box and the Ghost_Boxes lie inside both ranges, so nothing the player needs is cropped. At 21:9 about 8 px of the top of the sun at its highest are cropped, which is outside the supported range and accepted (known limitation).
 - Sun: `sunY(sunHeight)` goes linearly from 820 (below the horizon at 0) to 230 (high at 1); the input is clamped to 0..1.
 - Ghost: `ghostAlpha(presence)` is `presence` clamped to 0..1 times 0.8, so a ghost at presence 0 is not drawn.
 - Lamp (R17.6): one breath cycle is 10 s, 4 s growing (in) and 6 s shrinking (out). `lampScale(elapsedMs)` runs from 0.6 to 1.0 on the in-breath and back to 0.6 on the out-breath, smoothstep eased, repeating every 10 s. Elapsed time is `breath.progressFraction` times `BREATH_MS`, so the lamp follows the session clock and the scene keeps no timer.
@@ -545,7 +558,7 @@ Guidance → hint text (shown in the hint banner, never blocking the Skip button
 | `keep-feet-grounded` | "Please keep both feet on the floor. No jumping." |
 | `foot-near-knee` | "Rest your foot on your calf or inner thigh, not your knee." |
 
-(`keep-feet-grounded` changed from "small, grounded moves work best", which could be read as "smaller moves count". Other fixed hint texts: after a side is capped, "Now the other side."; after a sided hold side, "Now the {other} side."; recalibration fallback, "Using your last position. Stand where you started for best results."; skip offer, the headline "No rush." and the countdown label "Moving on in {n} s" (two parts, D23), with the buttons "Gentler" (omitted when gentler is already on, D19) and "Skip now".)
+(`keep-feet-grounded` changed from "small, grounded moves work best", which could be read as "smaller moves count". Other fixed hint texts: recalibration fallback, "Using your last position. Stand where you started for best results."; skip offer, the headline "No rush." and the countdown label "Moving on in {n} s" (two parts, D23), with the buttons "Gentler" (omitted when gentler is already on, D19) and "Skip now".)
 
 ### Detector call order (what `startCalibration` and the setters reset)
 
@@ -591,7 +604,7 @@ For `ashva-vadivu`, `kalari-leg-swing`, `side-dodge` (per-side target 2, or 1 wi
 - The game tracks `leftCount`/`rightCount`, each capped at the per-side target for progress.
 - **The prompted side.** The game always *prompts* the left side first, then the right. The prompted side is `ActiveMoveState.side`. It starts as `left` and becomes `right` once the left side reaches its cap.
 - **The accepted side.** A rep on **either open side is accepted**; the game does not block or ignore detector events. Prompting left first does not stop a right-side rep from counting if the right side is open.
-- A **rep over the cap** on one side is not discarded: the displayed count shows the raw number so the effort is never hidden, but it does not advance progress past the cap. After a side is capped a hint gently nudges the other side ("Now the other side."), never phrased as a correction.
+- A **rep over the cap** on one side is not discarded: the displayed count shows the raw number so the effort is never hidden, but it does not advance progress past the cap. After a side is capped the side prompt line changes to the other side ("Right side now"), never phrased as a correction. There is no separate hint for this (D69).
 - The move is done when `min(left, cap) + min(right, cap) = 2 × cap`.
 
 ### Per-move recalibration (Open Issue O1, resolved)
@@ -763,9 +776,10 @@ END STRUCTURE
 - Overlay screens (all strings are in `src/session/texts.ts`; exact strings are in Requirements):
   1. **Notice**: safety and privacy text, then "I understand".
   2. **ModeChoice**: Camera / Keyboard buttons, plus the keyboard-offer variant after camera denial or 3 failed calibrations.
-  3. **IntroCard**: name, instruction, target, gentler line, "Starting in N s", "I'm ready", "Gentler", and for the two balance holds a "Use a chair or wall" toggle.
-  4. **HintBanner**: shows `hint.text` when present, always alongside the Skip button.
-  5. **MoveHud**: rep count or hold fill (numeric, with a text version for screen readers), the Skip button, and the skip offer ("Moving on in N s", "Gentler", "Skip now").
+  3. **IntroCard**: name, instruction, target, gentler line, "Starting in N s", "I'm ready", "Gentler", and for the two balance holds a "Use a chair or wall" toggle. Drawn in the Intro_Zones (two columns that leave the Sun_Path clear, see "Accessibility and Readability Rules"); it may cover the ghosts.
+  4. **HintBanner**: shows `hint.text` when present, always alongside the Skip button. Detector guidance, the camera-stopped hint and the "last position" hint are the only hints; there are no side hints (D69). Drawn inside the HUD_Zones.
+  5. **MoveHud**: rep count or hold fill (numeric, with a text version for screen readers), the Skip button, the side prompt line ("Left side now" or "Right side now", the only side text, D69), and the skip offer ("Moving on in N s", "Gentler", "Skip now"). Drawn inside the HUD_Zones in every Compact_Step (get-ready, recalibrating, playing, hinted, offer), so the sun's whole path and the three ghosts stay visible (D66). In these steps the Move's name is the short name, the text before " (" (for example "Gaja vadivu"), because the full name does not fit the zones at the headline size; the Intro_Card keeps the full name (D67). `shortMoveName(displayName)` is a pure function in `src/session/texts.ts`.
+  5a. **CameraSetup**: the headline "Camera", the line "Starting the camera...", the line "Loading the pose tracker. The first time can take a minute." (constant `CAMERA_LOADING_NOTE`, user-given text, verbatim; Requirement 4.14, D70) and the "Play with keyboard" button.
   6. **Dawn**: "Dawn has come to the tharavad", the streak days, "Come back tomorrow", and a "Continue" button back to Title.
   7. **Title**: "Pulari" and "Begin"; after a Stop it also shows `REST_WELL` ("Rest well. Come back when you're ready.") until the next Begin.
   8. **Stop button**: a large "Stop" button on the notice, mode choice, camera setup, framing, calibrating, every Move step and breath screens, in the Skip corner. Not on the title or dawn screens. The Esc key does the same. The label comes from `texts.ts`.
@@ -775,12 +789,47 @@ END STRUCTURE
 
 Read from about 2 m (standing play distance):
 
-- Headline text (move names, dawn message): at least 64 px at a 1080p viewport height, scaled with `clamp()`/viewport units (`font-size: clamp(40px, 6vh, 96px)`).
-- Body text (instructions, hints, counts, countdowns): at least 32 px at 1080p (`font-size: clamp(22px, 3.2vh, 48px)`).
-- No text below 22 px at any viewport size.
+All sizes below were changed after the 9.7 automated browser run (type too small for 2 m, centred card hiding the sun and the middle ghost, bars at the sides); they replace the earlier minimums of 64 px headline and 32 px body at 1080 px and the 22 px floor (D67).
+
+- Headline text (move names, dawn message): `font-size: clamp(56px, 9vh, 140px)`, which is 97 px at 1080 px of viewport height and 69 px at 768 px.
+- Body text (instructions, hints, countdowns, button labels): `font-size: clamp(32px, 5vh, 72px)`, which is 54 px at 1080 px and 38 px at 768 px.
+- Rep count and held seconds: `font-size: clamp(72px, 12vh, 200px)`, which is 130 px at 1080 px and 92 px at 768 px.
+- No text below 32 px at any viewport size (the body floor).
+- The three sizes live as data in `src/ui/hudLayout.ts` (`TYPE_SCALE`: `{ minPx, vh, maxPx }` for each role, plus `typePx(role, viewportH)` and `cssClamp(role)`), a pure file with no DOM access, so a unit test checks the numbers above and the stylesheet gets its `clamp()` strings from the same data.
+- The supported window is at least 1366 by 768 and an aspect ratio from 4:3 to 2:1. Below 768 px of height the 32 px floor can make a screen overflow; that is outside the supported range.
+
+### Overlay layout (D66)
+
+Layout is pure data in `src/ui/hudLayout.ts`, in fractions of the viewport (the overlay is `position: fixed` over the canvas):
+
+```pascal
+CONSTANT HUD_ZONES   = { left: {x0: 0.02, x1: 0.39}, right: {x0: 0.61, x1: 0.98}, y0: 0.56, y1: 0.98 }
+CONSTANT INTRO_ZONES = { left: {x0: 0.02, x1: 0.39}, right: {x0: 0.61, x1: 0.98}, y0: 0.02, y1: 0.98 }
+CONSTANT CARD        = { maxWidthVw: 80, maxHeightVh: 96 }
+```
+
+- **Compact_Step** (get-ready, recalibrating, playing, hinted, offer): content goes only into `HUD_ZONES`. The left zone holds the headline (short name), the side prompt line and the buttons. The right zone holds the count or fill, the countdown and the hint. The centre column (39% to 61%) and everything above 56% of the height stay free, so the sun's path and the three ghosts are visible. The Skip, Stop and mode buttons keep their one screen corner (Requirement 24.5) and stay clear of the sun column and the ghosts.
+- **Intro_Card**: content goes only into `INTRO_ZONES`, so the Sun_Path is never covered. It may cover the ghosts (they are far from the player's attention while the card is read). The headline, instruction and target go in the left zone, the gentler line, countdown and buttons in the right zone.
+- **Other screens** (title, notice, mode choice, camera setup, framing, calibrating, breath, dawn): one centred card of at most 80vw by 96vh. The sun is not needed on these screens as a progress bar before the routine, but see "Open points" below for breath and dawn.
+- **Why these numbers.** The sun column is at 42.4% to 57.6% of the width at 4:3 and 44.3% to 55.7% at 16:9 and 2:1, so the 39% and 61% zone edges clear it with at least 3 points of margin. The lowest ghost label ends at 544 of 1080 logical pixels, which is 50.4% of the height at every supported aspect ratio, so the 56% top edge clears it by 5.6 points. The zones are therefore the largest rectangles that clear the scene, and the ghosts moved up (D66) to make the bottom band tall enough for the 130 px count and a three-line hint.
+- **Where the scene boxes come from.** `SUN_PATH_BOX` and the three Ghost_Boxes are constants in `src/game/assets/storyMath.ts` (see "Scene drawing math"). The layout test maps them to the viewport with `envelopeTransform` and `logicalToViewport` and compares them with the zones.
+
+### Overflow check (D67)
+
+Overflow is prevented in two layers:
+
+1. **CSS**: every zone and card has `overflow-wrap: anywhere`, `min-width: 0` and `box-sizing: border-box`, so a long word breaks inside its box and never widens it. Vertical overflow cannot be prevented by CSS without shrinking the type below the floors, so it is checked.
+2. **A pure estimate** (`src/ui/layoutEstimate.ts`, no DOM): `estimateBlockHeight(text, fontPx, widthPx)` wraps the words greedily with an assumed average glyph width of 0.6 em and a line height of 1.2 em, and breaks a word longer than the width by characters. `tests/layout/overflow.test.ts` builds the real view models with `toViewModel` for every screen and Compact_Step, for all nine Moves, Gentler on and off, and every hint kind, and for each zone or card sums the heights of its blocks (padding 2vh on each side, gap 1vh between blocks, buttons laid out in rows of the estimated button widths) at 1366 by 768 and 1920 by 1080 and at one size for each of 4:3, 16:10 and 2:1. The test fails when a zone's stack is taller than the zone or when any line is wider than the zone.
+
+What the estimate can prove: if the real average glyph width is at most 0.6 em (system sans-serif text averages about 0.5 em, so there is a margin of about 20%), no zone overflows at the tested sizes. What it cannot prove: the real font on the player's machine, browser zoom or a user font-size override. That is why Requirement 24, criterion 16 stays a manual check in a real browser at the two sizes. If the estimate shows that a zone cannot hold its content at the stated type sizes, the task reports it and asks; it does not shrink the type below the floors and does not move a threshold or a zone edge alone.
+
+### Open points (not decided here)
+
+- Breath: the centred card could cover the lamp at the centre of the canvas (`LAMP_POS` 960, 520). Not in the 9.7 findings; the user decides whether Breath should use the two-zone layout.
+- Dawn: the sun is high (y 230) and the centred card could cover it. Same question.
 - Contrast ratio at least 7:1 (WCAG AAA) between text and background for all overlay text. Colour pairs come from a fixed palette in `src/ui/theme.ts`, and a unit test (`src/ui/theme.test.ts`) computes each ratio with the standard relative-luminance formula. `theme.ts` is a pure data file with no DOM access, so it is testable in the `node` environment.
 - The Stop button has the same size and body-text size as the Skip button (at least 32 px text at 1080p), in the same corner, so it is large and easy to find. It is shown on every Stop_Screen.
-- Layout: a single centred column, line length about 40 characters, generous padding, and the Skip/mode buttons in the same screen corner on every screen. The countdown label is large body text, always visible next to the "I'm ready" button.
+- Layout: see "Overlay layout" above (a centred card of at most 80vw on non-Move screens, two zones on Move steps; the fixed 40-character column is dropped because the larger type gives about 30 to 50 characters per line). Generous padding, and the Skip/mode buttons in the same screen corner on every screen. The countdown label is large body text, always visible next to the "I'm ready" button.
 
 ## Network policy (Content-Security-Policy)
 
@@ -803,7 +852,7 @@ Steering `tech.md` says "no third-party network requests", but the bundled `@med
 | Repeated or doubled input (key repeat, key plus button, Space held across a screen change) | Key repeats are ignored; the Input_Guard ignores guarded inputs for 400 ms after a screen or Move change; held keys are released on screen change, blur and hidden (D2, D38, D39). |
 | `localStorage` read throws or is unavailable | The adapter returns null, the record counts as missing (D37). |
 | Fixture missing or unparsable in replay mode (DEV only) | No frames for that Move, one console message; calibration times out and falls back, Skip and timers work (D46). |
-| Window resized | Fixed 1920 by 1080 logical canvas scaled to fit, overlay in viewport units; state unchanged (D51). |
+| Window resized | Fixed 1920 by 1080 logical canvas scaled to cover the window (ENVELOP), overlay in viewport units; state unchanged (D51, D68). |
 | Tab closed mid-session | Nothing is stored; the streak changes only at dawn (decided, D5). |
 | Stop pressed (button or Esc) on a Stop_Screen | Title at once, no confirmation, camera stopped, no streak, nothing stored, `REST_WELL` shown on the title (D5, D57 to D60). |
 | Camera result arrives after Stop | Ignored (D58). |
@@ -871,6 +920,16 @@ Optional property tests (may be added during implementation; not required for si
 
 - `tests/lint/boundaries.test.ts` (ESLint Node API, R23.8) and `tests/hygiene/files.test.ts` (R25.7), both in the existing `unit` project.
 - Keyboard source tests (key repeat, held key released on screen change, `preventDefault`), machine tests for `shiftTime`, the Input_Guard and the update order, and a camera-loss test per sub-step (R4.4).
+
+### Layout tests (added in the 9.7 review; pure, `node` environment)
+
+- `src/ui/hudLayout.test.ts`: the type sizes (`typePx` gives 97, 54 and 130 at a height of 1080 and 69, 38 and 92 at 768; the minimum is 32; `cssClamp` gives the exact `clamp()` strings of Requirement 24 criteria 1, 2 and 10), and the zone constants.
+- `src/game/assets/storyMath.test.ts` (extended): `envelopeTransform` at 1920 by 1080 (scale 1, offsets 0), 1366 by 768, 1024 by 768 (offsetX -170.7 at scale 0.711) and 1600 by 800; `SUN_PATH_BOX` matches the sun's y range and radius; the Ghost_Boxes contain their shapes and labels.
+- `tests/layout/hud-region.test.ts`: for 1366 by 768, 1920 by 1080, 1024 by 768 (4:3), 1280 by 800 (16:10) and 1600 by 800 (2:1): the Sun_Path box and the three Ghost_Boxes mapped to the viewport do not intersect the HUD_Zones; the Sun_Path box does not intersect the Intro_Zones; all four boxes lie inside the viewport (Requirement 24, criteria 11 to 14). A negative control uses a 21:9 viewport and expects the cropping check to fail, which shows the check can fail.
+- `tests/layout/overflow.test.ts`: the estimate of "Overflow check" (Requirement 24, criterion 15), including a control with a made-up 400-character line that must be reported as overflowing.
+- `src/session/viewModel.test.ts` and `texts.test.ts` (extended): one side line and no side hint in every Compact_Step (Requirement 12, criterion 8, 7.5, 7.12); the short Move name in compact steps and the full name on the Intro_Card (12.9); the camera setup loading line (4.14); `HINT_OTHER_SIDE` and `holdSideHint` no longer exist.
+- `tests/hygiene/files.test.ts` (extended): the favicon link and file (Requirement 25, criterion 9), the README sentence (25.10).
+- Checked by hand (Requirement 24, criterion 16): both window sizes in a real browser, no clipped text, sun and ghosts visible in every Move step.
 
 ### Fixture replay through the camera bridge (automated)
 
@@ -945,6 +1004,8 @@ The Phaser rendering, the DOM layer's look (type sizes at 2 m, contrast on a rea
 - `vite.config.ts`: no change required to run Phaser; add `build.rollupOptions` chunking for `src/dev/*` only if a warning actually appears during implementation. The Vitest `projects` array stays at `unit` and `properties`, both `node`; the `unit` project already includes `src/**/*.test.ts` and `tests/**/*.test.ts`.
 - `eslint.config.js`: add the `src/session/**/*.ts` and `src/ui/**/*.ts` blocks described above.
 - `.gitignore`: `.vitest/` and `fixtures/video/` are already listed (checked); nothing to add, and `.kiro/` is never added.
+- Favicon (D71): one small hand-made SVG, `public/favicon.svg` (a simple sun disc, a few hundred bytes, no external source), linked as `<link rel="icon" type="image/svg+xml" href="favicon.svg">` in `index.html` and with the relative path that resolves to the same file in `dev/recorder.html` (`../favicon.svg`, since the page sits in `dev/` and the dev server serves `public/` at the root). No host, no scheme, no leading `/`, so it works under the GitHub Pages base path. No new dependency. The CSP has no `img-src`, so the icon loads.
+- `README.md`: one sentence that the MediaPipe usage logger is blocked by the page's Content-Security-Policy (D72, task 10.2).
 
 ## Open Issues and Assumptions
 
@@ -993,7 +1054,7 @@ Analyze Requirements was done by hand against this design and the steering files
 | D60 | 27.8, 27.11 | What does the title say after Stop? | `REST_WELL` "Rest well. Come back when you're ready." until the next Begin; a text-rule-tested constant. | R6 |
 | D61 | 26.14 | Does Stop change Property 1? | No: the alphabet stays complete and skip; `stop` is tested separately. | R6 |
 | D62 | tasks | In which order are the camera bridge and the replay source built? | The replay source and its DEV gate come right after the controller's camera flow; the bridge is tested by replaying committed fixtures before any real webcam check. | R6 |
-| D63 | 4.8, 4.12, 4.13 | After a camera loss during a Move the machine goes to keyboard mode; how does the view model know to show the hint, and for how long? | `SessionState.cameraStoppedNotice`, set by `cameraLost` in a Move phase (only when the mode was camera), cleared by `enterMove`, `enterBreath`, `enterDawn` and `createInitialState`. Shown on every Move step; priority: detector guidance, then this hint, then the "last position" hint, then the side hints (there is no detector guidance in keyboard mode anyway). Hidden in Breath and Dawn, as D29 says; the flag is already cleared there. A hint shown for a reason stays until the player carries on to the next Move. | R5 |
+| D63 | 4.8, 4.12, 4.13 | After a camera loss during a Move the machine goes to keyboard mode; how does the view model know to show the hint, and for how long? | `SessionState.cameraStoppedNotice`, set by `cameraLost` in a Move phase (only when the mode was camera), cleared by `enterMove`, `enterBreath`, `enterDawn` and `createInitialState`. Shown on every Move step; priority: detector guidance, then this hint, then the "last position" hint (the side hints no longer exist, D69; there is no detector guidance in keyboard mode anyway). Hidden in Breath and Dawn, as D29 says; the flag is already cleared there. A hint shown for a reason stays until the player carries on to the next Move. | R5 |
 | D64 | 5.2, 5.6, 5.7 | `activeHints` exists only on the active Move, so framing and calibrating cannot show guidance. How, and what does "body in view" read? | `SessionState.setupHints`, updated by `hintShown` and `hintCleared` in framing and calibrating, kept across framing to calibrating, emptied by `enter` whenever the new phase is neither. The view model picks from it with the D28 order. Until now the machine accepted `bodyInView` in framing unconditionally (the "at least one processed frame" half of D11 belongs to the controller); the machine now also ignores `bodyInView` while a gating kind is in `setupHints`, so the machine and the view model read the same data. The controller sends `bodyInView` again when the last gating guidance clears. | R6 |
 | D65 | 25.8 | `@mediapipe/tasks-vision` 1.2.3 contains a usage logger that POSTs to `odml.pa.googleapis.com`. How is "no third-party request" (steering `tech.md`, workflow rule 6) guaranteed? | A Content-Security-Policy `<meta>` with `connect-src 'self'` in `index.html` and `dev/recorder.html`; the browser blocks the request. See "Network policy (Content-Security-Policy)". | R6 |
 | D6 | 3.6 | Can the player retry the camera after a failure? | Yes, the camera is requested anew. | R5 |
@@ -1005,7 +1066,7 @@ Analyze Requirements was done by hand against this design and the steering files
 | D12 | 5.2 | Are hints shown while calibrating too? | Yes, framing and calibrating. | R6 |
 | D13 | 6.7 | Is there a message after a failed calibration (the design table said "Message")? | No message; the same line stays. | R2 |
 | D14 | 10.21 | Can a long gap between ticks cascade through steps? | No: deadlines are computed from the input's `nowMs`, one timed transition per tick. | R6 |
-| D15 | 7.12 | Is there a hint after the left hold of a sided hold? | "Now the right side." (was only in the design). | R6 |
+| D15 | 7.12 | Is there a hint after the left hold of a sided hold? | Was "Now the right side." Changed in the 9.7 review: no side hint; the side prompt line "Right side now" is the only side text (D69). | R6 |
 | D16 | 7.13 | Duplicate hold-complete for a finished side? | Ignored; weight credited once. | R6 |
 | D17 | 8.6 | Does a mid-hold gentler restart lose earned hold time? | No: time kept in `holdBaseMs`; the detector gets the remaining time (at least 1000 ms). | R2 |
 | D18 | 8.14 | Same for toggling chair or wall mid-hold? | Same mechanism. | R2 |
@@ -1041,12 +1102,19 @@ Analyze Requirements was done by hand against this design and the steering files
 | D48 | 22.2, 22.3 | A comment marker is stripped by the minifier, so the build test could pass with dev code bundled. | Marker is a run-time string literal; a positive-control build proves it survives. | R6 |
 | D49 | 22.4 | The workflow runs `npm test` before `npm run build`, so `dist/` may be missing or stale. | The Build_Test builds into a temporary folder itself. | R6 |
 | D50 | 23.8 | How are the ESLint boundaries tested? | ESLint Node API `lintText` test. | R6 |
-| D51 | 24.8 | Window resize? | Fixed 1920 by 1080 logical canvas, Phaser FIT, centred; overlay in viewport units. | R6 |
+| D51 | 24.8 | Window resize? | Fixed 1920 by 1080 logical canvas, Phaser `Scale.ENVELOP` (was FIT, which left dark bars at the left and right; changed after the 9.7 automated browser run, see D68), centred; overlay in viewport units. | R6 |
 | D52 | 25.6 | Fonts and network? | System font stack, no external file; Phaser banner off. | R6 |
 | D53 | 25.7 | How is the privacy and BOM rule enforced? | Hygiene test scanning every tracked text file (`git ls-files`), widened from the feature's folders because workflow rules 7 and 8 apply to all files. | R6 |
 | D54 | design | Two types both named `Clock`. | `DateClock` for the streak, `MsClock` for the controller. | R6 |
 | D55 | 1.1, 2.6 | Is the notice shown again after Continue? | Yes, every session starts at the title and passes the notice. | R1 |
 | D56 | 10.16 | Is "no clicks" true if a framing hint never clears? | Yes: the player stays in framing until the body is in view; only the keyboard button leaves it. | R3 |
+| D66 | 24.11 to 24.14 | The centred card hides the sun and Odiyan. Where may the overlay draw during a Move? | Found in the 9.7 automated browser run. Compact_Steps draw only inside two HUD_Zones (2% to 39% and 61% to 98% of the width, 56% to 98% of the height); the Intro_Card draws inside two taller columns that leave the Sun_Path clear. The ghosts moved up in the scene (y 300, 260, 300) to free the bottom band. The scene boxes and zones are checked by a pure test at 1366 by 768, 1920 by 1080 and three other aspect ratios. | R6 |
+| D67 | 24.1 to 24.3, 24.10, 24.15, 12.9 | Type sizes, the old minimums and overflow? | Found in the same run. Headline `clamp(56px, 9vh, 140px)`, body `clamp(32px, 5vh, 72px)`, count `clamp(72px, 12vh, 200px)`, floor 32 px; these replace 64 px and 32 px at 1080 and the 22 px floor. The compact HUD shows the short Move name. Overflow is prevented by CSS wrapping and checked by a pure estimate with an assumed glyph width (what it proves and does not prove is written under "Overflow check"); the real-browser check is manual (24.16). Choice between a layout calculation and an estimate: the estimate, because there is no DOM in the tests (no `jsdom`) and a layout calculation would need real font metrics. | R6 |
+| D68 | 24.8 | Fill the window: ENVELOP or RESIZE? | `Scale.ENVELOP`. With a fixed 1920 by 1080 logical canvas the drawing math in `storyMath.ts` keeps its constants, nothing listens for a resize, and cropping is bounded: at the supported 4:3 to 2:1 the sun path and the ghosts stay inside the visible area (tested). RESIZE would put the live canvas size into every drawing function and the scene would lay itself out again on each resize event: more code and more state for no benefit that the product needs. The cost: windows wider than 2:1 or narrower than 4:3 crop the scene (known limitation). | R6 |
+| D69 | 7.5, 7.12, 12.8, 4.12 | "Right side now" and "Now the right side." or "Now the other side." both showed. Which stays? | The side prompt line stays and the two side hints are removed. The line is always shown in the HUD and derived from the Prompted_Side, so it is the one source of truth; the hints were derived from the same state and added nothing but a repeat for the whole second side. Their constants (`HINT_OTHER_SIDE`, `holdSideHint`) and tests are deleted. This changes D15. | R6 |
+| D70 | 4.14 | Camera setup shows only "Starting the camera..." for 15 to 30 s. | Add the user-given line "Loading the pose tracker. The first time can take a minute." as a constant on the camera setup screen, verbatim. A first visit downloads about 24 MB. | R3 |
+| D71 | 25.9 | The page requests a favicon that does not exist (404). | A small hand-made SVG in `public/`, linked by a relative path from `index.html` and `dev/recorder.html`; a hygiene test checks the links, the file and its size (at most 10000 bytes). | R6 |
+| D72 | 25.10 | The MediaPipe logger and the CSP are visible only in the console. | One README sentence says the logger is blocked by the Content-Security-Policy; a hygiene test checks that the sentence exists. | R6 |
 
 **Needs the user:** nothing is pending in the spec. Both earlier open items were decided by the user and are recorded as D4 and D5. The one step that needs the user later is the real webcam check (task 9.7). The earlier list is kept below for the record.
 
@@ -1054,6 +1122,15 @@ Analyze Requirements was done by hand against this design and the steering files
 
 1. **Wording W.** The title ("Pulari", "Begin"), camera setup ("Starting the camera..."), model-failure ("The camera could not start. You can still play with the keyboard."), camera-lost hint ("The camera stopped. You can keep going with the keyboard.") and breath texts ("Breathe", "Breathe in slowly as the lamp grows. Breathe out as it softens.") are player-facing and no rule covers them. The user kept the written defaults. Criteria: 1.10, 4.3, 4.8, 4.10, 17.7.
 2. **Stop control.** `safety.md` says "Stop if anything hurts". The user chose to add a Stop button and the Esc key (Requirement 27), replacing the default of criterion 13.7 (no control other than Skip). Nothing is stored if the tab is closed.
+
+**Decided after the 9.7 automated browser run (answers from the user):**
+
+3. **The six composed HUD strings are approved**, as they stand in the "Composed" strings of `src/session/texts.ts` (the HUD group and the Breath time left). The side prompt line among them stays; the two side hints do not (D69). Status: DECIDED.
+4. **Camera off at Breath (D34) is approved.** The camera and the pose source stop when Breath starts. Status: DECIDED.
+5. **The Begin guard after Stop is approved**, as implemented (the Input_Guard of Requirement 1, criterion 8 on the title after a Stop; Stop itself is never guarded, Requirement 27, criterion 4). Status: DECIDED.
+6. **Known limitation: the dev replay side change.** The way the dev fixture replay behaves when the side changes during a Move, as seen in the 9.7 automated run, is left as it is. The replay is dev-only and is not in the production build. Status: DECIDED, known limitation.
+7. **Known limitation: bundle size.** The size of the bundle and of a first visit (about 24 MB with the tracker files) is left as it is; the new camera setup line (D70) tells the player to expect a wait. Status: DECIDED, known limitation.
+8. **Task 9.7 stays open by the user's decision.** Checkpoint 8 and the later tasks proceed while the real-webcam check is still open.
 
 ## Requirements Traceability
 
@@ -1090,5 +1167,5 @@ This maps the user's feature bullets to the design sections above. `requirements
 | `src/session` pure, ESLint boundary, `RenderState` and view model location | Architecture (module layout, dependency rules, ESLint boundary) |
 | Required properties P1–P4; others optional | Testing Strategy; Correctness Properties |
 | Phaser vs HTML split; SessionController; pose lifecycle; render loop; entry boot | Architecture (diagram); Components; Pose Source Abstraction and Lifecycle; Render-State, View Model and Overlay Screens |
-| Readability: large type, high contrast, minimum sizes | Accessibility and Readability Rules |
+| Readability: large type, high contrast, minimum sizes, sun and ghosts never covered, overflow | Accessibility and Readability Rules (Overlay layout, Overflow check); Scene drawing math; Testing Strategy (Layout tests) |
 | `.vitest/` gitignore housekeeping | Dependency and Package Changes |
