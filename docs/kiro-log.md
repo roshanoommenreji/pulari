@@ -342,3 +342,7 @@ Task 3.5, Implement the streak logic. Added src/session/streak.ts (StreakStore a
 ## Entry 85: game-session task 3.6 property P4 streak rules
 
 Task 3.6, Write property test for streak rules (required). Added tests/properties/p04-streak-rules.test.ts: finish times near local midnight, day gaps of 0, 1 and up to 800 days, and leap-day, year-end and DST-adjacent start dates, checked against an independent day-number model, plus a same-day repeat leaving storage unchanged. It found no bug in streak.ts. DST changes are only exercised if the test machine's time zone has them. npm test passed with 43 files, 566 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 86: game-session task 3.7 machine core
+
+Task 3.7, Implement the machine core: flow, guard and calibration. Added src/session/sessionMachine.ts, a pure reducer dispatch(state, input, nowMs) with no real timers, covering title through dawn, the 400 ms input guard, the 3 s calibration retry and the keyboard offer after three failures, camera failure before the routine, shiftTime for a hidden tab, and Continue keeping the streak. Added sessionMachine.flow.test.ts. The task text named dispatch(input, nowMs) with state held inside; a pure reducer was used instead, with the controller holding state. Skip in a Move is a minimal placeholder until tasks 3.8 and 3.9. npm test passed with 44 files, 586 passed and 17 skipped; typecheck, lint and build passed.

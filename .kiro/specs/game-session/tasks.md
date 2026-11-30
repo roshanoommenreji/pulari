@@ -72,7 +72,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Fast-check, at least 100 runs, generated day offsets including DST dates, fake `DateClock`.
     - **Validates: Requirements 18.6, 18.7, 18.8, 18.11**
 
-  - [~] 3.7 Implement the machine core: flow, guard and calibration
+  - [x] 3.7 Implement the machine core: flow, guard and calibration
     - `src/session/sessionMachine.ts`: `dispatch(input, nowMs)` for title, notice, mode choice, camera setup, framing, calibrating, the move phases entry, Breath and dawn; invalid inputs ignored; Input_Guard; Continue resets the session; failCount rules with the 3000 ms retry deadline and the keyboard offer; `cameraLost` before the routine returns to mode choice.
     - Tests added: `sessionMachine.flow.test.ts` (phase order for both modes, Continue returns to title and resets flags, guard ignores a doubled press for 400 ms and not after, invalid inputs ignored, notice before mode choice, failure counts and offer, no timer while the offer is shown, failCount reset on return to mode choice).
     - _Requirements: 1.1, 1.2, 1.3, 1.7, 1.8, 1.9, 1.11, 2.6, 2.7, 3.2, 3.3, 3.5, 3.6, 4.7, 5.1, 5.3, 5.4, 5.5, 6.2, 6.3, 6.4, 6.6, 10.17, 10.21_
