@@ -52,7 +52,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 9: Gentler targets never exceed normal targets**
     - **Validates: Requirements 8.1, 8.3**
 
-  - [~] 3.3 Implement `progress.ts` and `calibrationPolicy.ts`
+  - [x] 3.3 Implement `progress.ts` and `calibrationPolicy.ts`
     - `sunProgress(state)` = credited Weight divided by 26 limited to 0..1; `shouldOfferKeyboard(failCount)`.
     - Tests added: `progress.test.ts` (examples at each phase boundary, clamp, a sided hold credits half then the rest), `calibrationPolicy.test.ts` (counts 0, 1, 2 false; 3 true).
     - _Requirements: 15.1, 15.3, 6.5_
