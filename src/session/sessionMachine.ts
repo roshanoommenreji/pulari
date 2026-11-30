@@ -70,6 +70,8 @@ export function createInitialState(streak?: StreakRecordV1): SessionState {
     kalariRepCount: 0,
     offerKeyboardReason: undefined,
     streak,
+    cameraStoppedNotice: false,
+    setupHints: [],
   };
 }
 
@@ -102,7 +104,9 @@ export function createActiveMove(moveId: MoveId, nowMs: number): ActiveMoveState
 
 /** A screen or Move change: the state changes and the Input_Guard starts. */
 function enter(state: SessionState, patch: Partial<SessionState>, nowMs: number): SessionState {
-  return { ...state, ...patch, guardUntilMs: nowMs + INPUT_GUARD_MS };
+  const next = { ...state, ...patch, guardUntilMs: nowMs + INPUT_GUARD_MS };
+  // Setup hints live only in framing and calibrating (R5.6, D64).
+  return next.phase === 'framing' || next.phase === 'calibrating' ? next : { ...next, setupHints: [] };
 }
 
 /** Back to the mode choice: failure count reset, camera mode forgotten (R3.5). */
@@ -134,6 +138,7 @@ function enterMove(state: SessionState, index: number, nowMs: number): SessionSt
       phase: item.phase,
       routineIndex: index,
       activeMove: createActiveMove(item.moveId, nowMs),
+      cameraStoppedNotice: false,
       calibrationRetryAtMs: undefined,
       offerKeyboardReason: undefined,
     },
@@ -148,7 +153,12 @@ function startRoutine(state: SessionState, mode: SessionMode, nowMs: number): Se
 function enterBreath(state: SessionState, nowMs: number): SessionState {
   return enter(
     state,
-    { phase: 'breath', activeMove: undefined, breathDeadlineMs: nowMs + BREATH_MS },
+    {
+      phase: 'breath',
+      activeMove: undefined,
+      cameraStoppedNotice: false,
+      breathDeadlineMs: nowMs + BREATH_MS,
+    },
     nowMs,
   );
 }
@@ -158,6 +168,7 @@ function enterDawn(state: SessionState, nowMs: number): SessionState {
     state,
     {
       phase: 'dawn',
+      cameraStoppedNotice: false,
       breathDeadlineMs: undefined,
       completedOrSkippedWeight: state.completedOrSkippedWeight + BREATH_WEIGHT,
       ghostPresence: NO_GHOSTS,
@@ -487,6 +498,11 @@ function onSetGentler(state: SessionState, nowMs: number): SessionState {
 
 /** A guidance event. Only gating kinds touch the timers (D26). */
 function onHintShown(state: SessionState, guidance: GuidanceKind, nowMs: number): SessionState {
+  if (isSetupHintPhase(state)) {
+    return state.setupHints.includes(guidance)
+      ? state
+      : { ...state, setupHints: [...state.setupHints, guidance] };
+  }
   const move = state.activeMove;
   if (!isMovePhase(state) || move === undefined) return state;
   // Every kind is remembered for the view model; only gating kinds touch the timers.
@@ -517,6 +533,11 @@ function onHintShown(state: SessionState, guidance: GuidanceKind, nowMs: number)
 }
 
 function onHintCleared(state: SessionState, guidance: GuidanceKind, nowMs: number): SessionState {
+  if (isSetupHintPhase(state)) {
+    return state.setupHints.includes(guidance)
+      ? { ...state, setupHints: state.setupHints.filter((g) => g !== guidance) }
+      : state;
+  }
   const move = state.activeMove;
   if (!isMovePhase(state) || move === undefined) return state;
   const activeHints = move.activeHints.filter((g) => g !== guidance);
@@ -581,7 +602,7 @@ function onRecalibrationFailed(state: SessionState, nowMs: number): SessionState
 function onCameraLostInMove(state: SessionState, nowMs: number): SessionState {
   const move = state.activeMove;
   if (!isMovePhase(state) || move === undefined || state.mode !== 'camera') return state;
-  const keyboard: SessionState = { ...state, mode: 'keyboard' };
+  const keyboard: SessionState = { ...state, mode: 'keyboard', cameraStoppedNotice: true };
   switch (move.subState) {
     case 'getReady':
     case 'recalibrating':
@@ -620,6 +641,10 @@ function isCameraStep(state: SessionState): boolean {
   return (
     state.phase === 'cameraSetup' || state.phase === 'framing' || state.phase === 'calibrating'
   );
+}
+
+function isSetupHintPhase(state: SessionState): boolean {
+  return state.phase === 'framing' || state.phase === 'calibrating';
 }
 
 function isMovePhase(state: SessionState): boolean {
@@ -757,7 +782,10 @@ export function dispatch(state: SessionState, input: SessionInput, nowMs: number
       return onSetGentler(state, nowMs);
 
     case 'bodyInView':
-      return state.phase === 'framing' ? enter(state, { phase: 'calibrating' }, nowMs) : state;
+      // The body is in view only when no gating guidance is active (R5.4, R5.7, D11, D64).
+      return state.phase === 'framing' && !state.setupHints.some((g) => GATING_KINDS.has(g))
+        ? enter(state, { phase: 'calibrating' }, nowMs)
+        : state;
 
     case 'calibrationOk':
       return state.phase === 'calibrating' && state.calibrationRetryAtMs === undefined

@@ -112,6 +112,16 @@ export interface SessionState {
   readonly kalariRepCount: number;
   readonly offerKeyboardReason: OfferKeyboardReason | undefined;
   readonly streak: StreakRecordV1 | undefined;
+  /**
+   * True after a camera loss during a Move (R4.8, D63): the view model shows
+   * HINT_CAMERA_STOPPED until the next Move's intro, Breath, dawn or Continue.
+   */
+  readonly cameraStoppedNotice: boolean;
+  /**
+   * Active guidance kinds during framing and calibrating, in arrival order
+   * (R5.6, D64). Empty in every other phase.
+   */
+  readonly setupHints: ReadonlyArray<GuidanceKind>;
 }
 
 export type SessionInput =

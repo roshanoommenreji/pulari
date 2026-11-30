@@ -119,6 +119,8 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 9. WHEN the video track of the camera ends, THE Pose_Source SHALL report the camera as lost through its error callback. [unit]
 10. WHILE the camera permission is pending or the camera is starting, THE View_Model_Function SHALL show the camera setup screen with the line "Starting the camera..." and a "Play with keyboard" button. Decided (wording W): default kept. [unit]
 11. IF the camera is lost before the routine starts (criterion 7), THEN THE View_Model_Function SHALL show "The camera stopped. You can keep going with the keyboard." with the keyboard offer, and SHALL NOT reuse the criterion 3 line, which describes a camera that could not start. [unit]
+12. WHEN the camera is lost during a Move (criterion 8), THE Session_Machine SHALL set a camera-stopped notice, and WHILE the notice is set THE View_Model_Function SHALL show the hint of criterion 8 on every step of every Move (intro, get-ready, recalibrating, playing, hinted and offer). The hint SHALL rank below a detector guidance hint and above the "last position" hint and the side hints. A camera loss when the session is already in Keyboard_Mode SHALL set no notice. [unit]
+13. THE Session_Machine SHALL clear the camera-stopped notice when the next Move's Intro_Card starts, when Breath starts, when the dawn screen starts, on Continue, and on a fresh session, so that the hint stays visible until the player carries on to the next Move. THE View_Model_Function SHALL show no such hint in Breath or on the dawn screen. [unit]
 
 ### Requirement 5: Framing check
 
@@ -133,6 +135,8 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 3. WHEN the body is in view, THE Session_Machine SHALL enter the calibrating step without any player input. [unit]
 4. THE Session_Controller SHALL treat the body as in view when at least one pose frame has been processed and no Gating_Guidance is active, and THE Session_Machine SHALL set no time limit on the framing step. [unit]
 5. WHILE the session is in camera setup, framing or calibrating, THE View_Model_Function SHALL provide a "Play with keyboard" button, and WHEN the player presses it THE Session_Machine SHALL enter the first Kalari Move in Keyboard_Mode and THE Session_Controller SHALL stop the Pose_Source. [unit]
+6. WHILE the session is in framing or calibrating, THE Session_Machine SHALL keep the set of guidance kinds the detector reports as active (a guidance-shown input adds a kind, a guidance-cleared input removes it), and THE View_Model_Function SHALL show the hint of the first active kind in the order of Requirement 14, criterion 10. The set SHALL stay across the change from framing to calibrating, and SHALL be emptied when the session leaves framing and calibrating (for any reason). Breath and the dawn screen show no hint. [unit]
+7. WHILE a Gating_Guidance is in the set of criterion 6 during framing, THE Session_Machine SHALL ignore the body-in-view input, so that the body counts as in view only when no Gating_Guidance is active (criterion 4). [unit]
 
 ### Requirement 6: Initial calibration
 
@@ -574,8 +578,8 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 1 | Session flow and screens | 1.1 to 1.4, 1.7 to 1.11 | 1.6 (P1) | — | 1.5 |
 | 2 | Safety and privacy notice | 2.1 to 2.7 | — | — | — |
 | 3 | Mode choice | 3.1 to 3.6 | — | — | — |
-| 4 | Camera permission and failure fallback | 4.1 to 4.5, 4.7 to 4.10 | — | — | 4.6 |
-| 5 | Framing check | 5.1 to 5.5 | — | — | — |
+| 4 | Camera permission and failure fallback | 4.1 to 4.5, 4.7 to 4.13 | — | — | 4.6 |
+| 5 | Framing check | 5.1 to 5.7 | — | — | — |
 | 6 | Initial calibration | 6.1 to 6.7 | — | — | — |
 | 7 | Phases and routine | 7.1 to 7.9, 7.11 to 7.13 | 7.10 (P3) | — | — |
 | 8 | Gentler option and chair or wall support | 8.1, 8.2, 8.4 to 8.16 | 8.3 (P9, optional) | — | — |

@@ -408,6 +408,8 @@ STRUCTURE SessionState
   kalariRepCount: number            // running count of counted Kalari reps, picks the next ghost
   offerKeyboardReason: 'camera-denied' | 'model-load-failed' | 'calibration-failed' | 'camera-lost' | undefined   // 'camera-lost' is used only for a loss before the routine; a loss during a Move shows a hint (D8)
   streak: StreakRecordV1 | undefined
+  cameraStoppedNotice: boolean      // set by `cameraLost` during a Move (D63); cleared when the next Move's intro starts, at Breath, at dawn, on Continue; false on a fresh session. Added after task 3.14.
+  setupHints: ReadonlyArray<GuidanceKind>   // active guidance kinds during framing and calibrating, in arrival order (D64); emptied when the phase is neither. Added after task 3.14.
 END STRUCTURE
 
 STRUCTURE ActiveMoveState
@@ -970,6 +972,8 @@ Analyze Requirements was done by hand against this design and the steering files
 | D60 | 27.8, 27.11 | What does the title say after Stop? | `REST_WELL` "Rest well. Come back when you're ready." until the next Begin; a text-rule-tested constant. | R6 |
 | D61 | 26.14 | Does Stop change Property 1? | No: the alphabet stays complete and skip; `stop` is tested separately. | R6 |
 | D62 | tasks | In which order are the camera bridge and the replay source built? | The replay source and its DEV gate come right after the controller's camera flow; the bridge is tested by replaying committed fixtures before any real webcam check. | R6 |
+| D63 | 4.8, 4.12, 4.13 | After a camera loss during a Move the machine goes to keyboard mode; how does the view model know to show the hint, and for how long? | `SessionState.cameraStoppedNotice`, set by `cameraLost` in a Move phase (only when the mode was camera), cleared by `enterMove`, `enterBreath`, `enterDawn` and `createInitialState`. Shown on every Move step; priority: detector guidance, then this hint, then the "last position" hint, then the side hints (there is no detector guidance in keyboard mode anyway). Hidden in Breath and Dawn, as D29 says; the flag is already cleared there. A hint shown for a reason stays until the player carries on to the next Move. | R5 |
+| D64 | 5.2, 5.6, 5.7 | `activeHints` exists only on the active Move, so framing and calibrating cannot show guidance. How, and what does "body in view" read? | `SessionState.setupHints`, updated by `hintShown` and `hintCleared` in framing and calibrating, kept across framing to calibrating, emptied by `enter` whenever the new phase is neither. The view model picks from it with the D28 order. Until now the machine accepted `bodyInView` in framing unconditionally (the "at least one processed frame" half of D11 belongs to the controller); the machine now also ignores `bodyInView` while a gating kind is in `setupHints`, so the machine and the view model read the same data. The controller sends `bodyInView` again when the last gating guidance clears. | R6 |
 | D6 | 3.6 | Can the player retry the camera after a failure? | Yes, the camera is requested anew. | R5 |
 | D7 | 4.7 | What if the camera fails during setup, framing or initial calibration? | Back to mode choice with the keyboard offered, source stopped. | R6 |
 | D8 | 4.4, 4.8 | Where does a camera loss during a Move resume? | Per sub-step as in 4.4; counts, held time and weight kept; hint shown instead of the mode choice screen. | R7 |

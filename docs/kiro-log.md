@@ -366,3 +366,7 @@ Task 3.11, Write property test for sun progress (required). Added tests/properti
 ## Entry 91: game-session task 3.12 property P3 sided moves
 
 Task 3.12, Write property test for sided Moves (required). Added tests/properties/p03-sided-moves-left-first.test.ts with its own generator: random reps on either side or none, over-cap counts, hold progress, done and broken on either side, gentler, support aid, skips and ticks, over 300 runs. For rep moves the prompt switches to right only when the left cap is reached and a right rep before then still counts; for holds the right side is prompted only after the left completes. It found no bug. npm test passed with 49 files, 667 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 92: game-session task 3.14 render state
+
+Task 3.14, Implement renderState.ts. Added src/session/renderState.ts (toRenderState: sun and ghosts, rep and hold HUD with raw per-side counts, countdowns in whole seconds, hints in the D28 priority order, stop and notice flags) and renderState.test.ts, plus sessionMachine.hints.test.ts. Two gaps against approved requirements were closed spec first (new criteria 4.12, 4.13, 5.6, 5.7; design D63 and D64): a cameraStoppedNotice flag so the camera-stopped hint shows after a mid-Move camera loss until the next Move, and setupHints so guidance shows during framing and calibrating, with bodyInView ignored while a gating guidance is active. npm test passed with 51 files, 721 passed and 17 skipped; typecheck, lint and build passed.

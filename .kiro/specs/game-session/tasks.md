@@ -106,7 +106,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 8: Progress cancels a pending auto-skip**
     - **Validates: Requirements 10.10**
 
-  - [~] 3.14 Implement `renderState.ts`
+  - [x] 3.14 Implement `renderState.ts`
     - The `RenderState`, `MoveRender` and story types and the pure `toRenderState(state, nowMs)`: screen, countdown seconds (ceil), reps, per-side counts, hold fill (`holdBaseMs` plus detector time), hint choice by priority, story with sun height and three ghosts, streak days.
     - Tests added: `renderState.test.ts` (screen for every phase, countdown rounding, fill fraction, hint priority order, three ghosts with presence 0..1, all zero at dawn, purity: same input gives equal output).
     - _Requirements: 12.3, 14.6, 14.10, 14.11, 16.1, 16.4, 23.3, 23.4_
