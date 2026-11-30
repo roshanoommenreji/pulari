@@ -4,7 +4,7 @@
 
 Game_Session is the playable Pulari routine, end to end: title, safety and privacy notice, mode choice (Camera or Keyboard), camera setup and calibration, the three phases (Kalari, Yoga, Breath), and the dawn screen with the streak. It wraps the existing `src/detector/` (which only counts reps and holds) with a game layer that owns the routine, the targets, the sides, the order of moves and the story. Keyboard mode plays the identical routine without a camera, so the game is fully playable without pose tracking. Seated mode is out of scope for this spec. Art and sound are placeholders, structured so a later spec (`haunted-ui-and-audio`) can swap them in without touching session logic.
 
-The game is **hands-free in camera mode**. The player stands about 2 m from the screen and cannot click between moves, so every step after the camera starts advances by itself on a visible countdown: the intro card (8 s), the get-ready step, calibration retries, and the skip offer ("Moving on in 10 s"). Buttons and keys (Enter, S, G, C) always work as well, for someone near the keyboard. Only the screens before the camera starts (title, notice, mode choice) and the dawn screen's Continue need a click, because the player is at the device before the session and the session is over at dawn.
+The game is **hands-free in camera mode**. The player stands about 2 m from the screen and cannot click between moves, so every step after the camera starts advances by itself on a visible countdown: the intro card (8 s), the get-ready step, calibration retries, and the skip offer ("Moving on in 10 s"). Buttons and keys (Enter, S, G, C) always work as well, for someone near the keyboard. Only the screens before the camera starts (title, notice, mode choice) and the dawn screen's Continue need a click, because the player is at the device before the session and the session is over at dawn. A **Stop** button and the Esc key are available on every screen from the notice to the end of the breath phase. They are an extra control for someone near the keyboard: nothing waits for them, and the hands-free flow does not depend on them.
 
 Four areas are added:
 
@@ -169,7 +169,7 @@ INTERFACE SessionController
 END INTERFACE
 
 TYPE UiAction = 'acknowledge' | 'chooseCamera' | 'chooseKeyboard' | 'ready' | 'skip'
-              | 'gentler' | 'toggleSupportAid' | 'continue'
+              | 'gentler' | 'toggleSupportAid' | 'continue' | 'stop'
 ```
 
 **Responsibilities**:
@@ -226,7 +226,17 @@ stateDiagram-v2
     RoutineYoga --> Breath : all Yoga moves done/skipped
     Breath --> Dawn : breath timer elapsed, or Skip
     Dawn --> Title : continue (click or Enter)
+    Notice --> Title : stop (Esc or Stop button)
+    ModeChoice --> Title : stop
+    CameraSetup --> Title : stop
+    Framing --> Title : stop
+    Calibrating --> Title : stop
+    RoutineKalari --> Title : stop (any Move step)
+    RoutineYoga --> Title : stop (any Move step)
+    Breath --> Title : stop
 ```
+
+**Stop.** The input `stop` is valid on every state except `Title` and `Dawn` (the Stop_Screens). It enters `Title` at once with `stoppedNotice = true`, with no confirmation, resets the session as Continue does (flags, weight, failCount, mode, active Move, deadlines, sun and ghosts), records no streak and stores nothing. The controller also stops the Pose_Source (see "Pose Source Abstraction and Lifecycle"). On `Title` and `Dawn` `stop` is ignored. `stop` is not in the Input_Guard list, so it works in the first 400 ms of a screen or Move.
 
 ### Hands-free timers
 
@@ -248,6 +258,7 @@ All constants live in `src/session/constants.ts`.
 - **The "Moving on in 10 s" countdown is cancelled by any progress event** (a counted rep, a hold-progress event, a hold-complete, a side completing), **by a gating guidance starting**, and by the player choosing Gentler. On cancel, the 45 s timer restarts from that moment. The countdown does not pause: a gating guidance means the problem is framing, not difficulty, so the offer is withdrawn and the hint is shown instead.
 - **Auto-skip never penalises.** It uses the same transition as the Skip button: the move's remaining sun weight is credited, no text blames the player, the streak is unaffected, and the detector is not told anything.
 - **Input guard (analysis D2).** `INPUT_GUARD_MS = 400` in `constants.ts`. After a screen or Move change the machine ignores `startSession`, `acknowledgeNotice`, `moveReady`, `skip` and `continueToTitle` for 400 ms, so a key repeat, or a key plus a button click, acts once and cannot skip the next Move. The Property 1 and 2 generators advance the fake clock by at least 400 ms between player inputs.
+- **Stop is not guarded (D57).** `stop` is not among the inputs the Input_Guard ignores. A doubled stop is harmless: the first enters `Title`, where the second is an invalid input and is ignored. Stop works at every Move step, including intro, get-ready and recalibrating, and is never delayed by a countdown.
 - **Invalid inputs are ignored (D1).** `dispatch` returns the same state for an input that does not apply to the current state (for example `moveReady` while playing, or a second `holdDone` for a finished side).
 - **Deadlines (D14).** Every new deadline is computed from the `nowMs` of the input that starts the step, never from the old deadline, and one `tick` takes at most one timed transition. A long gap between ticks cannot cascade through several steps.
 - **Hidden page (D27).** The controller listens for `visibilitychange`. On return it dispatches `{kind: 'shiftTime', byMs}` with the hidden duration, and the machine moves every pending deadline (intro, get-ready, calibration retry, no-progress, auto-skip, breath) later by that amount. The detector's own grace timers are not shifted: a hold that was running simply breaks, as it would for any gap.
@@ -389,6 +400,7 @@ STRUCTURE SessionState
   supportAid: boolean               // session flag, only used by virabhadrasana-ii and vrikshasana
   completedOrSkippedWeight: number  // monotone, drives sunProgress
   failCount: number                 // initial-calibration failures, 0..3
+  stoppedNotice: boolean            // true after `stop`; the title shows REST_WELL; cleared by `startSession`
   calibrationRetryAtMs: number | undefined
   breathDeadlineMs: number | undefined
   guardUntilMs: number | undefined  // Input_Guard: player inputs of the guarded kinds are ignored until this time
@@ -440,6 +452,7 @@ TYPE SessionInput =
   | { kind: 'skip' }                                   // button, S key; auto-skip is produced by tick
   | { kind: 'setGentler' } | { kind: 'setSupportAid'; on: boolean }
   | { kind: 'continueToTitle' }
+  | { kind: 'stop' }                                   // button or Esc; any Stop_Screen; not guarded; ignored on title and dawn
   | { kind: 'shiftTime'; byMs: number }                // page was hidden: move every pending deadline later (D27)
   | { kind: 'cameraLost' }                             // mid-session camera loss: keyboard input, progress kept (D8)
 ```
@@ -588,7 +601,16 @@ END INTERFACE
   - **Space** keydown: one rep (once per keydown) for whichever side the game is currently prompting; there is no wrong input to reject.
   - **Space** held during a hold move: accrues hold time 1 ms per 1 ms of wall time until the current `targetMs` is reached.
   - **Space** released: the same grace as the detector (`hold.graceMs` 800 ms, or 1500 ms with `supportAid`), kept as named constants in `src/session/constants.ts` so `src/session` does not depend on `src/detector/config.ts` at run time. Re-pressing within the grace resumes where it left off.
-  - **S**: skip. **Enter**: acknowledge notice, "I'm ready", continue at dawn. **G**: gentler. **C**: toggle chair/wall. These shortcuts work in both modes (a camera player sitting at the keyboard can use them).
+  - **S**: skip. **Enter**: acknowledge notice, "I'm ready", continue at dawn. **G**: gentler. **C**: toggle chair/wall. **Esc**: stop (the same input as the Stop button; ignored on the title and dawn screens; key repeat ignored). These shortcuts work in both modes (a camera player sitting at the keyboard can use them).
+
+| Key | Session input | Where it works |
+|---|---|---|
+| Space | rep or hold | Move, playing steps |
+| S | `skip` | every Move step, Breath |
+| Enter | `startSession`, `acknowledgeNotice`, `moveReady`, `continueToTitle` | title, notice, intro, dawn |
+| G | `setGentler` | every Move step |
+| C | `setSupportAid` toggle | the two balance Moves |
+| Esc | `stop` | every Stop_Screen (not title, not dawn) |
 - Keyboard mode shows the identical screens, routine, cards, timers and story as camera mode; it only lacks `CameraSetup`/`Framing`/`Calibrating` and the get-ready/recalibration steps (`ModeChoice → RoutineKalari`, and `Intro → Playing`).
 
 ## Pose Source Abstraction and Lifecycle
@@ -607,6 +629,7 @@ END INTERFACE
 - **Lifecycle** (driven by `SessionController`):
   - `CameraSetup` calls `source.start()`. On `camera-denied` or `model-load-failed`, the controller shows the camera message and goes to `ModeChoice` with keyboard highlighted.
   - Leaving any camera-mode state (session end, or backing out to `ModeChoice`) calls `source.stop()`.
+  - **Stop (D58).** On `stop` the controller dispatches `stop` to the machine, calls `source.stop()` (which stops the adapter and releases the streams), unsubscribes the frame and error callbacks, and discards its detector state for the session. A late `cameraReady`, frame or error from a start that was still pending is ignored. The controller does not call the Streak_Logic and does not write to the streak store.
   - `onFrame` frames go to `detector.processFrame(frame)`; frames never reach `src/session`.
   - `onError` after a successful start (permission revoked mid-session) is treated like initial denial: offer keyboard mode without losing progress. `SessionState` is kept; only the input pairing switches to keyboard, and the current move continues at `Playing`.
 
@@ -684,6 +707,8 @@ STRUCTURE RenderState
   offerKeyboard: { reason: 'camera-denied' | 'model-load-failed' | 'calibration-failed' | 'camera-lost' } | undefined
   breath: { remainingS: number, progressFraction: number } | undefined
   streak: { days: number } | undefined
+  stopVisible: boolean                       // true on every Stop_Screen (notice .. breath), false on title and dawn
+  stoppedNotice: boolean                     // title only: show REST_WELL
 END STRUCTURE
 
 STRUCTURE MoveRender
@@ -711,6 +736,7 @@ STRUCTURE OverlayViewModel
   hint: string | undefined
   hud: { countText: string, fillFraction: number, srText: string } | undefined
   skipVisible: boolean                  // true on every move and in breath
+  stopVisible: boolean                  // true on every Stop_Screen; the overlay draws one "Stop" button (action 'stop') in the Skip corner
 END STRUCTURE
 ```
 
@@ -723,6 +749,8 @@ END STRUCTURE
   4. **HintBanner**: shows `hint.text` when present, always alongside the Skip button.
   5. **MoveHud**: rep count or hold fill (numeric, with a text version for screen readers), the Skip button, and the skip offer ("Moving on in N s", "Gentler", "Skip now").
   6. **Dawn**: "Dawn has come to the tharavad", the streak days, "Come back tomorrow", and a "Continue" button back to Title.
+  7. **Title**: "Pulari" and "Begin"; after a Stop it also shows `REST_WELL` ("Rest well. Come back when you're ready.") until the next Begin.
+  8. **Stop button**: a large "Stop" button on the notice, mode choice, camera setup, framing, calibrating, every Move step and breath screens, in the Skip corner. Not on the title or dawn screens. The Esc key does the same. The label comes from `texts.ts`.
 - All interactive controls are real HTML `<button>` elements, not Phaser hit areas, for keyboard and screen-reader access and because large, high-contrast text is easier to guarantee in HTML/CSS.
 
 ## Accessibility and Readability Rules
@@ -733,6 +761,7 @@ Read from about 2 m (standing play distance):
 - Body text (instructions, hints, counts, countdowns): at least 32 px at 1080p (`font-size: clamp(22px, 3.2vh, 48px)`).
 - No text below 22 px at any viewport size.
 - Contrast ratio at least 7:1 (WCAG AAA) between text and background for all overlay text. Colour pairs come from a fixed palette in `src/ui/theme.ts`, and a unit test (`src/ui/theme.test.ts`) computes each ratio with the standard relative-luminance formula. `theme.ts` is a pure data file with no DOM access, so it is testable in the `node` environment.
+- The Stop button has the same size and body-text size as the Skip button (at least 32 px text at 1080p), in the same corner, so it is large and easy to find. It is shown on every Stop_Screen.
 - Layout: a single centred column, line length about 40 characters, generous padding, and the Skip/mode buttons in the same screen corner on every screen. The countdown label is large body text, always visible next to the "I'm ready" button.
 
 ## Error Handling
@@ -747,7 +776,9 @@ Read from about 2 m (standing play distance):
 | `localStorage` read throws or is unavailable | The adapter returns null, the record counts as missing (D37). |
 | Fixture missing or unparsable in replay mode (DEV only) | No frames for that Move, one console message; calibration times out and falls back, Skip and timers work (D46). |
 | Window resized | Fixed 1920 by 1080 logical canvas scaled to fit, overlay in viewport units; state unchanged (D51). |
-| Tab closed mid-session | Nothing is stored; the streak changes only at dawn (PENDING USER DECISION, see Analysis decisions). |
+| Tab closed mid-session | Nothing is stored; the streak changes only at dawn (decided, D5). |
+| Stop pressed (button or Esc) on a Stop_Screen | Title at once, no confirmation, camera stopped, no streak, nothing stored, `REST_WELL` shown on the title (D5, D57 to D60). |
+| Camera result arrives after Stop | Ignored (D58). |
 | Calibration fails 1–2 times (initial) | No failure message (D13), the line "Stand still with your arms at your sides." stays, automatic retry after 3 s, `failCount` increments. |
 | Calibration fails 3 times (initial) | Offer keyboard mode (`ModeChoice`), `failCount` resets on return. |
 | Per-move recalibration fails (any of 3 attempts) | Silent retry; after 3, continue with the previous profile and a soft hint. |
@@ -794,6 +825,14 @@ Optional property tests (may be added during implementation; not required for si
 - *(Optional)* Property 8: any progress input received while the skip offer is showing cancels the auto-skip, so the move is never auto-skipped after progress.
 - *(Optional)* Property 9: for every move, gentler targets are at most the normal targets and every hold `targetMs` is a whole number of at least 1000.
 
+### Stop control tests (unit)
+
+- **Machine** (`sessionMachine.stop.test.ts`): `stop` from every Stop_Screen and every Move step (intro, get-ready, recalibrating, playing, hinted, offer) and from breath gives `Title` with `stoppedNotice` true, flags, weight, failCount, mode, active Move and deadlines reset, sun 0 and ghosts at 1; `stop` inside the first 400 ms of a screen still works (not guarded); `stop` on title and dawn is ignored; `startSession` clears `stoppedNotice`.
+- **View model**: `stopVisible` and the "Stop" button on every Stop_Screen and not on title or dawn; `REST_WELL` on the title only while `stoppedNotice` is true, with "Begin".
+- **Controller** (`sessionController.stop.test.ts`, fake pose source, fake streak store): Stop after completed Moves never reads or writes the streak store; `stop()` of the fake pose source is called once in camera mode and during a pending start; a late camera-ready or frame after Stop changes nothing; Esc and the Stop button dispatch the same `stop` input in both modes; a repeated Esc keydown is ignored.
+- **Text rules**: `REST_WELL` passes the denylist and the no-shame checks in `texts.test.ts`.
+- **Property 1 and 2** use the alphabet complete, skip, setGentler, setSupportAid and tick only. `stop` is excluded from the generators and covered by the tests above.
+
 ### Build test
 
 - `tests/build/no-dev-code.test.ts`: builds the production bundle itself into a temporary folder and asserts the `__PULARI_DEV_MARKER__` string is absent from every emitted file, with a positive-control build that must contain it (see "Production exclusion of `src/dev`"). It, together with the pure view-model tests, replaces any DOM test harness.
@@ -802,6 +841,10 @@ Optional property tests (may be added during implementation; not required for si
 
 - `tests/lint/boundaries.test.ts` (ESLint Node API, R23.8) and `tests/hygiene/files.test.ts` (R25.7), both in the existing `unit` project.
 - Keyboard source tests (key repeat, held key released on screen change, `preventDefault`), machine tests for `shiftTime`, the Input_Guard and the update order, and a camera-loss test per sub-step (R4.4).
+
+### Fixture replay through the camera bridge (automated)
+
+`tests/camera/replay-bridge.test.ts` drives the `DetectorBridge` and the `SessionController` with the `FixtureReplayPoseSource` over the committed fixtures in `fixtures/poses/`, with a fake clock, in the `node` environment. It uses real recorded frames, so the bridge is tested before any real webcam run. Each Move that has a committed fixture is played once and the test asserts that the session reaches the fixture's expected count or hold completion (and calls `setActiveMove` or `startHold` only after recalibration). A Move with no committed fixture is skipped with a printed message, never failed. The test validates Requirements 4.x, 11.x and 12.x. The real webcam check stays manual.
 
 ### Checked by hand in a browser (not automated)
 
@@ -813,7 +856,7 @@ The Phaser rendering, the DOM layer's look (type sizes at 2 m, contrast on a rea
 
 ### Property 1: Every path reaches dawn
 
-**Required.** For any sequence of complete, skip (manual or automatic), gentler and chair/wall inputs that eventually resolves every move and phase item exactly once, the session state machine reaches the `Dawn` state.
+**Required.** For any sequence of complete, skip (manual or automatic), gentler and chair/wall inputs that eventually resolves every move and phase item exactly once, the session state machine reaches the `Dawn` state. The input alphabet stays complete, skip, setGentler, setSupportAid and tick. `stop` is excluded from the generator (a stopped session by design does not reach dawn) and is tested separately (Stop control tests).
 
 **Validates: Requirements 1.1, 1.2, 1.6**
 
@@ -912,8 +955,14 @@ Analyze Requirements was done by hand against this design and the steering files
 | D1 | 1.7 | What happens to an input that does not fit the current state? | Ignored, state unchanged. | R6 |
 | D2 | 1.8 | How is a doubled press (key repeat, key plus button) kept from skipping two screens or Moves? | 400 ms Input_Guard after a screen or Move change, plus key-repeat filtering (D38). | R6 |
 | D3 | 1.9 | What does Continue reset? | Everything except the stored streak; Pose_Source stopped. | R2 |
-| D4 | 1.10, 1.11, 4.3, 4.8, 4.10, 17.7 | What do the title, camera setup, model-failure, camera-lost and breath screens say? | Default texts written in; PENDING USER DECISION (wording W). | PENDING |
-| D5 | 13.7 | Is there a way to stop before dawn, and what does closing the tab do? | Default: no control besides Skip; nothing stored on close; streak only at dawn. PENDING USER DECISION. | PENDING |
+| D4 | 1.10, 1.11, 4.3, 4.8, 4.10, 17.7 | What do the title, camera setup, model-failure, camera-lost and breath screens say? | Default texts kept. Decided by the user (wording W). | DECIDED |
+| D5 | 13.7, 27 | Is there a way to stop before dawn, and what does closing the tab do? | Yes: Stop button and Esc (Requirement 27). Closing the tab stores nothing; the streak changes only at dawn. Decided by the user. | DECIDED |
+| D57 | 27.3, 27.4 | Is Stop confirmed, and does the Input_Guard apply? | No confirmation, no guard: Stop always works at once. A second Stop is ignored on the title. | R5 |
+| D58 | 27.6, 27.7 | What does Stop do to the camera and the streak? | Pose_Source stopped, late camera results ignored, streak not recorded and nothing stored, even after completed Moves. | R2 |
+| D59 | 27.2 | Where is Stop available? | Notice to breath (every Stop_Screen); not on title (nothing to stop) or dawn (session over). | R1 |
+| D60 | 27.8, 27.11 | What does the title say after Stop? | `REST_WELL` "Rest well. Come back when you're ready." until the next Begin; a text-rule-tested constant. | R6 |
+| D61 | 26.14 | Does Stop change Property 1? | No: the alphabet stays complete and skip; `stop` is tested separately. | R6 |
+| D62 | tasks | In which order are the camera bridge and the replay source built? | The replay source and its DEV gate come right after the controller's camera flow; the bridge is tested by replaying committed fixtures before any real webcam check. | R6 |
 | D6 | 3.6 | Can the player retry the camera after a failure? | Yes, the camera is requested anew. | R5 |
 | D7 | 4.7 | What if the camera fails during setup, framing or initial calibration? | Back to mode choice with the keyboard offered, source stopped. | R6 |
 | D8 | 4.4, 4.8 | Where does a camera loss during a Move resume? | Per sub-step as in 4.4; counts, held time and weight kept; hint shown instead of the mode choice screen. | R7 |
@@ -966,10 +1015,12 @@ Analyze Requirements was done by hand against this design and the steering files
 | D55 | 1.1, 2.6 | Is the notice shown again after Continue? | Yes, every session starts at the title and passes the notice. | R1 |
 | D56 | 10.16 | Is "no clicks" true if a framing hint never clears? | Yes: the player stays in framing until the body is in view; only the keyboard button leaves it. | R3 |
 
-**Needs the user (marked PENDING USER DECISION in `requirements.md`):**
+**Needs the user:** nothing is pending in the spec. Both earlier open items were decided by the user and are recorded as D4 and D5. The one step that needs the user later is the real webcam check (task 9.7). The earlier list is kept below for the record.
 
-1. **Wording W.** The title ("Pulari", "Begin"), camera setup ("Starting the camera..."), model-failure ("The camera could not start. You can still play with the keyboard."), camera-lost hint ("The camera stopped. You can keep going with the keyboard.") and breath texts ("Breathe", "Breathe in slowly as the lamp grows. Breathe out as it softens.") are player-facing and no rule covers them. The recommended defaults are written in. Criteria: 1.10, 4.3, 4.8, 4.10, 17.7.
-2. **Stop control.** `safety.md` says "Stop if anything hurts". The default is no control other than Skip (skipping every Move reaches dawn quickly, and that session counts for the streak), and nothing is stored if the tab is closed. Criterion: 13.7.
+**Decided (were marked PENDING USER DECISION):**
+
+1. **Wording W.** The title ("Pulari", "Begin"), camera setup ("Starting the camera..."), model-failure ("The camera could not start. You can still play with the keyboard."), camera-lost hint ("The camera stopped. You can keep going with the keyboard.") and breath texts ("Breathe", "Breathe in slowly as the lamp grows. Breathe out as it softens.") are player-facing and no rule covers them. The user kept the written defaults. Criteria: 1.10, 4.3, 4.8, 4.10, 17.7.
+2. **Stop control.** `safety.md` says "Stop if anything hurts". The user chose to add a Stop button and the Esc key (Requirement 27), replacing the default of criterion 13.7 (no control other than Skip). Nothing is stored if the tab is closed.
 
 ## Requirements Traceability
 
@@ -1001,6 +1052,8 @@ This maps the user's feature bullets to the design sections above. `requirements
 | Keyboard mode: Space reps/holds, S skip, same screens, routine and timers | Input Abstraction and Keyboard Mode |
 | Dev fixture capture switch, buffer, labels incl. skipped rule, file naming, privacy | Dev-Only Fixture Capture |
 | Dev fixture-replay pose source, selection, speed | Dev-Only Fixture Replay Source; Pose Source Abstraction |
+| Stop button and Esc on every screen from the notice to breath; no confirmation, no streak, camera stopped, "Rest well." on the title | Session State Machine (Stop); Hands-free timers (D57); Pose Source Abstraction and Lifecycle (D58); Render-State, View Model and Overlay Screens; Accessibility and Readability Rules; Testing Strategy (Stop control tests) |
+| Camera bridge tested by replaying committed fixtures before the real webcam | Testing Strategy (Fixture replay through the camera bridge) |
 | `src/session` pure, ESLint boundary, `RenderState` and view model location | Architecture (module layout, dependency rules, ESLint boundary) |
 | Required properties P1–P4; others optional | Testing Strategy; Correctness Properties |
 | Phaser vs HTML split; SessionController; pose lifecycle; render loop; entry boot | Architecture (diagram); Components; Pose Source Abstraction and Lifecycle; Render-State, View Model and Overlay Screens |

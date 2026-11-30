@@ -6,7 +6,7 @@ Game_Session is the playable Pulari routine: title, safety and privacy notice, m
 
 These requirements are derived from `design.md` in the same folder. Section names in "Design reference" lines point to headings in that document. Every acceptance criterion ends with a tag naming how it is tested: `[unit]`, `[property]`, `[build]` or `[manual]` (checked by hand in a browser). The "Requirements to tests" table at the end summarises the tags.
 
-Analysis note: the Analyze Requirements step was done by hand (careful reading of this document against `design.md` and the steering files), because the interactive tool was interrupted. Every question found and its answer are listed in the "Analysis decisions" section of `design.md`. Criteria added or reworded by that analysis keep their numbers (new criteria are appended at the end of each requirement). Criteria whose wording or scope needs a person's decision are marked `PENDING USER DECISION`, with the recommended default written in; search for that phrase to find them.
+Analysis note: the Analyze Requirements step was done by hand (careful reading of this document against `design.md` and the steering files), because the interactive tool was interrupted. Every question found and its answer are listed in the "Analysis decisions" section of `design.md`. Criteria added or reworded by that analysis keep their numbers (new criteria are appended at the end of each requirement). The open decisions were answered by the user: the wording W texts keep the written defaults (criteria 1.10, 4.3, 4.8, 4.10 and 17.7), and a Stop control is added (Requirement 27, which replaces the earlier default of criterion 13.7). No decision is pending.
 
 Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, final art and sound (a later `haunted-ui-and-audio` spec replaces the placeholders), and any change to `src/detector/`.
 
@@ -43,6 +43,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 - **Build_Test**: The automated test that builds the production bundle into a temporary folder and greps it for the dev marker string.
 - **Input_Guard**: The 400 ms (`INPUT_GUARD_MS`) window after a screen or Move change in which repeated player inputs are ignored.
 - **Weight**: The Routine's per-item contribution to Sun_Progress. The total is 26.
+- **Stop_Control**: The "Stop" button and the Esc key. Both produce the session input `stop`.
+- **Stopped_Notice**: The session flag `stoppedNotice`. While it is true, the title screen shows the text `REST_WELL`, "Rest well. Come back when you're ready."
+- **Stop_Screens**: The screens and steps on which Stop_Control is available: notice, mode choice, camera setup, framing, calibrating, every Move step (intro, get-ready, recalibrating, playing, hinted, offer) and breath. The title and dawn screens are not Stop_Screens.
 
 ## Requirements
 
@@ -63,7 +66,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 7. IF the Session_Machine receives an input that is not valid in its current state, THEN THE Session_Machine SHALL ignore it and leave the state unchanged. [unit]
 8. WHEN the Session_Machine changes screen or Move, THE Session_Machine SHALL ignore the inputs `startSession`, `acknowledgeNotice`, `moveReady`, `skip` and `continueToTitle` for the next 400 ms (the Input_Guard), so that one press that arrives twice (key repeat, or a key and a button) acts once. [unit]
 9. WHEN the player presses Continue on the dawn screen, THE Session_Machine SHALL start the next session from a fresh state: Gentler_Mode off, Support_Aid off, credited Weight 0, calibration failure count 0 and no mode chosen, and THE Session_Controller SHALL stop the Pose_Source. [unit]
-10. WHEN the title screen is shown, THE View_Model_Function SHALL show the headline "Pulari" and one button labelled "Begin". PENDING USER DECISION (wording W): recommended default as written. [unit]
+10. WHEN the title screen is shown, THE View_Model_Function SHALL show the headline "Pulari" and one button labelled "Begin". Decided (wording W): default kept. [unit]
 11. WHEN the player presses the "Begin" button or the Enter key on the title screen, THE Session_Machine SHALL move to the notice screen. [unit]
 
 ### Requirement 2: Safety and privacy notice
@@ -107,14 +110,14 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 
 1. WHEN the player chooses Camera_Mode, THE Session_Controller SHALL request the camera only after the notice has been acknowledged. [unit]
 2. IF the camera permission is denied, THEN THE View_Model_Function SHALL show "No camera access. You can still play with the keyboard." on the mode choice screen. [unit]
-3. IF the pose model fails to load, THEN THE Session_Machine SHALL return to the mode choice with the keyboard offered, THE View_Model_Function SHALL show "The camera could not start. You can still play with the keyboard." and THE View_Model_Function SHALL NOT show the failing file name. PENDING USER DECISION (wording W): recommended default as written. [unit]
+3. IF the pose model fails to load, THEN THE Session_Machine SHALL return to the mode choice with the keyboard offered, THE View_Model_Function SHALL show "The camera could not start. You can still play with the keyboard." and THE View_Model_Function SHALL NOT show the failing file name. Decided (wording W): default kept. [unit]
 4. IF the camera is lost during a Move, THEN THE Session_Controller SHALL keep the session state and switch to keyboard input, and THE Session_Machine SHALL continue the current Move as follows: an Intro_Card stays until its deadline and then goes to the playing step as in Keyboard_Mode; the get-ready and recalibrating steps go to the playing step at once; the playing, hinted and offer steps stay as they are; and the held time already earned for a hold side becomes the starting value of the keyboard hold. [unit]
 5. WHEN the session leaves Camera_Mode or ends, THE Session_Controller SHALL stop the Pose_Source. [unit]
 6. THE Game_Session SHALL make no network request other than loading its own static files, including the self-hosted MediaPipe files. [manual]
 7. IF the camera fails or is lost during camera setup, framing or initial calibration, THEN THE Session_Machine SHALL return to the mode choice with the keyboard offered and THE Session_Controller SHALL stop the Pose_Source. [unit]
-8. WHEN the camera is lost during a Move, THE Session_Machine SHALL keep every count, every held time and the credited Weight, and THE View_Model_Function SHALL show the hint "The camera stopped. You can keep going with the keyboard." PENDING USER DECISION (wording W): recommended default as written. [unit]
+8. WHEN the camera is lost during a Move, THE Session_Machine SHALL keep every count, every held time and the credited Weight, and THE View_Model_Function SHALL show the hint "The camera stopped. You can keep going with the keyboard." Decided (wording W): default kept. [unit]
 9. WHEN the video track of the camera ends, THE Pose_Source SHALL report the camera as lost through its error callback. [unit]
-10. WHILE the camera permission is pending or the camera is starting, THE View_Model_Function SHALL show the camera setup screen with the line "Starting the camera..." and a "Play with keyboard" button. PENDING USER DECISION (wording W): recommended default as written. [unit]
+10. WHILE the camera permission is pending or the camera is starting, THE View_Model_Function SHALL show the camera setup screen with the line "Starting the camera..." and a "Play with keyboard" button. Decided (wording W): default kept. [unit]
 
 ### Requirement 5: Framing check
 
@@ -297,7 +300,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 4. THE Game_Session SHALL show no text that blames the player for a skipped Move, a missed rep or a broken hold. [manual]
 5. WHEN a Move is skipped, THE Session_Machine SHALL not lower the streak or change how the streak is recorded. [unit]
 6. THE Game_Session SHALL offer the gentler option on every Intro_Card. [unit]
-7. PENDING USER DECISION (stop control): THE Game_Session SHALL provide no control for leaving a session before the dawn screen other than Skip, and WHEN the page is closed during a session THE Game_Session SHALL store nothing, so that the streak changes only at the dawn screen. Recommended default as written. [manual]
+7. WHEN the page is closed during a session, THE Game_Session SHALL store nothing, so that the streak changes only at the dawn screen. Leaving a session on purpose is covered by Requirement 27 (Stop control), which replaces the earlier default of "no control other than Skip". [manual]
 
 ### Requirement 14: Detector guidance and hints
 
@@ -364,7 +367,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 4. WHEN the breath deadline passes, THE Session_Machine SHALL enter the dawn screen. [unit]
 5. WHEN the player presses Skip during the Breath phase, THE Session_Machine SHALL enter the dawn screen and credit the Breath Weight. [unit]
 6. THE Scene SHALL show an animated lamp during the Breath phase. [manual]
-7. WHILE the Breath phase runs, THE View_Model_Function SHALL show the headline "Breathe" and the line "Breathe in slowly as the lamp grows. Breathe out as it softens." PENDING USER DECISION (wording W): recommended default as written. [unit]
+7. WHILE the Breath phase runs, THE View_Model_Function SHALL show the headline "Breathe" and the line "Breathe in slowly as the lamp grows. Breathe out as it softens." Decided (wording W): default kept. [unit]
 
 ### Requirement 18: Dawn and streak
 
@@ -497,6 +500,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 6. THE Overlay_Layer SHALL use a single centred column with about 40 characters per line. [manual]
 7. THE Overlay_Layer SHALL expose the countdown and the hint text to screen readers through an `aria-live` region. [manual]
 8. THE Scene SHALL use a fixed 1920 by 1080 logical canvas scaled to fit the window and centred, and WHEN the window is resized THE Scene and THE Overlay_Layer SHALL keep the session state unchanged and stay readable. [manual]
+9. THE Overlay_Layer SHALL show the Stop button on every Stop_Screen with the same button size and body-text size as the Skip button (at least 32 px text at a viewport height of 1080 px), in the same screen corner as the Skip button and the mode buttons, so that it is large and easy to find. [manual]
 
 ### Requirement 25: Dependencies and housekeeping
 
@@ -535,6 +539,29 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 11. THE test suite SHALL include a test of the KeyboardInputSource for the key-repeat, held-key and `preventDefault` rules of Requirement 19. [unit]
 12. THE test suite SHALL include unit tests with a fake clock for `shiftTime`, the Input_Guard and the update order of Requirement 10. [unit]
 13. THE test suite SHALL include the boundary test of Requirement 23, criterion 8, and the hygiene test of Requirement 25, criterion 7. [unit]
+14. THE input alphabet of Properties 1 and 2 SHALL stay complete, skip, setGentler, setSupportAid and tick (Requirement 1, criterion 6 is unchanged), and the generators SHALL NOT produce `stop`, so that Property 1 (every path reaches dawn) is unaffected by Requirement 27. [unit]
+15. THE test suite SHALL include the Stop unit tests of Requirement 27: Stop from every Stop_Screen and Move step, the streak store untouched, the Pose_Source stopped, Esc and the button giving the same input, and the `REST_WELL` text covered by the text-rule tests. [unit]
+
+### Requirement 27: Stop control
+
+**User Story:** As a player who feels unwell or wants to end the routine, I want a Stop button and the Esc key on every screen of the session, so that I can leave at once without being asked to confirm or judged.
+
+**Design reference:** Session State Machine (Stop transitions); Hands-free timers (Stop decision); Pose Source Abstraction and Lifecycle; Render-State, View Model and Overlay Screens; Accessibility and Readability Rules; Analysis decisions D5, D57 to D60.
+
+#### Acceptance Criteria
+
+1. WHILE the screen is a Stop_Screen, THE View_Model_Function SHALL provide the Stop control as a button labelled "Stop" and set `stopVisible` to true. [unit]
+2. WHILE the screen is the title or the dawn screen, THE View_Model_Function SHALL set `stopVisible` to false, and WHEN the Session_Machine receives `stop` on the title or the dawn screen, THE Session_Machine SHALL ignore it and leave the state unchanged. [unit]
+3. WHEN the Session_Machine receives `stop` on any Stop_Screen, at any step of a Move, THE Session_Machine SHALL enter the title screen at once, with no confirmation step, and set `stoppedNotice` to true. [unit]
+4. THE Session_Machine SHALL act on `stop` whatever the Input_Guard state: `stop` SHALL NOT be one of the inputs ignored by the Input_Guard in Requirement 1, criterion 8, so that Stop always works, even in the first 400 ms of a screen or Move. [unit]
+5. WHEN the Session_Machine handles `stop`, THE Session_Machine SHALL reset the session as for Requirement 1, criterion 9 (Gentler_Mode off, Support_Aid off, credited Weight 0, calibration failure count 0, no mode chosen, no active Move, every pending deadline cleared) and SHALL reset the Sun_Progress to 0 and every ghost presence to 1 for the next session. [unit]
+6. WHEN the Session_Controller handles `stop`, THE Session_Controller SHALL NOT call the Streak_Logic and SHALL NOT write to the streak store or to any other storage, even when the session had completed Moves, and a session ended by Stop SHALL leave the stored Streak_Record as it was. [unit]
+7. WHEN the Session_Controller handles `stop` in Camera_Mode or during camera setup, THE Session_Controller SHALL stop the Pose_Source, which stops the adapter and releases the camera streams, and SHALL ignore any camera-ready, pose frame or camera error that arrives after `stop`. [unit]
+8. WHILE `stoppedNotice` is true, THE View_Model_Function SHALL show the text `REST_WELL` ("Rest well. Come back when you're ready.") on the title screen together with the "Begin" button, and WHEN the player starts the next session with `startSession`, THE Session_Machine SHALL set `stoppedNotice` to false. [unit]
+9. THE Stop button and the Esc key SHALL produce the same session input `stop`, in Camera_Mode and in Keyboard_Mode, and THE KeyboardInputSource SHALL ignore an Esc keydown whose `repeat` flag is true. [unit]
+10. THE Game_Session SHALL NOT need Stop_Control to advance: no screen waits for it, so that the hands-free flow of Requirement 10 in Camera_Mode is unchanged and Stop_Control is an extra control for a player near the keyboard. [manual]
+11. THE text `REST_WELL` SHALL be a named constant in `src/session/texts.ts`, and the text-rule tests of Requirement 9 (no shaming, the denylist) and the no-shame rule of Requirement 13 SHALL cover it. [unit]
+12. THE Game_Session SHALL leave the notice text "Not medical advice. Stop if anything hurts." of Requirement 2, criterion 1 unchanged, and the Stop control SHALL be the on-screen way to act on that line. [unit]
 
 ## Requirements to tests
 
@@ -563,8 +590,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 21 | Fixture replay pose source | 21.1 to 21.7 | — | — | — |
 | 22 | Production exclusion of dev code | 22.1, 22.3 | — | 22.2, 22.4, 22.5 | — |
 | 23 | Architecture boundaries | 23.1 to 23.4, 23.6, 23.8 | — | — | 23.5, 23.7 |
-| 24 | Readability | 24.4 | — | — | 24.1 to 24.3, 24.5 to 24.8 |
+| 24 | Readability | 24.4 | — | — | 24.1 to 24.3, 24.5 to 24.9 |
 | 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7 | — | — | 25.5, 25.6 |
-| 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.13 | 26.1 | 26.5 | 26.10 |
+| 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.15 | 26.1 | 26.5 | 26.10 |
+| 27 | Stop control | 27.1 to 27.9, 27.11, 27.12 | — | — | 27.10 |
 
 Note: 19.4 is tagged `[unit]` and also backs the optional Property 6; 8.3 is tagged `[property]` and is the optional Property 9.

@@ -1,0 +1,285 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add Phaser 3.90.0 pinned and the dependency test": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020587548
+      }
+    ],
+    "1.2 Add the ESLint boundary blocks and the boundary test": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020587679
+      }
+    ],
+    "1.3 Add the repository hygiene test": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020587817
+      }
+    ],
+    "1.4 Create the game entry and the dev gating hook": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020587896
+      }
+    ],
+    "2. Checkpoint - scaffold": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588036
+      }
+    ],
+    "3.1 Create types, constants and the routine table": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588145
+      }
+    ],
+    "3.3 Implement `progress.ts` and `calibrationPolicy.ts`": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588226
+      }
+    ],
+    "3.4 Create `texts.ts` and its text-rule tests": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588335
+      }
+    ],
+    "3.5 Implement the streak logic": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588511
+      }
+    ],
+    "3.6 Write property test for streak rules (required)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588613
+      }
+    ],
+    "3.7 Implement the machine core: flow, guard and calibration": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588705
+      }
+    ],
+    "3.8 Implement the per-move sub-machine and timers": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588794
+      }
+    ],
+    "3.9 Implement reps, holds, sides, gentler, support aid, credit and ghosts": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588877
+      }
+    ],
+    "3.10 Write property test for every path reaching dawn (required)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020588952
+      }
+    ],
+    "3.11 Write property test for sun progress (required)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589023
+      }
+    ],
+    "3.12 Write property test for sided Moves (required)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589107
+      }
+    ],
+    "3.14 Implement `renderState.ts`": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589193
+      }
+    ],
+    "3.15 Implement `viewModel.ts`": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589270
+      }
+    ],
+    "3.17 Implement the Stop input in the machine, the render state and the view model": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589343
+      }
+    ],
+    "4. Checkpoint - session core": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589410
+      }
+    ],
+    "5.1 Implement the clock, the streak store adapter and the KeyboardInputSource": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589482
+      }
+    ],
+    "5.3 Implement the SessionController in keyboard mode": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589558
+      }
+    ],
+    "5.4 Implement the overlay layer and the theme": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589646
+      }
+    ],
+    "5.5 Implement the Phaser scene, the asset manifest and the placeholders": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589737
+      }
+    ],
+    "5.6 Wire the boot sequence and play keyboard mode end to end": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020589993
+      }
+    ],
+    "5.7 Add the Stop control to the keyboard source, the controller and the overlay": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590102
+      }
+    ],
+    "6. Checkpoint - keyboard slice playable end to end": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590191
+      }
+    ],
+    "7.1 Implement the PoseSource interface and CameraPoseSource": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590287
+      }
+    ],
+    "7.2 Implement the DetectorBridge": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590373
+      }
+    ],
+    "7.3 Implement the camera flow in the SessionController": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590455
+      }
+    ],
+    "9.1 Implement the capture label rules": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590553
+      }
+    ],
+    "9.2 Implement the fixture replay source, selection and the DEV gate": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590757
+      }
+    ],
+    "9.4 Implement the capture bridge": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020590962
+      }
+    ],
+    "9.5 Replay the committed fixtures through the camera bridge (automated)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020591143
+      }
+    ],
+    "9.6 Wire camera mode in the boot sequence": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020591277
+      }
+    ],
+    "9.7 Real webcam check (manual, needs the user)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020591512
+      }
+    ],
+    "8. Checkpoint - camera bridge (runs after task 9; the number is kept so references stay stable)": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020591721
+      }
+    ],
+    "10.1 Write the production build test": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020591866
+      }
+    ],
+    "10.2 Readability and no-shame pass": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020592136
+      }
+    ],
+    "11. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796020592567
+      }
+    ]
+  }
+}
