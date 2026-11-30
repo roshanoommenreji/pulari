@@ -111,7 +111,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `renderState.test.ts` (screen for every phase, countdown rounding, fill fraction, hint priority order, three ghosts with presence 0..1, all zero at dawn, purity: same input gives equal output).
     - _Requirements: 12.3, 14.6, 14.10, 14.11, 16.1, 16.4, 23.3, 23.4_
 
-  - [~] 3.15 Implement `viewModel.ts`
+  - [x] 3.15 Implement `viewModel.ts`
     - Pure `toViewModel(render)` giving exactly one visible screen with headline, lines, buttons (`pressed` and `emphasised` flags), countdown, hint, hud and `skipVisible`. No DOM imports.
     - Tests added: `viewModel.test.ts` (one case per screen: title, notice, mode choice and keyboard-offer variants with the exact texts, camera setup, framing and calibrating with the keyboard button, intro cards for all nine Moves, get-ready and recalibrating line, hint banner, hud with "2 of 5", per-side counts and screen-reader text, offer with "No rush." and "Moving on in N s" and the buttons, Gentler pressed on the intro and omitted in the offer, chair or wall toggle only on the two balance Moves and on every sub-step, breath, dawn with "Streak: 1 day" and "Streak: 2 days", Skip on every Move and in Breath, no hint on breath and dawn).
     - _Requirements: 1.4, 1.10, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.4, 4.2, 4.3, 4.8, 4.10, 5.2, 5.5, 6.1, 6.7, 8.8, 8.9, 8.16, 9.1, 10.1, 10.6, 10.8, 10.19, 11.4, 11.9, 12.1, 12.2, 12.5, 13.1, 13.6, 17.2, 17.7, 18.1, 18.13, 26.4_

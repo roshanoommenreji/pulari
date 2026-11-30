@@ -29,7 +29,13 @@ import {
   OFFER_SKIP_NOW,
   REST_WELL,
   STOP_LABEL,
+  breathLeftLabel,
+  holdFillText,
   holdSideHint,
+  holdSrText,
+  repSrText,
+  sidePromptLine,
+  sidedCountText,
   introCountdownLabel,
   keyboardOfferLine,
   movingOnLabel,
@@ -106,6 +112,8 @@ function allStrings(): string[] {
   out.push(holdSideHint('left'), holdSideHint('right'));
   out.push(introCountdownLabel(8), movingOnLabel(10), repCountText(2, 5));
   out.push(streakLine(1), streakLine(2));
+  out.push(sidedCountText(2, 1), sidePromptLine('left'), sidePromptLine('right'));
+  out.push(holdFillText(4200, 10000), repSrText(2, 5), holdSrText(4200, 10000), breathLeftLabel(42));
   for (const r of ['camera-denied', 'model-load-failed', 'calibration-failed', 'camera-lost'] as const) {
     out.push(keyboardOfferLine(r));
   }
@@ -167,6 +175,16 @@ describe('exact fixed strings', () => {
     expect(movingOnLabel(10)).toBe('Moving on in 10 s');
     expect(introCountdownLabel(8)).toBe('Starting in 8 s');
     expect(repCountText(2, 5)).toBe('2 of 5');
+  });
+
+  it('hud and breath texts', () => {
+    expect(sidedCountText(2, 1)).toBe('Left 2, right 1');
+    expect(sidePromptLine('left')).toBe('Left side now');
+    expect(sidePromptLine('right')).toBe('Right side now');
+    expect(holdFillText(4200, 10000)).toBe('Held 4 of 10 s');
+    expect(repSrText(2, 5)).toBe('2 of 5 reps counted');
+    expect(holdSrText(4200, 10000)).toBe('Held 4 of 10 seconds');
+    expect(breathLeftLabel(42)).toBe('42 s left');
   });
 
   it('Stop and rest texts', () => {

@@ -236,8 +236,33 @@ export function repCountText(done: number, target: number): string {
   return `${done} of ${target}`;
 }
 
+/** Composed (R12.2 names the elements, not the wording). Raw counts per side. */
+export function sidedCountText(left: number, right: number): string {
+  return `Left ${left}, right ${right}`;
+}
+/** Composed (R12.2). Names the prompted side. */
+export function sidePromptLine(side: Side): string {
+  return side === 'left' ? 'Left side now' : 'Right side now';
+}
+/** Composed (R12.3). Whole seconds held against the target, for a hold Move. */
+export function holdFillText(heldMs: number, targetMs: number): string {
+  return `Held ${Math.floor(Math.max(0, heldMs) / 1000)} of ${Math.round(targetMs / 1000)} s`;
+}
+/** Composed (R12.5). Screen-reader text of a rep count. */
+export function repSrText(done: number, target: number): string {
+  return `${done} of ${target} reps counted`;
+}
+/** Composed (R12.5). Screen-reader text of a hold fill. */
+export function holdSrText(heldMs: number, targetMs: number): string {
+  return `Held ${Math.floor(Math.max(0, heldMs) / 1000)} of ${Math.round(targetMs / 1000)} seconds`;
+}
+
 // --------------------------------------------------------------- Breath
 
+/** Composed (R17.2). Whole seconds left in Breath. */
+export function breathLeftLabel(seconds: number): string {
+  return `${seconds} s left`;
+}
 /** Verbatim, requirement 17.7. */
 export const BREATH_HEADLINE = 'Breathe';
 /** Verbatim, requirement 17.7. */
