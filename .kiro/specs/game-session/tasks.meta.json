@@ -560,6 +560,16 @@
         "executionId": "f275ee71-52a1-4686-913f-ca5fcb313282",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796020590962
+      },
+      {
+        "executionId": "d450a817-c332-446a-80c2-6cc70bb68abb",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796048207836
+      },
+      {
+        "executionId": "d450a817-c332-446a-80c2-6cc70bb68abb",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796048791592
       }
     ],
     "9.5 Replay the committed fixtures through the camera bridge (automated)": [

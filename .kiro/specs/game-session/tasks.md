@@ -201,7 +201,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 7: Dev capture fixtures round-trip**
     - **Validates: Requirements 20.11, 20.12**
 
-  - [~] 9.4 Implement the capture bridge
+  - [x] 9.4 Implement the capture bridge
     - `src/dev/captureBridge.ts`: `installDevTools(controller)` (uses the marker string at run time), frame buffer per Move from recalibration start, neutral segment from the frame that produced `calibration-complete`, save rules (no fixture for a Move skipped before playing, a fallback Move, replay source, keyboard mode, no frames, or more than 10000 frames), one fixture per rep Move and per hold side, `parseFixture(serializeFixture(...))` check with a console warning on failure, Blob download.
     - Tests added: `captureBridge.test.ts` (buffer start and end, neutral segment index, the save and no-save cases, one fixture per hold side, round-trip check, no upload code path, marker string present in the module).
     - _Requirements: 20.1, 20.9, 20.10, 20.11, 20.13, 20.15, 20.16, 22.3_

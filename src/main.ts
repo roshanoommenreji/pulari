@@ -4,6 +4,7 @@ import type { PulariApp } from './game/boot';
 import { createDateClock, createMsClock } from './game/clock';
 import { createDomKeyboardHost } from './game/input/keyboardHost';
 import { createPulariGame } from './game/pulariGame';
+import { loadDevTools } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
 import { createStreakStore } from './game/streakStore';
 import { createDomVisibilityHost } from './game/visibilityHost';
@@ -24,4 +25,6 @@ if (stage) {
     scene,
     createOverlay: (onAction) => createOverlayController(document.body, onAction),
   });
+  // Dev only: a no-op in a production build.
+  void loadDevTools(ref.app.controller);
 }

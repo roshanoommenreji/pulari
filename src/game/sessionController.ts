@@ -1,3 +1,4 @@
+import type { MoveId, PoseFrame } from '../detector';
 import { createInitialState, dispatch as machineDispatch } from '../session/sessionMachine';
 import { toRenderState } from '../session/renderState';
 import type { RenderState } from '../session/renderState';
@@ -90,6 +91,51 @@ export async function loadDevReplayCamera(
   return undefined;
 }
 
+/** How a Move ended, with the values in force when it ended. */
+export interface CaptureMoveEnd {
+  readonly moveId: MoveId;
+  readonly kind: 'completed' | 'skipped';
+  readonly gentler: boolean;
+  readonly supportAid: boolean;
+  readonly mode: 'camera' | 'keyboard';
+  /** The Move reached its playing step. */
+  readonly reachedPlaying: boolean;
+  /** Recalibration failed three times and the Move ran on the previous profile. */
+  readonly usedPreviousProfile: boolean;
+}
+
+/**
+ * Dev only: watches a camera session so a Move's frames can be offered as a fixture.
+ * The controller calls it only when one is set; in production none is ever set.
+ */
+export interface CaptureObserver {
+  /** A camera session started with this Pose_Source. */
+  cameraStarted(source: PoseSource): void;
+  /** A Move's intro card appeared. */
+  moveStarted(moveId: MoveId): void;
+  /** The Move's recalibration began (the detector was told to calibrate). */
+  recalibrationStarted(moveId: MoveId): void;
+  /** A frame, before the detector bridge sees it. */
+  frame(frame: PoseFrame): void;
+  /** An input the detector bridge emitted, while the frame that caused it is the latest frame. */
+  cameraInput(input: SessionInput): void;
+  /** The Move ended by completion or skip. */
+  moveEnded(end: CaptureMoveEnd): void;
+  /** The Move ended some other way (Stop, camera lost, new session). Nothing is saved. */
+  moveAbandoned(): void;
+}
+
+/**
+ * Dev only: turns on fixture capture. `src/dev` is reached only through this dynamic
+ * import behind `import.meta.env.DEV`, so a production build drops it.
+ */
+export async function loadDevTools(controller: SessionController): Promise<void> {
+  if (import.meta.env.DEV) {
+    const dev = await import('../dev/captureBridge');
+    dev.installDevTools(controller);
+  }
+}
+
 /** The session input a UI action stands for in the current render, if any. */
 export function uiActionToInput(action: UiAction, render: RenderState): SessionInput | undefined {
   switch (action) {
@@ -144,6 +190,8 @@ export class SessionController {
   private readonly cameraQueue: SessionInput[] = [];
   private readonly subscribers = new Set<(state: RenderState) => void>();
   private readonly unsubscribes: Unsubscribe[];
+  /** Dev only. Never set in production. */
+  private capture: CaptureObserver | undefined;
 
   constructor(options: SessionControllerOptions) {
     this.options = options;
@@ -185,6 +233,11 @@ export class SessionController {
     this.publish();
   }
 
+  /** Dev only (see `loadDevTools`). */
+  setCaptureObserver(observer: CaptureObserver | undefined): void {
+    this.capture = observer;
+  }
+
   dispatchUiAction(action: UiAction): void {
     const input = uiActionToInput(action, this.render);
     if (input === undefined) return;
@@ -223,6 +276,7 @@ export class SessionController {
     }
     this.state = next;
     this.syncCamera(before, next);
+    this.observeMoves(before, next, input);
     // Stop (R27.6, R27.7, D58): leaving a session for the title with the notice set.
     if (before.phase !== 'title' && next.phase === 'title' && next.stoppedNotice) {
       this.options.input.releaseKeys?.();
@@ -264,9 +318,45 @@ export class SessionController {
     const move = next.activeMove;
     if (move?.subState === 'recalibrating' && before.activeMove?.subState !== 'recalibrating') {
       bridge.startMoveCalibration(move.moveId);
+      this.capture?.recalibrationStarted(move.moveId);
     }
     if (next.gentler !== before.gentler) bridge.setGentler(next.gentler);
     if (next.supportAid !== before.supportAid) bridge.setSupportAid(next.supportAid);
+  }
+
+  /** Tells the dev capture observer when a Move starts and how it ended. A no-op without one. */
+  private observeMoves(before: SessionState, next: SessionState, input: SessionInput): void {
+    const capture = this.capture;
+    if (capture === undefined) return;
+    const was = before.activeMove;
+    const now = next.activeMove;
+    if (was !== undefined && (now === undefined || now.moveId !== was.moveId)) {
+      // The machine goes straight to the next Move: a skip or an auto skip (tick) is a
+      // skip; a rep or hold input that ends the Move is a completion.
+      const ending =
+        input.kind === 'skip' || input.kind === 'tick'
+          ? 'skipped'
+          : input.kind === 'repProgress' || input.kind === 'holdProgress' || input.kind === 'holdDone'
+            ? 'completed'
+            : undefined;
+      if (ending === undefined || before.mode === undefined) {
+        capture.moveAbandoned();
+      } else {
+        capture.moveEnded({
+          moveId: was.moveId,
+          kind: ending,
+          gentler: before.gentler,
+          supportAid: before.supportAid,
+          mode: before.mode,
+          reachedPlaying:
+            was.subState === 'playing' || was.subState === 'hinted' || was.subState === 'offer',
+          usedPreviousProfile: was.usedPreviousProfile,
+        });
+      }
+    }
+    if (now !== undefined && (was === undefined || was.moveId !== now.moveId)) {
+      capture.moveStarted(now.moveId);
+    }
   }
 
   private startCamera(): void {
@@ -278,14 +368,19 @@ export class SessionController {
       return;
     }
     const emit = (input: SessionInput): void => {
-      if (this.session === session) this.cameraQueue.push(input);
+      if (this.session !== session) return;
+      this.capture?.cameraInput(input);
+      this.cameraQueue.push(input);
     };
     const parts = this.options.camera(emit);
     const session: CameraSession = { parts, offs };
     this.session = session;
+    this.capture?.cameraStarted(parts.source);
     offs.push(
       parts.source.onFrame((frame) => {
-        if (this.session === session) parts.bridge.processFrame(frame);
+        if (this.session !== session) return;
+        this.capture?.frame(frame);
+        parts.bridge.processFrame(frame);
       }),
       parts.source.onError((error) => {
         if (this.session === session) this.cameraQueue.push(errorToInput(error));
