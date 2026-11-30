@@ -410,3 +410,7 @@ Task 5.6, Wire the boot sequence and play keyboard mode end to end. Added src/ga
 ## Entry 102: game-session checkpoint 6 keyboard slice
 
 Task 6, Checkpoint - keyboard slice playable end to end. No code changed. npm test passed with 62 files, 879 passed and 17 skipped; typecheck, lint and build passed; the dev server served index.html and /src/main.ts; src/detector has no diff since 0d13852. The automated integration test plays every Move in keyboard mode to dawn. The manual browser run (drawing, readability, double-fire on focused buttons, network panel, tab switch, streak after reload) has not been done; it is folded into the user's webcam session at task 9.7.
+
+## Entry 103: game-session task 7.1 PoseSource and CameraPoseSource
+
+Task 7.1, Implement the PoseSource interface and CameraPoseSource. Added src/game/poseSource.ts (the interface, plus a camera-lost error kind), cameraPoseSource.ts (wraps the existing pose adapter; a video track ending is reported once as camera lost; frames, errors and track ends after stop or an error are dropped, including from a start still pending at stop; stop is idempotent and restart works) and 11 tests with a fake adapter. src/pose/poseAdapter.ts and src/detector are unchanged. npm test passed with 63 files, 891 passed and 17 skipped; typecheck, lint and build passed.

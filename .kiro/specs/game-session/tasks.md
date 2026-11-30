@@ -169,7 +169,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - Ensure all tests pass, ask the user if questions arise. Report the manual keyboard run (title to dawn, streak shown, Skip and Gentler work, nothing in the network panel but own files).
 
 - [ ] 7. Phase 4: Camera bridge
-  - [~] 7.1 Implement the PoseSource interface and CameraPoseSource
+  - [x] 7.1 Implement the PoseSource interface and CameraPoseSource
     - `src/game/poseSource.ts` (interface) and `cameraPoseSource.ts` wrapping `createPoseAdapter()` from `src/pose/poseAdapter.ts` (unchanged): `start`, `stop`, `onFrame`, `onError`; reports `camera-denied`, `model-load-failed`; reports camera lost when the video track ends (listening on the exposed stream).
     - Tests added: `cameraPoseSource.test.ts` with a fake adapter and fake stream (start and stop, errors passed on, track `ended` reported as camera lost, `stop` is safe twice).
     - _Requirements: 4.5, 4.9_
