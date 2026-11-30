@@ -97,7 +97,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Uses the shared generator, samples `sunProgress` after every transition.
     - **Validates: Requirements 15.2, 15.5**
 
-  - [~] 3.12 Write property test for sided Moves (required)
+  - [x] 3.12 Write property test for sided Moves (required)
     - **Property 3: Sided moves are prompted left first**
     - Generator of valid input sequences for the five sided items. Asserts the prompted side starts left, the right hold never starts before the left hold completed.
     - **Validates: Requirements 7.4, 7.9, 7.10**

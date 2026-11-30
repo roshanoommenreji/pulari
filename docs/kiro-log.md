@@ -362,3 +362,7 @@ Task 3.10, Write property test for every path reaching dawn (required). Added te
 ## Entry 90: game-session task 3.11 property P2 sun progress
 
 Task 3.11, Write property test for sun progress (required). Added tests/properties/p02-sun-progress-monotone.test.ts and extended tests/generators/session.ts with up to two hold-break cycles per side, the second restarting from a lower value. The sun stays within 0 to 1, never drops between consecutive states, including across hold breaks, and is exactly 1 at dawn; it found no bug. npm test passed with 48 files, 665 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 91: game-session task 3.12 property P3 sided moves
+
+Task 3.12, Write property test for sided Moves (required). Added tests/properties/p03-sided-moves-left-first.test.ts with its own generator: random reps on either side or none, over-cap counts, hold progress, done and broken on either side, gentler, support aid, skips and ticks, over 300 runs. For rep moves the prompt switches to right only when the left cap is reached and a right rep before then still counts; for holds the right side is prompted only after the left completes. It found no bug. npm test passed with 49 files, 667 passed and 17 skipped; typecheck, lint and build passed.
