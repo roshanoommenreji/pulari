@@ -19,7 +19,7 @@ Test file convention: each property test lives in its own file `tests/properties
 ## Tasks
 
 - [ ] 1. Phase 1: Scaffold and housekeeping
-  - [~] 1.1 Add Phaser 3.90.0 pinned and the dependency test
+  - [x] 1.1 Add Phaser 3.90.0 pinned and the dependency test
     - Run `npm install --save-exact phaser@3.90.0` (the version exists on npm, checked). Commit the lockfile. Confirm `package.json` has no `^` or `~` for `phaser` and no other new dependency (no `jsdom`). Confirm `.gitignore` lists `.vitest/` and `fixtures/video/` and not `.kiro/`.
     - Tests added: `tests/hygiene/deps.test.ts` (phaser exactly `3.90.0`, no other dependency beyond the allowed list, no `jsdom`, `.gitignore` entries).
     - _Requirements: 25.1, 25.2, 25.3_
