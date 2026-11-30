@@ -318,3 +318,7 @@ Task 1.3 follow-up after CI failed on commit c0d1e96. The hygiene test matched i
 ## Entry 79: game-session task 1.4 game entry
 
 Task 1.4, Create the game entry and the dev gating hook. Added src/main.ts, a placeholder boot that writes Pulari into #app, and the module script tag in index.html; vite.config.ts is unchanged and index.html stays the only build input. As the task text says, the DEV-gated dynamic import and the marker string wait for tasks 9.2 and 9.4, because the dev modules do not exist yet. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed, and the built dist has no dev marker.
+
+## Entry 80: game-session checkpoint 2 scaffold
+
+Task 2, Checkpoint - scaffold. No code changed. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed; src/detector has no diff across the scaffold commits. CI passed on every scaffold commit after the task 1.3 fix (the hygiene test had matched its own sample path, and passed locally only because the file was untracked). From here each task marks its new files with git add --intent-to-add before the tests, so the hygiene scan reads them.

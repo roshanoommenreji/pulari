@@ -39,7 +39,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: none new; `npm run typecheck` and `npm run build` pass.
     - _Requirements: 22.1, 25.5, 25.6_
 
-- [~] 2. Checkpoint - scaffold
+- [x] 2. Checkpoint - scaffold
   - Ensure all tests pass, ask the user if questions arise. Report that `src/detector/` is unchanged (`git diff --stat src/detector` is empty).
 
 - [ ] 3. Phase 2: Pure session core in `src/session/`
