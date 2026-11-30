@@ -310,3 +310,7 @@ Task 1.2, Add the ESLint boundary blocks and the boundary test. Changed eslint.c
 ## Entry 77: game-session task 1.3 repository hygiene test
 
 Task 1.3, Add the repository hygiene test. Added tests/hygiene/files.test.ts, which scans every tracked text file (git ls-files, skipping binaries and ignored folders) for a byte order mark, email addresses, Windows user paths, issue-tracker links and account identifiers, with self-checks for each matcher. The spec was widened first (requirement 25.7, task 1.3, design D53) from the feature folders to all tracked files, per workflow rules 7 and 8. The rule text C:\Users\... is not matched because the matcher needs a real name after Users. The scan found nothing to fix. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 78: game-session task 1.3 CI fix
+
+Task 1.3 follow-up after CI failed on commit c0d1e96. The hygiene test matched its own file: line 99 held a literal sample Windows path for the matcher self-test. It passed locally only because the file was still untracked, and the scan reads tracked files only. Changed tests/hygiene/files.test.ts to build that sample from fragments, like the other samples. npm test passed with 37 files, 330 passed and 17 skipped; typecheck, lint and build passed.

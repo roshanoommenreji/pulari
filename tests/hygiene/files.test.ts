@@ -96,7 +96,7 @@ describe('repository hygiene', () => {
     it('catches a real Windows user path', () => {
       expect(WINDOWS_USER_PATH.test(`${drive}Users\\someone\\Desktop`)).toBe(true);
       expect(WINDOWS_USER_PATH.test(`${drive}${drive.slice(2)}Users${drive.slice(2)}someone`)).toBe(true);
-      expect(WINDOWS_USER_PATH.test('d:/users/someone/x')).toBe(true);
+      expect(WINDOWS_USER_PATH.test(['d:', 'users', 'someone', 'x'].join('/'))).toBe(true);
     });
 
     it('does not match the rule text or a placeholder', () => {
