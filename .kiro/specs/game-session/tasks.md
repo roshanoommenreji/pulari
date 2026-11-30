@@ -174,10 +174,12 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `cameraPoseSource.test.ts` with a fake adapter and fake stream (start and stop, errors passed on, track `ended` reported as camera lost, `stop` is safe twice).
     - _Requirements: 4.5, 4.9_
 
-  - [~] 7.2 Implement the DetectorBridge
-    - `src/game/detectorBridge.ts`: maps `DetectorEvent` to `SessionInput` per the design table, filters rep and hold events by `moveId` and side, maps sided rep counts to the per-side targets.
-    - Tests added: `detectorBridge.test.ts` (event mapping table, events for another Move or side ignored, guidance and cleared mapping, hold-broken produces no failure input).
-    - _Requirements: 7.5, 7.6, 7.7, 11.6, 14.6, 14.8_
+  - [x] 7.2 Implement the DetectorBridge
+    - `src/game/detectorBridge.ts`: maps `DetectorEvent` to `SessionInput` per the design table (including `hold-broken` to the explicit `holdBroken {side?}` input, added in task 3.9), filters rep and hold events by `moveId` and side, passes sided rep counts on for the machine's per-side targets. It owns the detector call order: `setPlayMode('standing')`, `startCalibration` for the initial calibration and each Move's recalibration, `setActiveMove` or `startHold` only after recalibration completes or falls back to the previous profile, `detector.tick(now)`, `bodyInView` (D11, resent when the last gating guidance clears, D64), and the mid-hold restart with the remaining time (at least 1000 ms, D17).
+    - Tests added: `detectorBridge.test.ts` (event mapping table, events for another Move or side ignored, guidance and cleared mapping, `hold-broken` gives `holdBroken` and no failure text, call order with a spy, held time carried over on a mid-hold change, tick passthrough, plus the real `MoveDetector` fed synthetic frames).
+    - _Requirements: 7.5, 7.6, 7.7, 11.1, 11.2, 11.5, 11.6, 11.7, 11.8, 12.4, 14.6, 14.8, 8.6, 8.14_
+
+    Spec fix: the earlier text said hold-broken produces no session input; the design table (task 3.9) maps it to `holdBroken {side?}`, and the design wins.
 
   - [~] 7.3 Implement the camera flow in the SessionController
     - Camera setup lifecycle (request only after the notice), framing (body in view = one frame and no Gating_Guidance), initial calibration, per-move recalibration with the exact call order (`startCalibration` for every Move including the first; `setActiveMove` or `startHold` only after the result or the third failure; `detector.tick(now)` every update with the same clock), `startHold` with explicit `targetMs`, `supportAid`, restart with the remaining time on Gentler or Support_Aid change, camera loss handling, source stopped on leaving camera mode, Breath uses no pose result.
