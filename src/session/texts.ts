@@ -1,0 +1,257 @@
+import type { GuidanceKind, MoveId, Side } from '../detector';
+import { routineItemFor, targetsFor } from './routine';
+
+/**
+ * Every player-facing string of the session. Strings marked "verbatim" are
+ * copied from requirements.md or design.md and must not be reworded without
+ * changing the spec first. Strings marked "composed" are written for this
+ * file because the spec names the element but gives no wording.
+ */
+
+// ---------------------------------------------------------------- Title
+
+/** Verbatim, requirement 1.10. */
+export const TITLE_HEADLINE = 'Pulari';
+/** Verbatim, requirement 1.10. */
+export const BEGIN_LABEL = 'Begin';
+/** Verbatim, requirement 27.8 and 27.11. Shown on the title after Stop. */
+export const REST_WELL = "Rest well. Come back when you're ready.";
+/** Verbatim, requirement 27.1. The label of the Stop control. */
+export const STOP_LABEL = 'Stop';
+
+// --------------------------------------------------------------- Notice
+
+/** Composed. */
+export const NOTICE_HEADLINE = 'Before we begin';
+/** Verbatim, requirement 2.1 and safety.md. Must not change. */
+export const NOTICE_SAFETY = 'Not medical advice. Stop if anything hurts.';
+/** Verbatim, requirement 2.2 (the user's brief gives this exact text). */
+export const NOTICE_PRIVACY = 'Pose tracking runs on this device. No video leaves your browser.';
+/** Verbatim, requirement 2.3. */
+export const NOTICE_STREAK = 'Your streak is saved only in this browser.';
+/** Verbatim, requirement 2.4. */
+export const NOTICE_GENTLER = 'Every move has a gentler option, and you can skip any move at any time.';
+/** Notice lines in the order they are shown. */
+export const NOTICE_LINES: ReadonlyArray<string> = Object.freeze([
+  NOTICE_SAFETY,
+  NOTICE_PRIVACY,
+  NOTICE_STREAK,
+  NOTICE_GENTLER,
+]);
+/** Verbatim, requirement 2.5. */
+export const NOTICE_BUTTON = 'I understand';
+
+// ---------------------------------------------------------- Mode choice
+
+/** Composed. */
+export const MODE_CHOICE_HEADLINE = 'How would you like to play?';
+/** Verbatim, requirement 3.1. */
+export const PLAY_WITH_CAMERA = 'Play with camera';
+/** Verbatim, requirement 3.1. */
+export const PLAY_WITH_KEYBOARD = 'Play with keyboard';
+/** Verbatim, requirement 4.2. */
+export const OFFER_CAMERA_DENIED = 'No camera access. You can still play with the keyboard.';
+/** Verbatim, requirement 4.3. */
+export const OFFER_CAMERA_COULD_NOT_START =
+  'The camera could not start. You can still play with the keyboard.';
+/** Verbatim, requirement 6.4. */
+export const OFFER_CALIBRATION_FAILED =
+  'We could not see your starting position. You can still play with the keyboard.';
+
+export type KeyboardOfferReason =
+  | 'camera-denied'
+  | 'model-load-failed'
+  | 'calibration-failed'
+  | 'camera-lost';
+
+/**
+ * The line shown with the keyboard offer. A camera lost before the routine
+ * uses the requirement 4.8 line (requirement 4.11).
+ */
+export function keyboardOfferLine(reason: KeyboardOfferReason): string {
+  switch (reason) {
+    case 'camera-denied':
+      return OFFER_CAMERA_DENIED;
+    case 'calibration-failed':
+      return OFFER_CALIBRATION_FAILED;
+    case 'camera-lost':
+      return HINT_CAMERA_STOPPED;
+    case 'model-load-failed':
+      return OFFER_CAMERA_COULD_NOT_START;
+  }
+}
+
+// --------------------------------------------- Camera setup and framing
+
+/** Composed. */
+export const CAMERA_SETUP_HEADLINE = 'Camera';
+/** Verbatim, requirement 4.10. */
+export const CAMERA_STARTING = 'Starting the camera...';
+/** Composed. Headline of the framing and calibrating screens. */
+export const FRAMING_HEADLINE = 'Find your spot';
+/** Composed. The product brief says to stand about 2 m from the camera. */
+export const FRAMING_LINE = 'Stand about 2 m from the screen so your whole body is in view.';
+/** Verbatim, requirement 6.1. */
+export const CALIBRATING_LINE = 'Stand still with your arms at your sides.';
+/** Verbatim, requirement 10.6. */
+export const GET_READY_LINE = 'Get ready: stand still, arms at your sides';
+
+// ---------------------------------------------------------------- Hints
+
+/** Verbatim, requirement 14 and the design hint table. */
+export const HINT_TEXTS: Readonly<Record<GuidanceKind, string>> = Object.freeze({
+  'body-not-in-view': 'Step back so your whole body is in view.',
+  'too-close': 'A little further from the camera helps.',
+  'low-visibility': 'More light would help the camera see you.',
+  'keep-feet-grounded': 'Please keep both feet on the floor. No jumping.',
+  'foot-near-knee': 'Rest your foot on your calf or inner thigh, not your knee.',
+});
+
+/** Verbatim, requirement 7.5. */
+export const HINT_OTHER_SIDE = 'Now the other side.';
+/** Verbatim, requirement 7.12 for "right". The left form follows the same pattern. */
+export function holdSideHint(nextSide: Side): string {
+  return `Now the ${nextSide} side.`;
+}
+/** Verbatim, requirement 11.4. */
+export const HINT_LAST_POSITION =
+  'Using your last position. Stand where you started for best results.';
+/** Verbatim, requirement 4.8. */
+export const HINT_CAMERA_STOPPED = 'The camera stopped. You can keep going with the keyboard.';
+
+// ------------------------------------------------------------ Intro card
+
+/** Verbatim, requirement 10.4 and the design. */
+export const READY_LABEL = "I'm ready";
+/** Verbatim, requirement 10.8. */
+export const GENTLER_LABEL = 'Gentler';
+/** Verbatim, requirement 8.8. */
+export const SUPPORT_TOGGLE_LABEL = 'Use a chair or wall';
+/** Composed. The label of the Skip control on a Move and in Breath. */
+export const SKIP_LABEL = 'Skip';
+
+/** Verbatim format, requirement 10.1. N is whole seconds. */
+export function introCountdownLabel(seconds: number): string {
+  return `Starting in ${seconds} s`;
+}
+
+export interface IntroText {
+  /** Name shown as the card headline. From the design intro table. */
+  readonly displayName: string;
+  /** Verbatim from the design intro table. */
+  readonly instruction: string;
+  /** Verbatim from the design intro table. */
+  readonly gentler: string;
+}
+
+const SKIP_TAIL = 'Skip anytime; the sun still rises.';
+
+/** The nine intro cards, verbatim from the design intro card text table. */
+export const INTRO_TEXTS: Readonly<Record<MoveId, IntroText>> = Object.freeze({
+  'gaja-vadivu': {
+    displayName: 'Gaja vadivu (elephant squat)',
+    instruction:
+      'Clasp your hands and reach straight forward at shoulder height. Bend both knees into a squat, then stand tall again. Keep your arms the same on every rep.',
+    gentler: `Do fewer: 3 instead of 5. ${SKIP_TAIL}`,
+  },
+  'ashva-vadivu': {
+    displayName: 'Ashva vadivu (horse lunge)',
+    instruction:
+      'Step forward into a short lunge: bend the front knee and keep the back leg long and nearly straight, then step back. Left foot forward first, then right.',
+    gentler: `Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like. ${SKIP_TAIL}`,
+  },
+  'kalari-leg-swing': {
+    displayName: 'Gentle Kalari leg swing',
+    instruction:
+      'Keep the leg straight and swing it forward to about knee height, then lower it. Left, then right.',
+    gentler: `Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like. ${SKIP_TAIL}`,
+  },
+  'side-dodge': {
+    displayName: 'Side dodge',
+    instruction:
+      'Step to one side so your hips and shoulders both move, then come back to the same spot.',
+    gentler: `Do fewer: 1 each way instead of 2. ${SKIP_TAIL}`,
+  },
+  pranamasana: {
+    displayName: 'Pranamasana (prayer pose)',
+    instruction: 'Bring your palms together at your chest with your elbows bent, and hold. Breathe easily.',
+    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+  },
+  'hasta-uttanasana': {
+    displayName: 'Hasta Uttanasana (raised arms pose)',
+    instruction: 'Reach both arms straight up overhead with your elbows straight, and hold.',
+    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+  },
+  'standing-forward-bend': {
+    displayName: 'Standing forward bend',
+    instruction:
+      'Fold forward until your hands reach your knees or lower; bend your knees as much as you like.',
+    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+  },
+  'virabhadrasana-ii': {
+    displayName: 'Virabhadrasana II (warrior II)',
+    instruction:
+      'Step your feet wide and bend your front knee, keeping the back leg straight. Hold your arms straight out to the sides at shoulder height. Left knee forward first, then right.',
+    gentler: `Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like. ${SKIP_TAIL}`,
+  },
+  vrikshasana: {
+    displayName: 'Vrikshasana (tree pose)',
+    instruction:
+      'Rest the sole of one foot on your standing calf or inner thigh, never on the knee. A wall or chair is fine for balance. Stand on your left leg first, then your right.',
+    gentler: `Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance. ${SKIP_TAIL}`,
+  },
+});
+
+/**
+ * The target line of an intro card (requirement 9.17). The numbers come from
+ * the routine table, so the card and the game cannot disagree.
+ */
+export function targetLine(move: MoveId, gentler: boolean): string {
+  const item = routineItemFor(move);
+  const t = targetsFor(move, gentler);
+  if (t.kind === 'reps') {
+    return t.perSideReps === undefined ? `${t.totalReps} reps` : `${t.perSideReps} on each side`;
+  }
+  const seconds = t.targetMs / 1000;
+  return item.sides.length === 0
+    ? `Hold ${seconds} seconds`
+    : `Hold ${seconds} seconds, left then right`;
+}
+
+// ----------------------------------------------------------- Skip offer
+
+/** Verbatim, requirement 10.8. */
+export const OFFER_HEADLINE = 'No rush.';
+/** Verbatim, requirement 10.8. */
+export const OFFER_SKIP_NOW = 'Skip now';
+/** Verbatim format, requirement 10.8. N is whole seconds. */
+export function movingOnLabel(seconds: number): string {
+  return `Moving on in ${seconds} s`;
+}
+
+// ------------------------------------------------------------------ HUD
+
+/** Verbatim format, requirement 12.1 ("2 of 5"). */
+export function repCountText(done: number, target: number): string {
+  return `${done} of ${target}`;
+}
+
+// --------------------------------------------------------------- Breath
+
+/** Verbatim, requirement 17.7. */
+export const BREATH_HEADLINE = 'Breathe';
+/** Verbatim, requirement 17.7. */
+export const BREATH_LINE = 'Breathe in slowly as the lamp grows. Breathe out as it softens.';
+
+// ----------------------------------------------------------------- Dawn
+
+/** Verbatim, requirement 18.1. */
+export const DAWN_HEADLINE = 'Dawn has come to the tharavad';
+/** Verbatim, requirement 18.1. */
+export const DAWN_COME_BACK = 'Come back tomorrow';
+/** Verbatim, requirement 18.1. */
+export const CONTINUE_LABEL = 'Continue';
+/** Verbatim format, requirement 18.1: "Streak: 1 day", "Streak: 2 days". */
+export function streakLine(days: number): string {
+  return days === 1 ? `Streak: ${days} day` : `Streak: ${days} days`;
+}

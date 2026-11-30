@@ -330,3 +330,7 @@ Task 3.1, Create types, constants and the routine table. Added src/session/types
 ## Entry 82: game-session task 3.3 progress and calibration policy
 
 Task 3.3, Implement progress.ts and calibrationPolicy.ts. Added src/session/progress.ts (sunProgress: credited weight over the total of 26, clamped to 0..1, NaN or negative gives 0), calibrationPolicy.ts (shouldOfferKeyboard from 3 failed initial calibrations) and their unit tests. The per-move retry flow is left to task 3.8, as the task text names only these two functions. npm test passed with 40 files, 353 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 83: game-session task 3.4 texts and text-rule tests
+
+Task 3.4, Create texts.ts and its text-rule tests. Added src/session/texts.ts (every player-facing string, including REST_WELL and STOP_LABEL) and texts.test.ts (exact instruction and gentler lines, a no-promise denylist, no-shame and no-push checks, move names, Vrikshasana calf or inner thigh and never on the knee, chair or wall on balance poses). Three conflicts were settled spec first: requirement 2.2 is back to the brief's privacy text (this device; no video leaves your browser), 9.13 now lists the stricter union the test uses, and a camera lost before the routine shows the approved 4.8 camera-stopped line (new criterion 4.11). Six short headings and labels (for example Before we begin, Find your spot, Skip) are composed, not quoted from the spec. npm test passed with 41 files, 525 passed and 17 skipped; typecheck, lint and build passed.

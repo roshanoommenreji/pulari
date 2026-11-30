@@ -57,7 +57,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `progress.test.ts` (examples at each phase boundary, clamp, a sided hold credits half then the rest), `calibrationPolicy.test.ts` (counts 0, 1, 2 false; 3 true).
     - _Requirements: 15.1, 15.3, 6.5_
 
-  - [~] 3.4 Create `texts.ts` and its text-rule tests
+  - [x] 3.4 Create `texts.ts` and its text-rule tests
     - Every player-facing string: notice lines, mode choice, camera setup, intro instruction lines and gentler lines for the nine Moves, target lines, hints, offers, breath, dawn, title. Add the named constants `STOP_LABEL` ("Stop") and `REST_WELL` ("Rest well. Come back when you're ready."). Use the names from `culture.md`. No sentence says a smaller movement counts.
     - Tests added: `texts.test.ts` (exact instruction and gentler lines, quoted numbers equal `targetsFor`, the denylist test on intro cards and on the `keep-feet-grounded`, `foot-near-knee` and side hints, exact notice and hint strings, culture names, Vrikshasana "calf or inner thigh" and "never on the knee", `REST_WELL` and `STOP_LABEL` pass the denylist and the no-shame checks, the notice text is unchanged).
     - _Requirements: 27.11, 27.12, 2.1, 2.2, 2.3, 2.4, 2.5, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 9.14, 9.16, 9.17, 14.1, 14.2, 14.3, 14.4, 14.5, 26.6_
