@@ -192,7 +192,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `captureLabel.test.ts` (completed and skipped rep Moves labelled with the target asked for, skipped notes text, hold label `complete`, gentler targets and `replay.targetMs` 5000, `replay.side` and `supportAid`, file name pattern).
     - _Requirements: 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.14, 26.7_
 
-  - [~] 9.2 Implement the fixture replay source, selection and the DEV gate
+  - [x] 9.2 Implement the fixture replay source, selection and the DEV gate
     - `src/dev/fixtureReplayPoseSource.ts` (same `PoseSource` interface, timestamps re-based onto the controller clock and always increasing, loop, speed 0.5, 1, 2, 4 as delay divided by speed, restart at the first frame when a Move's recalibration starts, no frames and one console message when a fixture is missing or unparsable), selection by file input or `fixture=<file name>` by the fixture's own `moveId` and side. In `sessionController.ts` add the guarded dynamic `import()` behind `import.meta.env.DEV`.
     - Tests added: `fixtureReplayPoseSource.test.ts` (frames replayed, loop with increasing timestamps, speed scaling, assignment by `moveId` and side, missing fixture emits nothing and does not throw, restart on recalibration), plus a source check that `src/game` has no static `src/dev` import.
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 22.1_

@@ -74,6 +74,22 @@ export interface SessionControllerOptions {
   readonly dispatch?: (state: SessionState, input: SessionInput, nowMs: number) => SessionState;
 }
 
+/**
+ * Dev only: a camera factory that replays the fixtures named by `?fixture=` (R21, R22).
+ * `src/dev` is reached only through this dynamic import behind `import.meta.env.DEV`,
+ * which Vite replaces with `false` in a production build, so the bundler drops it.
+ */
+export async function loadDevReplayCamera(
+  search: string,
+  clock: MsClock,
+): Promise<CameraFactory | undefined> {
+  if (import.meta.env.DEV) {
+    const dev = await import('../dev/replayCamera');
+    return dev.createReplayCameraFromQuery(search, clock);
+  }
+  return undefined;
+}
+
 /** The session input a UI action stands for in the current render, if any. */
 export function uiActionToInput(action: UiAction, render: RenderState): SessionInput | undefined {
   switch (action) {
