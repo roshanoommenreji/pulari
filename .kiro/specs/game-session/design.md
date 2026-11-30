@@ -506,6 +506,16 @@ END STRUCTURE
 
 Kalari: each counted rep nudges the relevant ghost's `presence` down by a fixed step (driven back, never shamed by name). Yoga: `presence` fades smoothly as each hold's progress/complete advances. The mapping of which ghost reacts to which move, and the visual treatment, is deferred to the art/audio spec; `StoryState` is the only contract `src/game` needs today. Placeholder shapes (coloured rectangles/circles with a label) stand in for ghost art, sun disc and lamp. Ghost humour is fine; humour about the yoga or the martial art itself is not (`culture.md`).
 
+### Scene drawing math (task 5.5)
+
+The scene only draws. The numbers it draws with come from pure functions in `src/game/assets/storyMath.ts`, tested without Phaser or a DOM:
+
+- Canvas: fixed 1920 by 1080 logical size, Phaser FIT, `CENTER_BOTH`, `banner: false` (D51, D52).
+- Sun: `sunY(sunHeight)` goes linearly from 820 (below the horizon at 0) to 230 (high at 1); the input is clamped to 0..1.
+- Ghost: `ghostAlpha(presence)` is `presence` clamped to 0..1 times 0.8, so a ghost at presence 0 is not drawn.
+- Lamp (R17.6): one breath cycle is 10 s, 4 s growing (in) and 6 s shrinking (out). `lampScale(elapsedMs)` runs from 0.6 to 1.0 on the in-breath and back to 0.6 on the out-breath, smoothstep eased, repeating every 10 s. Elapsed time is `breath.progressFraction` times `BREATH_MS`, so the lamp follows the session clock and the scene keeps no timer.
+- Placeholders are abstract shapes with a text label, no figurative art. The three ghosts are three different soft-edged shapes in muted colours (no faces, no costume or weapon details). Real art replaces a manifest id later without touching the scene's logic.
+
 ## Detector Bridge
 
 `src/game/sessionController.ts` owns one `MoveDetector` instance (camera mode) and bridges:

@@ -149,7 +149,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `src/ui/theme.test.ts` (contrast of every text and background pair is at least 7:1).
     - _Requirements: 1.5, 23.5, 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 25.6, 26.9_
 
-  - [~] 5.5 Implement the Phaser scene, the asset manifest and the placeholders
+  - [x] 5.5 Implement the Phaser scene, the asset manifest and the placeholders
     - `src/game/pulariScene.ts` draws the story from `RenderState` (sun height, three ghosts, lamp during Breath, tharavad) through `src/game/assets/manifest.ts` and `placeholders.ts` (labelled `Graphics` shapes, no network assets). Fixed 1920 by 1080 logical canvas, Phaser FIT, centred, banner off. The scene makes no decisions.
     - Tests added: `manifest.test.ts` (every manifest id has a placeholder drawer; ids cover sun, three ghosts, lamp and tharavad).
     - _Requirements: 15.6, 16.5, 16.6, 17.6, 24.8_
