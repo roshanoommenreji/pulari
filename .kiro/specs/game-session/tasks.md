@@ -42,7 +42,7 @@ Test file convention: each property test lives in its own file `tests/properties
 - [x] 2. Checkpoint - scaffold
   - Ensure all tests pass, ask the user if questions arise. Report that `src/detector/` is unchanged (`git diff --stat src/detector` is empty).
 
-- [ ] 3. Phase 2: Pure session core in `src/session/`
+- [x] 3. Phase 2: Pure session core in `src/session/`
   - [x] 3.1 Create types, constants and the routine table
     - `src/session/types.ts` (`SessionState`, `ActiveMoveState` including `holdBaseMs` and `ghostFillHighWater`, `SessionInput` including `shiftTime` and `cameraLost`), `constants.ts` (`INTRO_AUTO_MS` 8000, `GET_READY_MS` 2500, `CALIBRATION_RETRY_MS` 3000, `NO_PROGRESS_MS` 45000, `AUTO_SKIP_MS` 10000, `BREATH_MS` 60000, `INPUT_GUARD_MS` 400, keyboard grace 800 and 1500), `routine.ts` (frozen table, `targetsFor(move, gentler)`, `TOTAL_WEIGHT` derived from the table). Import detector types with `import type` only.
     - Tests added: `routine.test.ts` (nine Moves in order, normal and gentler targets, sided hold sides, Weights sum to 26, `targetsFor` for gentler on and off, gentler never above normal, hold `targetMs` whole and at least 1000, side meanings).
@@ -120,7 +120,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - **Property 5: Detector progress never regresses displayed progress**
     - **Validates: Requirements 12.6**
 
-  - [~] 3.17 Implement the Stop input in the machine, the render state and the view model
+  - [x] 3.17 Implement the Stop input in the machine, the render state and the view model
     - Add `{kind: 'stop'}` to `SessionInput` and `stoppedNotice` to `SessionState` (design "Session State Machine", Stop). `stop` is valid on notice, mode choice, camera setup, framing, calibrating, every Move step and breath; it enters `title` at once with `stoppedNotice` true and resets the session as Continue does (flags, weight, failCount, mode, active Move, deadlines, sun 0, ghosts 1). It is ignored on title and dawn and is not in the Input_Guard list. `startSession` clears `stoppedNotice`. Add `stopVisible` and `stoppedNotice` to `RenderState` and `stopVisible`, the "Stop" button (`STOP_LABEL`, action `stop`) and the `REST_WELL` line on the title to the view model. Add `'stop'` to `UiAction`.
     - Tests added: `sessionMachine.stop.test.ts` (Stop from every Stop_Screen and every Move step gives title with the flag and a full reset; works inside the first 400 ms; ignored on title and dawn; `startSession` clears the flag; no credited weight carried over) and additions to `viewModel.test.ts` (`stopVisible` and the Stop button on every Stop_Screen, none on title and dawn, `REST_WELL` only while the flag is true, "Begin" still present).
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.8, 1.8, 26.15_

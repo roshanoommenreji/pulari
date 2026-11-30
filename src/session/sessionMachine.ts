@@ -35,7 +35,7 @@ import type {
  * playing, hinted, offer) with its timers, gating pause, camera loss and Skip.
  * Task 3.9: reps, holds, sides, Gentler effects, Support_Aid, Weight credit
  * and ghosts.
- * Left for a later task: `stop` (3.17).
+ * Task 3.17: `stop`.
  */
 
 /** Ghost presence at the start of a session: Yakshi, Odiyan, Chathan. */
@@ -808,8 +808,17 @@ export function dispatch(state: SessionState, input: SessionInput, nowMs: number
     case 'continueToTitle':
       return state.phase === 'dawn' ? enter(createInitialState(state.streak), {}, nowMs) : state;
 
+    case 'stop':
+      // Valid on every Stop_Screen (R27.3), ignored on title and dawn (R27.2). Not
+      // guarded (R27.4, D57). Same reset as Continue; the stored streak is not touched
+      // and nothing is recorded (R27.5, R27.8). The controller stops the Pose_Source when
+      // a dispatch takes the phase from a non-title phase to `title` with `stoppedNotice`
+      // true (task 5.7, D58); the machine itself has no side effects.
+      return state.phase === 'title' || state.phase === 'dawn'
+        ? state
+        : enter({ ...createInitialState(state.streak), stoppedNotice: true }, {}, nowMs);
+
     default:
-      // `stop` (task 3.17) is ignored for now.
       return state;
   }
 }
