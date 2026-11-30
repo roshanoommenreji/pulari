@@ -128,7 +128,7 @@ Test file convention: each property test lives in its own file `tests/properties
 - [x] 4. Checkpoint - session core
   - Ensure all tests pass, ask the user if questions arise. Report the four required property tests (P1 to P4), the Stop tests (3.17) and the test counts.
 
-- [ ] 5. Phase 3: Keyboard-mode vertical slice (playable without a camera)
+- [x] 5. Phase 3: Keyboard-mode vertical slice (playable without a camera)
   - [x] 5.1 Implement the clock, the streak store adapter and the KeyboardInputSource
     - `src/game/clock.ts` (`MsClock` over `performance.now()`), `src/game/streakStore.ts` (`localStorage` adapter that catches read and write errors), `src/game/input/keyboardInputSource.ts` (Space rep once per press, Space hold with 800 ms and 1500 ms grace, S, G, C, Enter; ignores `repeat`; releases every key on Move or screen change, blur and hidden; `preventDefault`). The event target is injected.
     - Tests added: `keyboardInputSource.test.ts` and `streakStore.test.ts` (rep once per press, repeat ignored, hold accrual and grace and resume, held Space needs a new press after a screen change, `preventDefault` called, store returns null when `localStorage` throws, write failure swallowed).
@@ -154,7 +154,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `manifest.test.ts` (every manifest id has a placeholder drawer; ids cover sun, three ghosts, lamp and tharavad).
     - _Requirements: 15.6, 16.5, 16.6, 17.6, 24.8_
 
-  - [~] 5.6 Wire the boot sequence and play keyboard mode end to end
+  - [x] 5.6 Wire the boot sequence and play keyboard mode end to end
     - `src/main.ts` creates the controller, the scene and the overlay; title, notice and mode choice work; "Play with keyboard" runs the nine Moves and Breath to the dawn screen with the streak. Camera buttons are present but camera mode is not wired yet and shows the keyboard offer. Check by hand: the whole routine with Space, S, G, C and Enter, and the network panel shows only own files.
     - Also check by hand that Stop and Esc leave from every screen to the title with "Rest well. Come back when you're ready." and that the streak is unchanged.
     - Tests added: none new; `npm run build` must pass and the manual run is reported.
