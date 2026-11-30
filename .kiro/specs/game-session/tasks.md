@@ -187,7 +187,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - _Requirements: 27.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 5.1, 5.3, 5.4, 8.2, 8.6, 8.10, 8.14, 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.8, 17.3, 26.8_
 
 - [ ] 9. Phase 5: Fixture replay, camera wiring and dev capture (runs right after task 7, before checkpoint 8)
-  - [~] 9.1 Implement the capture label rules
+  - [x] 9.1 Implement the capture label rules
     - `src/dev/captureLabel.ts` with `buildCaptureLabel(move, outcome, raw)`, file naming, and the marker comment at the top (`__PULARI_DEV_MARKER__`). Pure, no DOM.
     - Tests added: `captureLabel.test.ts` (completed and skipped rep Moves labelled with the target asked for, skipped notes text, hold label `complete`, gentler targets and `replay.targetMs` 5000, `replay.side` and `supportAid`, file name pattern).
     - _Requirements: 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.14, 26.7_
