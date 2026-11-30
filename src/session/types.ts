@@ -56,6 +56,8 @@ export interface ActiveMoveState {
   readonly ghostFillHighWater: number;
   /** Per-move recalibration retries, 0..3. */
   readonly recalAttempt: number;
+  /** True after the third failed recalibration: the Move runs on the previous profile. */
+  readonly usedPreviousProfile: boolean;
   readonly introDeadlineMs: number | undefined;
   readonly getReadyDeadlineMs: number | undefined;
   readonly noProgressDeadlineMs: number | undefined;

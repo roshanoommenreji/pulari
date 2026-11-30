@@ -77,7 +77,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `sessionMachine.flow.test.ts` (phase order for both modes, Continue returns to title and resets flags, guard ignores a doubled press for 400 ms and not after, invalid inputs ignored, notice before mode choice, failure counts and offer, no timer while the offer is shown, failCount reset on return to mode choice).
     - _Requirements: 1.1, 1.2, 1.3, 1.7, 1.8, 1.9, 1.11, 2.6, 2.7, 3.2, 3.3, 3.5, 3.6, 4.7, 5.1, 5.3, 5.4, 5.5, 6.2, 6.3, 6.4, 6.6, 10.17, 10.21_
 
-  - [~] 3.8 Implement the per-move sub-machine and timers
+  - [x] 3.8 Implement the per-move sub-machine and timers
     - In `sessionMachine.ts`: intro, get-ready, recalibrating (3 attempts, back to get-ready, fall back to previous profile), playing, hinted, offer, auto-skip, gating pause and resume, `shiftTime`, `cameraLost` per sub-step, Skip at any step.
     - Tests added: `sessionMachine.timers.test.ts` with a fake `nowMs` for every timer in Requirement 10 (8000, 2500, 3000, 45000, 10000, 60000), I'm-ready cancels the deadline, intro not paused by guidance, offer cancelled by progress, gating or Gentler, deadline moved by the gated time, non-gating guidance leaves timers running, entering playing while gated, `shiftTime`, one transition per tick, auto-skip equals Skip, camera loss per sub-step keeps counts.
     - _Requirements: 4.4, 4.8, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 10.13, 10.14, 10.15, 10.18, 10.21, 10.22, 11.3, 13.2, 14.7, 14.9, 26.3, 26.12_

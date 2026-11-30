@@ -421,6 +421,7 @@ STRUCTURE ActiveMoveState
   creditedSides: number             // sided holds: how many sides already credited to the sun
   ghostFillHighWater: number        // highest hold fill seen for the current side, so a refill does not lower ghosts twice
   recalAttempt: number              // 0..3, per-move recalibration retries (O1)
+  usedPreviousProfile: boolean      // true after the 3rd failed recalibration; drives the soft hint (R11.4). Added in task 3.8 because the hint needs state to be shown by the view model.
   introDeadlineMs: number | undefined
   getReadyDeadlineMs: number | undefined
   noProgressDeadlineMs: number | undefined

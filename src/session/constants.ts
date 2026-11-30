@@ -15,6 +15,12 @@ export const BREATH_MS = 60000;
 /** After a screen or Move change, guarded player inputs are ignored for this long. */
 export const INPUT_GUARD_MS = 400;
 
+/** Per-move recalibration attempts in total before the previous profile is used (O1). */
+export const MAX_RECALIBRATION_ATTEMPTS = 3;
+
+/** Guidance kinds that pause the game's own timers (D26). The other kinds leave every timer running. */
+export const GATING_KINDS: ReadonlySet<string> = new Set(['body-not-in-view', 'too-close', 'low-visibility']);
+
 /** Keyboard hold grace: same as the detector's `hold.graceMs`. */
 export const KEYBOARD_HOLD_GRACE_MS = 800;
 /** Keyboard hold grace with a chair or wall: same as `hold.supportedGraceMs`. */
