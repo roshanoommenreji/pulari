@@ -129,7 +129,7 @@ Test file convention: each property test lives in its own file `tests/properties
   - Ensure all tests pass, ask the user if questions arise. Report the four required property tests (P1 to P4), the Stop tests (3.17) and the test counts.
 
 - [ ] 5. Phase 3: Keyboard-mode vertical slice (playable without a camera)
-  - [~] 5.1 Implement the clock, the streak store adapter and the KeyboardInputSource
+  - [x] 5.1 Implement the clock, the streak store adapter and the KeyboardInputSource
     - `src/game/clock.ts` (`MsClock` over `performance.now()`), `src/game/streakStore.ts` (`localStorage` adapter that catches read and write errors), `src/game/input/keyboardInputSource.ts` (Space rep once per press, Space hold with 800 ms and 1500 ms grace, S, G, C, Enter; ignores `repeat`; releases every key on Move or screen change, blur and hidden; `preventDefault`). The event target is injected.
     - Tests added: `keyboardInputSource.test.ts` and `streakStore.test.ts` (rep once per press, repeat ignored, hold accrual and grace and resume, held Space needs a new press after a screen change, `preventDefault` called, store returns null when `localStorage` throws, write failure swallowed).
     - _Requirements: 18.12, 18.14, 19.1, 19.2, 19.3, 19.6, 19.7, 19.8, 19.9, 19.10, 23.6, 26.11_

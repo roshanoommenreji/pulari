@@ -382,3 +382,7 @@ Task 3.17, Implement the Stop input in the machine, the render state and the vie
 ## Entry 95: game-session checkpoint 4 session core
 
 Task 4, Checkpoint - session core. No code changed. npm test passed twice with 53 files, 798 passed and 17 skipped; typecheck, lint and build passed. The four required properties P1 to P4 pass, each file under 1.1 s. src/session imports only its own files and detector types (type-only), src/detector has no diff since commit 0d13852, and no player-facing sentence sits outside texts.ts. Decisions made along the way under the user's rules: an explicit holdBroken input, a camera-stopped notice and setup hints, and Begin keeping its 400 ms guard after a stop.
+
+## Entry 96: game-session task 5.1 clock, streak store, keyboard input
+
+Task 5.1, Implement the clock, the streak store adapter and the KeyboardInputSource. Added under src/game: clock.ts (MsClock over performance.now, DateClock), streakStore.ts (localStorage key pulari.streak.v1, injectable, a throwing or missing store reads as no record), input/keyboardLogic.ts (pure: Space for reps and holds with holdBroken after the 800 or 1500 ms grace, S, G, C and Enter, key repeat ignored, keys released on a screen change, blur or hidden page), the thin listener and host, and 26 tests that drive the real session machine with a fake clock. Esc waits for task 5.7. npm test passed with 55 files, 824 passed and 17 skipped; typecheck, lint and build passed.
