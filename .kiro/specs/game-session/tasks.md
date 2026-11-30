@@ -165,7 +165,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `sessionController.stop.test.ts` with fakes (Stop after completed Moves leaves the streak store untouched, a fake Pose_Source `stop()` is called once and a late camera-ready or frame changes nothing: the camera part is added to this test in 7.3), additions to `keyboardInputSource.test.ts` (Esc gives `stop`, repeat ignored, same input as the button action).
     - _Requirements: 27.6, 27.7, 27.9, 24.9, 19.8, 26.15_
 
-- [~] 6. Checkpoint - keyboard slice playable end to end
+- [x] 6. Checkpoint - keyboard slice playable end to end
   - Ensure all tests pass, ask the user if questions arise. Report the manual keyboard run (title to dawn, streak shown, Skip and Gentler work, nothing in the network panel but own files).
 
 - [ ] 7. Phase 4: Camera bridge
