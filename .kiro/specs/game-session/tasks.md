@@ -67,7 +67,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `streak.test.ts` (same day, next day, gap, corrupt and hostile records, invalid JSON, future date, key `pulari.streak.v1`, DST-adjacent dates, local-not-UTC date, no reference to `localStorage`).
     - _Requirements: 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.9, 18.10_
 
-  - [~] 3.6 Write property test for streak rules (required)
+  - [x] 3.6 Write property test for streak rules (required)
     - **Property 4: Streak rules hold across midnight and missed days**
     - Fast-check, at least 100 runs, generated day offsets including DST dates, fake `DateClock`.
     - **Validates: Requirements 18.6, 18.7, 18.8, 18.11**

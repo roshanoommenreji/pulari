@@ -338,3 +338,7 @@ Task 3.4, Create texts.ts and its text-rule tests. Added src/session/texts.ts (e
 ## Entry 84: game-session task 3.5 streak logic
 
 Task 3.5, Implement the streak logic. Added src/session/streak.ts (StreakStore and DateClock interfaces, local yyyy-mm-dd dates, a validating parser, read and record functions with yesterday found by calendar arithmetic, not 24 hours) and streak.test.ts (midnight, two sessions in one day, missed days, month, year and leap-day edges, every day of 2024 for DST, 18 corrupt or hostile stored values, a store that throws). The parser takes an optional today argument so a future stored date counts as invalid, as the task requires. npm test passed with 42 files, 564 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 85: game-session task 3.6 property P4 streak rules
+
+Task 3.6, Write property test for streak rules (required). Added tests/properties/p04-streak-rules.test.ts: finish times near local midnight, day gaps of 0, 1 and up to 800 days, and leap-day, year-end and DST-adjacent start dates, checked against an independent day-number model, plus a same-day repeat leaving storage unchanged. It found no bug in streak.ts. DST changes are only exercised if the test machine's time zone has them. npm test passed with 43 files, 566 passed and 17 skipped; typecheck, lint and build passed.
