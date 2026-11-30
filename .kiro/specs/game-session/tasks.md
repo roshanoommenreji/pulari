@@ -206,7 +206,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `captureBridge.test.ts` (buffer start and end, neutral segment index, the save and no-save cases, one fixture per hold side, round-trip check, no upload code path, marker string present in the module).
     - _Requirements: 20.1, 20.9, 20.10, 20.11, 20.13, 20.15, 20.16, 22.3_
 
-  - [~] 9.5 Replay the committed fixtures through the camera bridge (automated)
+  - [x] 9.5 Replay the committed fixtures through the camera bridge (automated)
     - `tests/camera/replay-bridge.test.ts`: drive the `DetectorBridge` and the `SessionController` with the `FixtureReplayPoseSource` over the committed fixtures in `fixtures/poses/` (read with `parseFixture`), a fake `MsClock` and a real `MoveDetector`, one run per Move that has a committed fixture. Assert that the session reaches the fixture's expected rep count or hold completion, that `setActiveMove` or `startHold` is called only after recalibration, and that nothing is counted while calibrating. A Move with no committed fixture is skipped with a printed message, never failed. This is a vertical test of the bridge with real recorded frames and needs no person.
     - Tests added: the replay test itself.
     - _Requirements: 4.1, 4.5, 11.1, 11.2, 11.5, 11.6, 11.7, 12.1, 12.3, 21.1, 21.2, 21.6_
