@@ -92,7 +92,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Create the shared generator `tests/generators/session.ts` (items resolved by complete, manual skip or auto-skip, with random Gentler, Support_Aid and ticks, at least 400 ms between player inputs). The generator's alphabet is complete, skip, setGentler, setSupportAid and tick only; it never produces `stop` (tested in 3.17). At least 100 runs.
     - **Validates: Requirements 1.1, 1.2, 1.6, 26.14**
 
-  - [~] 3.11 Write property test for sun progress (required)
+  - [x] 3.11 Write property test for sun progress (required)
     - **Property 2: Sun progress never decreases and ends at 1**
     - Uses the shared generator, samples `sunProgress` after every transition.
     - **Validates: Requirements 15.2, 15.5**

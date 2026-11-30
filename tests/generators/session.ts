@@ -29,6 +29,12 @@ export interface ItemPlan {
   readonly recalFails: number;
   /** Holds: finish by `holdProgress` to the target (true) or by `holdDone`. */
   readonly holdByProgress: boolean;
+  /**
+   * Holds resolved by `complete`: how many partial-hold-then-`holdBroken` cycles
+   * to run (while playing) before each side finishes. Each cycle after the
+   * first restarts the hold from a lower value (a mid-hold restart).
+   */
+  readonly holdBreaks: number;
 }
 
 export interface SessionPlan {
@@ -57,6 +63,7 @@ const itemPlanArb: fc.Arbitrary<ItemPlan> = fc.record({
   introByInput: fc.boolean(),
   recalFails: fc.integer({ min: 0, max: 3 }),
   holdByProgress: fc.boolean(),
+  holdBreaks: fc.integer({ min: 0, max: 2 }),
 });
 
 export const sessionPlanArb: fc.Arbitrary<SessionPlan> = fc.record({
@@ -88,6 +95,8 @@ export function driveSession(plan: SessionPlan): DriveResult {
   const states: SessionState[] = [state];
   let stuckAt: string | undefined;
   let steps = 0;
+  /** Per hold side: break cycles finished, and whether a partial hold awaits its break. */
+  const cycles = new Map<string, { done: number; pending: boolean }>();
 
   const apply = (input: SessionInput): SessionState => {
     state = dispatch(state, input, now);
@@ -207,6 +216,8 @@ export function driveSession(plan: SessionPlan): DriveResult {
         side: move.side,
         totalCount: move.leftCount + move.rightCount + 1,
       });
+    } else if (item.kind === 'hold' && move.subState === 'playing' && breakStep(item.moveId, move.side, itemPlan)) {
+      // A partial hold or a break was applied this step.
     } else if (itemPlan.holdByProgress) {
       const t = targetsFor(item.moveId, state.gentler);
       const targetMs = t.kind === 'hold' ? t.targetMs : 0;
@@ -214,6 +225,32 @@ export function driveSession(plan: SessionPlan): DriveResult {
     } else {
       apply({ kind: 'holdDone', side: move.side });
     }
+  }
+
+  function breakStep(
+    moveId: (typeof ROUTINE)[number]['moveId'],
+    side: NonNullable<SessionState['activeMove']>['side'],
+    itemPlan: ItemPlan,
+  ): boolean {
+    const key = `${moveId}/${side ?? 'none'}`;
+    const entry = cycles.get(key) ?? { done: 0, pending: false };
+    cycles.set(key, entry);
+    if (entry.pending) {
+      entry.pending = false;
+      entry.done += 1;
+      apply({ kind: 'holdBroken', side });
+      return true;
+    }
+    if (entry.done >= itemPlan.holdBreaks) return false;
+    const targetMs = (() => {
+      const t = targetsFor(moveId, state.gentler);
+      return t.kind === 'hold' ? t.targetMs : 0;
+    })();
+    // First cycle holds half the target, later cycles a third (a lower restart).
+    const holdMs = Math.floor(targetMs / (entry.done === 0 ? 2 : 3));
+    entry.pending = true;
+    apply({ kind: 'holdProgress', side, holdMs, targetMs });
+    return true;
   }
 
   return { states, steps, stuckAt, reachedDawn: state.phase === 'dawn' };

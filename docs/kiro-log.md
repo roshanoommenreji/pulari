@@ -358,3 +358,7 @@ Task 3.9, Implement reps, holds, sides, gentler, support aid, credit and ghosts.
 ## Entry 89: game-session task 3.10 property P1 every path reaches dawn
 
 Task 3.10, Write property test for every path reaching dawn (required). Added tests/generators/session.ts (a plan generator and driver shared with P2) and tests/properties/p01-every-path-reaches-dawn.test.ts. Plans mix camera and keyboard modes, completes, skips and auto-skips, calibration and recalibration failures including the fallback, and interleaved gentler, support-aid and tick inputs; stop is excluded. The property asserts every driver input changes the state and dawn is reached in under 600 steps, over 200 runs; it found no bug. npm test passed with 47 files, 663 passed and 17 skipped; typecheck, lint and build passed.
+
+## Entry 90: game-session task 3.11 property P2 sun progress
+
+Task 3.11, Write property test for sun progress (required). Added tests/properties/p02-sun-progress-monotone.test.ts and extended tests/generators/session.ts with up to two hold-break cycles per side, the second restarting from a lower value. The sun stays within 0 to 1, never drops between consecutive states, including across hold breaks, and is exactly 1 at dawn; it found no bug. npm test passed with 48 files, 665 passed and 17 skipped; typecheck, lint and build passed.
