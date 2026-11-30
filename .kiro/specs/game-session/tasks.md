@@ -62,7 +62,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: `texts.test.ts` (exact instruction and gentler lines, quoted numbers equal `targetsFor`, the denylist test on intro cards and on the `keep-feet-grounded`, `foot-near-knee` and side hints, exact notice and hint strings, culture names, Vrikshasana "calf or inner thigh" and "never on the knee", `REST_WELL` and `STOP_LABEL` pass the denylist and the no-shame checks, the notice text is unchanged).
     - _Requirements: 27.11, 27.12, 2.1, 2.2, 2.3, 2.4, 2.5, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 9.14, 9.16, 9.17, 14.1, 14.2, 14.3, 14.4, 14.5, 26.6_
 
-  - [~] 3.5 Implement the streak logic
+  - [x] 3.5 Implement the streak logic
     - `src/session/streak.ts`: `DateClock`, `StreakStore`, `localDateString` (local calendar), `parseStreakRecord` (invalid JSON, wrong version, bad date, non-integer or out-of-range streak, future date give undefined), `recordSessionFinished` with calendar arithmetic for yesterday.
     - Tests added: `streak.test.ts` (same day, next day, gap, corrupt and hostile records, invalid JSON, future date, key `pulari.streak.v1`, DST-adjacent dates, local-not-UTC date, no reference to `localStorage`).
     - _Requirements: 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.9, 18.10_
