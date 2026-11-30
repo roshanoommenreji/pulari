@@ -211,7 +211,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Tests added: the replay test itself.
     - _Requirements: 4.1, 4.5, 11.1, 11.2, 11.5, 11.6, 11.7, 12.1, 12.3, 21.1, 21.2, 21.6_
 
-  - [~] 9.6 Wire camera mode in the boot sequence
+  - [x] 9.6 Wire camera mode in the boot sequence
     - Connect `CameraPoseSource`, the `MoveDetector` and the camera screens (setup, framing, calibrating with the keyboard button) to the controller and overlay in `src/main.ts`. In dev, the replay source can stand in for the camera through the `fixture=` query parameter.
     - Tests added: none new; `npm run build` must pass.
     - _Requirements: 3.2, 4.6, 5.5, 10.16_

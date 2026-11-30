@@ -4,7 +4,12 @@ import type { StreakStore } from '../session/streak';
 import { REST_WELL } from '../session/texts';
 import { toViewModel } from '../session/viewModel';
 import type { UiAction } from '../session/viewModel';
+import type { DetectorEvent, PoseFrame } from '../detector';
+import { buildBodyPose } from '../../tests/generators/bodyPose';
 import { bootPulari } from './boot';
+import { DetectorBridge } from './detectorBridge';
+import type { BridgeDetector } from './detectorBridge';
+import type { PoseSource } from './poseSource';
 import type { HostKeyEvent, KeyboardHost } from './input/keyboardHost';
 
 /**
@@ -77,6 +82,80 @@ function reachFirstMove(t: Rig): void {
 }
 
 const signature = (s: RenderState): string => `${s.screen}|${s.move?.moveId ?? ''}|${s.move?.subState ?? ''}`;
+
+describe('camera mode through bootPulari with a camera factory', () => {
+  it('starts the camera only after the notice, then reaches the first Move playing', async () => {
+    let now = 1000;
+    const frameCbs = new Set<(f: PoseFrame) => void>();
+    const calls = { factory: 0, starts: 0 };
+    let queued: DetectorEvent[] = [];
+    const detector: BridgeDetector = {
+      setPlayMode: () => undefined,
+      setActiveMove: () => undefined,
+      startHold: () => undefined,
+      startCalibration: () => undefined,
+      getCalibrationProfile: () => undefined,
+      processFrame: () => queued.splice(0, queued.length),
+      tick: () => [],
+    };
+    const profile = { torsoCentre: { x: 0, y: 0 }, shoulderMidpoint: { x: 0, y: 0 }, shoulderWidth: 0.2, neutralAngles: {} };
+    const complete: DetectorEvent = { type: 'calibration-complete', profile, timestampMs: 0 };
+    const app = bootPulari({
+      clock: { nowMs: () => now },
+      dateClock: { now: () => new Date(2026, 9, 31, 8, 0, 0) },
+      store: { read: () => null, write: () => undefined },
+      keyboardHost: {
+        onKeyDown: () => () => undefined,
+        onKeyUp: () => () => undefined,
+        onBlur: () => () => undefined,
+        onHidden: () => () => undefined,
+      },
+      visibility: { onHidden: () => () => undefined, onVisible: () => () => undefined },
+      scene: { applyRenderState: () => undefined },
+      createOverlay: () => ({ render: () => undefined }),
+      camera: (emit) => {
+        calls.factory += 1;
+        const source: PoseSource = {
+          start: () => (calls.starts++, Promise.resolve()),
+          stop: () => undefined,
+          onFrame: (cb) => (frameCbs.add(cb), () => void frameCbs.delete(cb)),
+          onError: () => () => undefined,
+        };
+        return { source, bridge: new DetectorBridge(detector, emit) };
+      },
+    });
+    const act = (a: UiAction): void => {
+      now += SETTLE_MS;
+      app.controller.dispatchUiAction(a);
+    };
+    const step = (ms = SETTLE_MS): void => {
+      now += ms;
+      app.controller.update();
+    };
+    const frameWith = (...events: DetectorEvent[]): void => {
+      queued = events;
+      frameCbs.forEach((cb) => cb(buildBodyPose()));
+      step();
+    };
+
+    act('begin');
+    act('acknowledge');
+    expect(calls).toEqual({ factory: 0, starts: 0 });
+    act('chooseCamera');
+    expect(calls).toEqual({ factory: 1, starts: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step();
+    expect(app.controller.renderState.screen).toBe('framing');
+    frameWith();
+    expect(app.controller.renderState.screen).toBe('calibrating');
+    frameWith(complete);
+    expect(app.controller.renderState.move?.subState).toBe('intro');
+    act('ready');
+    step(2500);
+    frameWith(complete);
+    expect(app.controller.renderState.move?.subState).toBe('playing');
+  });
+});
 
 describe('keyboard mode, end to end through bootPulari', () => {
   it('plays title, notice, keyboard, nine Moves, breath, dawn, continue; streak written once', () => {

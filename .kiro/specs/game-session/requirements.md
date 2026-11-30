@@ -526,6 +526,10 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 
    _Reason for the wider scope (workflow rules 7 and 8 apply to every file, not only this feature's folders): the scan covers all tracked files so a private detail in any committed file is caught._
 
+8. THE `index.html` page and the dev `recorder.html` page SHALL each carry a `<meta http-equiv="Content-Security-Policy">` whose `connect-src` directive is exactly `'self'` (no host, no scheme and no `*`), so that the browser blocks the usage logger inside `@mediapipe/tasks-vision`, which POSTs to `odml.pa.googleapis.com`, and the built `dist/index.html` SHALL carry the same policy; only in the Vite dev server MAY `ws:` be added to `connect-src`, for hot reload. [unit]
+
+   _Reason: steering `tech.md` and workflow rule 6 forbid any network call except loading our own files. The source and built pages are checked by test; that the request is blocked in a real browser is checked by hand in task 9.7._
+
 ### Requirement 26: Testing requirements
 
 **User Story:** As a maintainer, I want a clear test baseline, so that the session logic is proven before the game is wired up.
@@ -599,7 +603,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 22 | Production exclusion of dev code | 22.1, 22.3 | — | 22.2, 22.4, 22.5 | — |
 | 23 | Architecture boundaries | 23.1 to 23.4, 23.6, 23.8 | — | — | 23.5, 23.7 |
 | 24 | Readability | 24.4 | — | — | 24.1 to 24.3, 24.5 to 24.9 |
-| 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7 | — | — | 25.5, 25.6 |
+| 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7, 25.8 | — | — | 25.5, 25.6 |
 | 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.15 | 26.1 | 26.5 | 26.10 |
 | 27 | Stop control | 27.1 to 27.9, 27.11, 27.12 | — | — | 27.10 |
 

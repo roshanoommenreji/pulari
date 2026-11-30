@@ -2,6 +2,21 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  plugins: [
+    {
+      // The pages carry `connect-src 'self'`. `'self'` does not cover WebSocket
+      // schemes in every browser, so the dev server adds `ws:` for hot reload.
+      // The production build keeps the strict policy (requirement 25.8).
+      name: 'pulari-dev-csp-ws',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html, ctx) {
+          if (ctx.server === undefined) return html;
+          return html.replace("connect-src 'self'", "connect-src 'self' ws:");
+        },
+      },
+    },
+  ],
   // Relative base so the static build works under a GitHub Pages sub-path.
   base: './',
   build: {
