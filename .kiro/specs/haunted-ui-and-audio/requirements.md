@@ -4,11 +4,11 @@
 
 Haunted_UI is the look, the sound and the polish of Pulari for the Kiroween 2026 Costume Contest: the tharavad art, the rising sun, three ghosts with their own motion, a glowing figure for each of the nine moves, a joint-only player shadow, the title, the carved-wood overlay, the dawn screen, and a fully synthesised soundscape. It replaces the placeholders of the game-session spec. The game logic stays as it is: `src/detector` and `src/session` stay pure, and no threshold, target or timer changes.
 
-The scene and the overlay read the Render_State only. Audio and animation cues come from one pure function that compares the previous Render_State with the next one. The one thing the Render_State lacks, the player's joints for the shadow, is added by the Session_Controller and not by `src/session`.
+The scene and the overlay read the Render_State only. Audio and animation cues come from one pure function that compares the previous Render_State with the next one. The one thing the Render_State lacks, the player's joints for the shadow, reaches the scene as a separate argument that the Session_Controller passes beside the Render_State. The Render_State gets no new field and `src/session` never sees pose data.
 
-Every criterion ends with a tag naming how it is tested: `[unit]`, `[property]`, `[build]` or `[manual]` (checked by hand in a browser). The "Requirements to tests" table at the end summarises the tags. The design is in `design.md` in the same folder. Its "Analysis decisions" section lists every ambiguity found and how it was settled, and its "Needs the user" list holds the items marked PENDING USER DECISION: new player-visible text (ghost lines, the title hook, the mute labels), the narrower supported window range, and the bottom-docked cards of Title, Breath and Dawn.
+Every criterion ends with a tag naming how it is tested: `[unit]`, `[property]`, `[build]` or `[manual]` (checked by hand in a browser). The "Requirements to tests" table at the end summarises the tags. The design is in `design.md` in the same folder. Its "Analysis decisions" section lists every ambiguity found and how it was settled. Its "User decisions" section records the answers the user gave to the open items (the ghost captions, the title hook, the mute button, the supported window range and the bottom-docked cards of Title, Breath and Dawn). No decision is pending.
 
-This spec owns the changes it makes to game-session constants and tests (the sun path, the ghost positions, the scene transform, the docked cards). Requirement 19 lists every game-session criterion and test it changes, and states that the game-session text sizes, the Compact_Band and the contrast rules stay.
+This spec owns the changes it makes to game-session constants and tests (the sun path, the ghost positions, the scene transform, the supported window range, the top edge of the Compact_Band, the fit sizes, the docked cards). Requirement 19 lists every game-session criterion and test it changes, and states that the game-session text sizes, the rest of the Compact_Band and the contrast rules stay.
 
 Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, any audio file, any image other than the ten files of Requirement 1, any new dependency, and any change to `src/detector/`, thresholds, targets or timers.
 
@@ -16,15 +16,17 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 - **Pulari_Scene**: The single Phaser scene in `src/game/pulariScene.ts`. It draws the story from the Render_State and decides nothing.
 - **Overlay_Layer**: The thin DOM layer in `src/ui/` that copies the view model into HTML.
-- **Render_State**: The pure object of `src/session/renderState.ts` that the Pulari_Scene and the Overlay_Layer read. This spec adds one optional field, `shadow`, set by the Session_Controller.
+- **Render_State**: The pure object of `src/session/renderState.ts` that the Pulari_Scene and the Overlay_Layer read. This spec adds no field to it: the player's joints (`shadow`) go to the scene as a separate argument.
 - **Session_Controller**: The `src/game/sessionController.ts` component that publishes the Render_State every frame.
 - **Art_Set**: The ten WebP files in `public/art/`: three full scenes (`tharavad-night.webp`, `tharavad-predawn.webp`, `tharavad-sunrise.webp`), three front layers with a transparent sky (`tharavad-night-front.webp`, `tharavad-predawn-front.webp`, `tharavad-sunrise-front.webp`), three ghosts (`ghost-yakshi.webp`, `ghost-odiyan.webp`, `ghost-chathan.webp`) and `lamp.webp`.
 - **Full_Layer**: One of the three full scene images. **Front_Layer**: The matching image with a transparent sky, drawn in front of the sun so the house hides it.
 - **Roofline**: The house ridge at y 0.52 of the scene, 562 in logical pixels (gable tip at about x 0.56, y 0.49). The house spans x 0.08 to 0.93 of the scene.
-- **Cover_Transform**: The mapping from the 1920 by 1080 logical canvas to the viewport: scale `max(W/1920, H/1080)`, centred horizontally, anchored to the bottom.
-- **House_Safe_Range**: The viewport aspect ratios from 1.53 to 2.0 (about 16:10 to 2:1), where the Cover_Transform crops neither the house nor the bottom of the scene.
+- **Cover_Transform**: The mapping from the 1920 by 1080 logical canvas to the viewport, in the pure function `coverTransform(W, H)`. At aspect ratio 1.53 or more: scale `max(W/1920, H/1080)`, centred horizontally, anchored to the bottom, with the vertical crop taken first from the top, at most 120 logical pixels, and the rest from the bottom. Below 1.53: scale `W/1652.4` (1652.4 is 1.53 times 1080), so the house width stays whole, anchored to the bottom.
+- **House_Safe_Range**: The viewport aspect ratios from 1.53 to 2.25 (about 3:2 to 9:4), the supported range. In it the Cover_Transform shows the house from x 0.08 to 0.93 and never crops the top above logical y 120, so the sun at its highest (y 120) stays whole. Real browser windows are wider than 2:1: 1366 by 650 is 2.10 and 1920 by 945 is 2.03.
+- **Sky_Fill**: The colour that fills the space above the scene when the aspect ratio is below 1.53. It is the top-row sky colour of the Full_Layers, blended with the same opacities as the layers.
+- **Fit_Sizes**: The eight viewport sizes of the overflow and layout tests: 1366 by 768, 1920 by 1080, 1280 by 800, 1600 by 800, 1366 by 650, 1536 by 730, 1920 by 945 and 1280 by 670. The last four are added by this spec to game-session criterion 24.15.
 - **Sun_Path**: As in game-session, now only the part of the sun's travel that is above the Roofline: the box x 850 to 1070, y 120 to 562.
-- **Ghost_Boxes**: The three logical rectangles that hold each ghost image plus its largest motion, defined in `src/game/assets/storyMath.ts`.
+- **Ghost_Boxes**: The three logical rectangles that hold each ghost image, scaled to Yakshi 440, Odiyan 430 and Chathan 370 logical pixels high, plus its largest motion, defined in `src/game/assets/storyMath.ts` (values in Requirement 5, criterion 6).
 - **Cue**: One event derived from two Render_States: `rep`, `heldSecond`, `sideChange`, `moveComplete`, `ghostFlee`, `breathIn`, `breathOut`, `phaseChange`, `dawn` or `sessionReset`.
 - **Cue_Function**: The pure function `cues(prev, next)` in `src/game/cues.ts` that returns the Cues between two Render_States.
 - **Audio_Engine**: The Web Audio module in `src/game/audio/` that turns Cues and the Render_State into sound.
@@ -37,8 +39,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 - **Dock_Panel**: The bottom-centred, text-hugging panel that holds the title, breath and dawn screens (limits in Requirement 14, criterion 4).
 - **Shadow**: The small mirrored figure of the player's tracked joints, drawn in the Shadow_Gap in camera mode.
 - **Shadow_Gap**: The horizontal gap between the Left_Panel and the Right_Panel in a Compact_Step.
-- **Caption**: A short line of ghost humour drawn in the scene when a ghost is banished.
-- **Mute_Button**: The always-visible button that toggles sound. The M key does the same.
+- **Caption**: A short line of ghost humour, spoken by the ghost about itself, drawn in the scene where the ghost was when it is banished.
+- **Caption_Plaque**: The dark rectangle behind a Caption: at most 500 logical pixels wide and 148 high (two lines of 48 logical pixels), placed by the pure function `captionBox` (Requirement 6, criterion 5).
+- **Mute_Button**: The always-visible icon-only button in the top right corner that toggles sound, with the accessible names "Mute sound" and "Unmute sound". The M key does the same.
 
 ## Requirements
 
@@ -70,10 +73,13 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 2. THE Pulari_Scene SHALL set the opacity of the pre-dawn and sunrise Full_Layers and Front_Layers from the smoothed sun height, with the night layer always opaque, and the Full_Layer and the Front_Layer of one time of day SHALL always have the same opacity. [unit]
 3. THE Pulari_Scene SHALL smooth the displayed sun height toward `story.sunHeight` with a time constant of 600 ms, so that the displayed value never overshoots its target, never moves away from it, and changes by less than 0.02 in one 16 ms frame. [unit]
 4. WHEN the Render_State returns to the title after a Stop, THE Pulari_Scene SHALL set the displayed sun height to 0 at once. [unit]
-5. THE Pulari_Scene SHALL cover the whole window with the Cover_Transform, anchored to the bottom and centred horizontally, so that on a window wider than 16:9 the top of the scene is cropped and on a narrower window the sides are cropped. [unit]
-6. FOR ALL tested viewport sizes in the House_Safe_Range (1280 by 800, 1366 by 768, 1920 by 1080, 1600 by 800 and the two sizes at aspect 1.53 and 2.0), THE Cover_Transform SHALL show the house from x 0.08 to 0.93 and the bottom edge of the scene completely. [unit]
-7. THE Pulari_Scene SHALL be bottom-anchored through the canvas element's CSS position and not through a Phaser centring option. [manual]
+5. THE Pulari_Scene SHALL cover the whole window with the Cover_Transform, anchored to the bottom and centred horizontally, so that on a window wider than 16:9 the top and then the bottom of the scene are cropped (criterion 9), on a window narrower than 16:9 and at least 1.53 the sides are cropped, and below 1.53 criterion 10 applies. [unit]
+6. FOR ALL tested viewport sizes in the House_Safe_Range (the eight Fit_Sizes and the two sizes at aspect 1.53 and 2.25), THE Cover_Transform SHALL show the house from x 0.08 to 0.93, SHALL crop no more than 120 logical pixels from the top, and SHALL show every y from 120 to 960 of the scene. [unit]
+7. THE Pulari_Scene SHALL be bottom-anchored through the canvas element's CSS position (left, top, width and height computed from `coverTransform`) and not through a Phaser centring option. [manual]
 8. THE Pulari_Scene SHALL fade the stars out as the sun height rises, with no star visible at sun height 0.9 or above. [unit]
+9. FOR ALL viewport sizes with an aspect ratio from 1.53 to 2.25, THE Cover_Transform SHALL take the vertical crop first from the top, up to 120 logical pixels, and the remainder from the bottom, so that the top crop is `min(120, 1080 - 1920/aspect)` logical pixels when the aspect is above 16:9 and 0 otherwise. [unit]
+10. WHEN the aspect ratio is below 1.53, THE Cover_Transform SHALL use the scale `W/1652.4`, so that the visible x range is 133.8 to 1786.2 and the whole house width stays visible, SHALL anchor the scene to the bottom, and THE Pulari_Scene SHALL fill the space above the scene with the Sky_Fill and show no bar. [unit]
+11. THE crop tests SHALL check the exact transform values at aspect 1.53 (1530 by 1000: scale 0.9259, no vertical crop, visible x 133.8 to 1786.2), at aspect 2.25 (1800 by 800: scale 0.9375, top crop 120, bottom crop 106.7, visible y 120 to 973.3), at aspect 1.40 (1400 by 1000: scale 0.8473, a gap of 85 pixels above the scene, visible x 133.8 to 1786.2) and at aspect 2.40 (1920 by 800: scale 1, top crop 120, bottom crop 160), and the values at 1.40 and 2.40 outside the supported range SHALL be defined and continuous with the values at the range ends. [unit]
 
 ### Requirement 3: The sun
 
@@ -104,7 +110,8 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 3. WHERE the Effects_Level is not `minimal`, THE Pulari_Scene SHALL draw slow mist between the Front_Layer and the ghosts that fades out between sun height 0.3 and 0.8, drifting at `full` and still at `reduced` and `still`. [unit]
 4. WHILE the Render_State is the breath screen, THE Pulari_Scene SHALL show the lamp image with a flame glow whose size and brightness follow `lampScale` of the breath progress, so that it swells over the 4 s in-breath and fades over the 6 s out-breath. [unit]
 5. WHILE the Render_State is the breath screen, THE flame glow SHALL flicker with a brightness change of at most 8%. [unit]
-6. THE lamp SHALL be drawn at x 1600 with its bottom at y 650, so that it does not sit in the sun's column or under the Dock_Panel. [unit]
+6. THE lamp SHALL stand on the courtyard to the right of the breath Dock_Panel, centred on x 1640 with its bottom at y 1020 and 560 logical pixels high (215 wide, keeping the 359 by 935 proportions of `lamp.webp`), so that it does not sit in the sun's column or under the Dock_Panel. [unit]
+7. FOR ALL tested viewport sizes in the House_Safe_Range, THE lamp box (x 1532 to 1748, y 460 to 1020) and its flame glow, at most 140 logical pixels in radius, SHALL lie inside the visible x range at aspect 1.53 (133.8 to 1786.2), SHALL NOT intersect the breath Dock_Panel, and SHALL show every y from 460 to 960, so that at most the lowest 60 logical pixels of the lamp's base are cropped at the widest windows. [unit]
 
 ### Requirement 5: Ghost placement and motion
 
@@ -114,11 +121,12 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 #### Acceptance Criteria
 
-1. THE Pulari_Scene SHALL draw the Yakshi image at x 330, the Odiyan image at x 640 and the Chathan image at x 1450, each with its bottom edge above the Compact_Band at every tested size. [unit]
+1. THE Pulari_Scene SHALL draw the Yakshi image centred on x 330, the Odiyan image centred on x 640 and the Chathan image centred on x 1450, each scaled to its own height (Yakshi 440, Odiyan 430, Chathan 370 logical pixels, keeping its proportions) and not to the pixel size of its file, each with its bottom edge above the Compact_Band at every tested size. [unit]
 2. THE Pulari_Scene SHALL move Yakshi with a slow sway, Odiyan with a stomp and a puff of smoke, and Chathan with quick darts, and each ghost's offset SHALL never exceed its documented largest motion. [unit]
-3. FOR ALL tested viewport sizes in the House_Safe_Range, THE three Ghost_Boxes, which include the largest motion, SHALL NOT intersect the Sun_Path or the Compact_Band and SHALL lie inside the viewport. [unit]
+3. FOR ALL tested viewport sizes in the House_Safe_Range (the eight Fit_Sizes and the two sizes at aspect 1.53 and 2.25), THE three Ghost_Boxes, which include the largest motion, SHALL NOT intersect the Sun_Path or the Compact_Band and SHALL lie inside the visible part of the scene. [unit]
 4. THE Pulari_Scene SHALL draw each ghost with an opacity equal to its `presence` times 0.8, so that `presence` still drives how solid it looks. [unit]
 5. WHERE the Effects_Level is `still`, THE ghosts SHALL fade gently in and out and SHALL NOT sway, stomp, dart or shake. [unit]
+6. THE Ghost_Boxes SHALL be (x0, y0, x1, y1) Yakshi (205, 144, 455, 596), Odiyan (471, 150, 809, 610) and Chathan (1272, 160, 1628, 610), each with its bottom edge as the anchor of the image (Yakshi 590, Odiyan 590, Chathan 570), and every box SHALL lie within y 125 to 645, so that no ghost is cut by the top crop (at most 120) and none reaches the band's top edge at aspect 2.25 (logical y 632). [unit]
 
 ### Requirement 6: Ghost reactions, banishing and humour
 
@@ -130,9 +138,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. WHEN the Cue_Function returns a `rep` Cue, THE ghost whose presence dropped in that frame SHALL flinch for 350 ms, and WHEN it returns a `heldSecond` Cue, EVERY ghost with presence above 0 SHALL flinch for 350 ms. [unit]
 2. THE Pulari_Scene SHALL start a flinch at most once per ghost per 350 ms, so that no ghost flinches more than 3 times in a second. [unit]
-3. WHEN the Cue_Function returns a `ghostFlee` Cue, THE named ghost SHALL panic, shrink and dissolve into light over 1.6 s, and THE Pulari_Scene SHALL show that ghost's Caption for 3 s. [unit]
-4. THE Captions SHALL be three lines in `src/session/texts.ts`, one per ghost, each at most 24 characters, each about the ghost and never about yoga, Kalaripayattu or the player, and each SHALL pass the text rules of Requirement 9 of game-session (no shaming, the denylist). [unit]
-5. WHILE a Caption is shown, THE Pulari_Scene SHALL draw it on a dark plaque in a Caption lane at the top of the scene that does not intersect the Sun_Path, at a text size of 48 logical pixels, and THE plaque text SHALL have a contrast ratio of at least 7:1. [unit]
+3. WHEN the Cue_Function returns a `ghostFlee` Cue, THE named ghost SHALL panic, shrink and dissolve into light over 1.6 s, and THE Pulari_Scene SHALL show that ghost's Caption for 3 s, whether the ghost flees during the routine or at dawn. [unit]
+4. THE Captions SHALL be three lines in `src/session/texts.ts`, one per ghost, each spoken by that ghost about itself, each at most 36 characters so that it fits on at most two lines of the Caption_Plaque, never about yoga, Kalaripayattu or the player, each passing the text rules of Requirement 9 of game-session (no shaming, the denylist), and the texts SHALL be exactly: Yakshi "Sunrise? My hair isn't ready!", Odiyan "Fine! I'll come back as a goat.", Chathan "You win. I hid your slippers." [unit]
+5. WHILE a Caption is shown, THE Pulari_Scene SHALL draw it on a Caption_Plaque of at most 500 by 148 logical pixels at a text size of 48 logical pixels (at least 32 screen pixels at every Fit_Size), placed by `captionBox` where the ghost was, as the ghost shrinks away, so that the plaque lies inside the visible part of the scene and does not intersect the Sun_Path (it lies left of logical x 840 or right of x 1080) or the Mute_Button, and THE plaque text SHALL have a contrast ratio of at least 7:1. THE Pulari_Scene SHALL draw no Caption lane at the top of the scene. [unit]
 6. THE Pulari_Scene SHALL show at most one Caption at a time and SHALL queue the others in the order Yakshi, Odiyan, Chathan. [unit]
 7. WHEN the Render_State becomes the dawn screen while a ghost still has presence above 0, THE Cue_Function SHALL return one `ghostFlee` Cue for that ghost, staggered by the scene by 700 ms per ghost. [unit]
 8. FOR ALL routine paths played through the Session_Machine, THE Cue_Function, applied to every pair of consecutive published Render_States, SHALL return at most one `ghostFlee` Cue per ghost and exactly one `dawn` Cue per session. [property]
@@ -168,7 +176,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. THE Audio_Engine SHALL synthesise every sound with Web Audio oscillators and generated noise, and the repository SHALL contain no audio file and no audio URL. [unit]
 2. THE Audio_Engine SHALL create its audio context only after the first click, tap or key press of the player, and no sound or context SHALL exist before it. [unit]
-3. THE Mute_Button SHALL be a real button visible on every screen, and THE M key SHALL toggle mute on every screen, ignoring key repeat. [unit]
+3. THE Mute_Button SHALL be a real `button` element, icon-only (a speaker drawn in CSS, no text and no emoji), in the top right corner and visible on every screen, with the accessible name "Mute sound" while sound is on and "Unmute sound" while it is muted, and THE M key SHALL toggle mute on every screen, ignoring key repeat. [unit]
 4. WHILE the Audio_Engine is muted, THE master gain SHALL be 0 and no new voice SHALL start, and THE mute state SHALL NOT be written to any storage. [unit]
 5. WHILE the page is hidden, THE Audio_Engine SHALL suspend its audio context, and WHEN the page is visible again and the engine is not muted, it SHALL resume it. [unit]
 6. IF the browser has no Web Audio or creating or resuming the context fails, THEN THE Audio_Engine SHALL stay silent, SHALL throw no error to the game, and THE Mute_Button SHALL keep working as a toggle. [unit]
@@ -186,11 +194,12 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 #### Acceptance Criteria
 
 1. THE Audio_Engine SHALL play a night ambience (crickets, a low drone and wind) and a dawn ambience (a warm drone and birds), and SHALL crossfade them by `story.sunHeight`, with the night ambience at full level at sun height 0 and silent at 0.9 or above, and the dawn ambience silent at sun height 0.3 or below. [unit]
-2. THE Audio_Engine SHALL play these cues, each a short synthesised sound: `rep` a soft drum tap, `heldSecond` a quiet tick whose pitch rises with the held seconds, `sideChange` a soft two-note shift, `moveComplete` a bell, `ghostFlee` a whoosh with a small comic wobble, `breathIn` and `breathOut` a rising and a falling soft tone, `dawn` a rising chord. [unit]
+2. THE Audio_Engine SHALL play these cues, each a short synthesised sound: `rep` a soft drum tap, `heldSecond` a quiet tick whose pitch rises with the held seconds, `sideChange` a soft two-note shift, `moveComplete` a bell, `ghostFlee` a whoosh with a small comic wobble in the Kalari phase and a soft whoosh without the wobble in the other phases (criterion 7), `breathIn` and `breathOut` a rising and a falling soft tone, `dawn` a rising chord. [unit]
 3. THE Audio_Engine SHALL scale the cue gains by phase: Kalari at 1.0, Yoga at 0.6 and Breath at 0.45 of the Kalari level, so that the yoga and breath phases are calmer and quieter. [unit]
 4. THE Audio_Engine SHALL play no sound that signals a miss, an error or a failure, and no Cue type SHALL be named or mapped to one. [unit]
 5. WHILE the Render_State is on the title, notice or mode-choice screen, THE Audio_Engine SHALL play the night ambience only. [unit]
 6. THE bird chirps SHALL start only while the dawn ambience is above 0.2 and SHALL have at most 2 sounding at once. [unit]
+7. WHILE `story.phase` is yoga, breath or dawn, THE Audio_Engine SHALL play a `ghostFlee` Cue as the soft whoosh without the comic wobble layer and SHALL play no other comic sound, and a ghost MAY flinch in those phases without any sound of its own, so that the yoga and breath phases stay calm. [unit]
 
 ### Requirement 10: Move figures
 
@@ -202,7 +211,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. THE Figure_Module SHALL define a Figure for each of the nine moves as 3D joint positions (head, shoulders, elbows, wrists, hips, knees, ankles) for a Start_Pose and a Target_Pose, and SHALL mirror it for the left and the right side. [unit]
 2. WHILE an Intro_Card is shown, THE Overlay_Layer SHALL draw the Figure of that move in the Figure_Reserve (the right 26% of the Intro_Card's inner width), animating slowly from the Start_Pose to the Target_Pose and back, and mirrored on every second cycle for a sided move. [manual]
-3. WHERE the Figure fits the Right_Panel at all four fit sizes of game-session, THE Overlay_Layer SHALL draw a small Figure above the count in a Compact_Step, mirrored to the prompted side. [unit]
+3. WHERE the Figure fits the Right_Panel at all eight Fit_Sizes, THE Overlay_Layer SHALL draw a small Figure above the count in a Compact_Step, mirrored to the prompted side. [unit]
 4. FOR ALL nine moves and both sides, THE Target_Pose of the Figure, put through the detector's own measure functions, SHALL meet that move's enter thresholds: for each rep move, `getRepMove(moveId, 'standing').sample` SHALL give `enterAllowed` and `qualifies` true and an `enterValue` that passes the channel's enter threshold, and for each hold move, `HOLD_EVALUATORS[moveId]` SHALL return `valid` with the entry tolerances. [unit]
 5. FOR ALL nine moves and both sides, THE Start_Pose of the Figure SHALL be a standing pose that passes the channel's exit threshold for a rep move. [unit]
 6. THE Gaja vadivu Figure SHALL show the hands clasped (wrists at the same point), both arms straight (elbow angle at least `arm.straightDeg`) and pointing straight forward at shoulder height, and both knees below `squat.bentDeg` with a partial bend. [unit]
@@ -211,6 +220,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 9. THE Virabhadrasana II Figure SHALL show the arms straight out to the sides at shoulder height, and THE Hasta Uttanasana Figure SHALL show both arms straight overhead. [unit]
 10. THE Figure of every move SHALL show a partial bend only, with no floor pose, no jump and no depth beyond the detector's own entry value plus 15 degrees. [unit]
 11. WHERE Reduced_Motion is set, THE Overlay_Layer SHALL show the Target_Pose without animation. [manual]
+12. IF a Figure cannot meet criterion 4 after a fair try, THEN THE Overlay_Layer SHALL draw that move without a Figure, THE figure test SHALL name the move in an explicit "no figure" list, THE commit message and the checkpoint report SHALL say so, and no detector threshold SHALL change. [unit]
 
 ### Requirement 11: Calibration figure
 
@@ -222,7 +232,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. WHILE the screen is `calibrating`, THE Overlay_Layer SHALL draw a standing Figure with the arms relaxed at the sides next to the line "Stand still with your arms at your sides.". [manual]
 2. THE standing Figure, put through the detector's measure functions, SHALL have both knee angles at or above `squat.straightDeg`, both shoulder angles below 30 degrees and both elbow angles at or above `arm.straightDeg`. [unit]
-3. THE overflow estimate of game-session SHALL include the Figure's block in the calibrating card at all four fit sizes. [unit]
+3. THE overflow estimate of game-session SHALL include the Figure's block in the calibrating card at all eight Fit_Sizes. [unit]
 
 ### Requirement 12: Player shadow
 
@@ -232,11 +242,11 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 #### Acceptance Criteria
 
-1. THE Session_Controller SHALL add `shadow` to the published Render_State from the latest PoseFrame, as at most 13 normalised joints with no pixel data, and `toRenderState` in `src/session` SHALL NOT produce or read it. [unit]
+1. THE Session_Controller SHALL build `shadow` from the latest PoseFrame, as at most 13 normalised joints with no pixel data, and SHALL pass it to the scene as a separate argument of `applyRenderState(state, shadow)`, beside the Render_State, so that `RenderState` and `toRenderState` in `src/session` gain no field and neither produces nor reads it. [unit]
 2. WHILE the mode is camera and the step is a Compact_Step and the Shadow_Gap is at least 15% of the viewport width, THE Pulari_Scene SHALL draw the Shadow in the Shadow_Gap, mirrored left to right, as joints and bones only. [unit]
 3. IF the Shadow_Gap is under 15% of the viewport width, THEN THE Pulari_Scene SHALL NOT draw the Shadow. [unit]
 4. THE Shadow_Gap SHALL be computed from the view model with the layout estimate of game-session (0.50 em regular, 0.54 em bold), so that the Shadow never overlaps the Left_Panel or the Right_Panel. [unit]
-5. FOR ALL tested view models at all four fit sizes, THE Shadow box SHALL NOT intersect the Left_Panel, the Right_Panel, the Sun_Path, the Ghost_Boxes, the Mute_Button or the Caption lanes. [unit]
+5. FOR ALL tested view models at all eight Fit_Sizes, THE Shadow box SHALL NOT intersect the Left_Panel, the Right_Panel, the Sun_Path, the Ghost_Boxes, the Mute_Button or the three Caption_Plaque boxes. [unit]
 6. IF no pose frame has arrived for 600 ms or the mean joint visibility is below 0.5, THEN THE Session_Controller SHALL set `shadow.tracking` to `lost`, and THE Pulari_Scene SHALL draw the Shadow at 30% of its brightness. [unit]
 7. THE Shadow SHALL show no video, no image of the player and no stored data, and no joint SHALL be written to storage or sent anywhere. [unit]
 8. WHERE Reduced_Motion is set, THE Shadow SHALL follow the joints without added glow pulsing. [manual]
@@ -251,10 +261,10 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. WHILE the screen is `title`, THE Pulari_Scene SHALL draw the night scene with the three ghosts drifting slowly, and THE Overlay_Layer SHALL show "Pulari" at the title size, the Malayalam word under it, one hook line and the "Begin" button in a Dock_Panel. [manual]
 2. THE Malayalam word SHALL be exactly the five code points U+0D2A U+0D41 U+0D32 U+0D30 U+0D3F, held as a constant in `src/session/texts.ts`. [unit]
-3. THE hook line SHALL be one sentence in `src/session/texts.ts` and SHALL pass the text rules of Requirement 9 of game-session. [unit]
+3. THE hook line SHALL be exactly "Move with the morning. Send the ghosts home." in `src/session/texts.ts` and SHALL pass the text rules of Requirement 9 of game-session. [unit]
 4. THE title screen SHALL use system fonts only, with a font stack that includes a Malayalam-capable system font. [unit]
 5. WHILE `stoppedNotice` is true, THE title screen SHALL still show `REST_WELL` and the "Begin" button. [unit]
-6. THE title Dock_Panel SHALL be exempt from the ghost rule of Requirement 5, criterion 3, because the ghosts there are decoration, and SHALL fit its height limit at all four fit sizes. [unit]
+6. THE title Dock_Panel SHALL be exempt from the ghost rule of Requirement 5, criterion 3, because the ghosts there are decoration, and SHALL fit its height limit at all eight Fit_Sizes. [unit]
 
 ### Requirement 14: Overlay style and docked cards
 
@@ -266,11 +276,11 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. THE Overlay_Layer SHALL style every panel and card as dark carved wood with a lamp-gold edge, in CSS only (gradients, borders and shadows) and with no image. [unit]
 2. THE panels SHALL stay opaque, so that every text and background pair of `src/ui/theme.ts`, checked against the lightest colour of the panel's gradient, has a contrast ratio of at least 7:1. [unit]
-3. THE Overlay_Layer SHALL keep the type sizes, the Compact_Band, the Left_Panel and Right_Panel limits, the Intro_Card_Region and the button sizes of game-session Requirement 24, and THE tests for them SHALL pass unchanged apart from the changes listed in Requirement 19. [unit]
+3. THE Overlay_Layer SHALL keep the type sizes, the Compact_Band (apart from its top edge, 0.60 instead of 0.61), the Left_Panel and Right_Panel limits, the Intro_Card_Region and the button sizes of game-session Requirement 24, and THE tests for them SHALL pass unchanged apart from the changes listed in Requirement 19. [unit]
 4. THE title, breath and dawn screens SHALL be drawn in a Dock_Panel: bottom-centred, anchored 2% above the bottom edge and only as big as its text, at most 60vw wide and 62vh tall for the title, and at most 50vw wide and 53vh tall for the breath and dawn screens. [unit]
-5. FOR ALL four fit sizes, THE estimated height of each Dock_Panel, for the longest strings of its screen (the title with `REST_WELL` shown), SHALL NOT exceed its height limit and no line SHALL be wider than the panel. [unit]
+5. FOR ALL eight Fit_Sizes, THE estimated height of each Dock_Panel, for the longest strings of its screen (the title with `REST_WELL` shown), SHALL NOT exceed its height limit and no line SHALL be wider than the panel. [unit]
 6. THE breath Dock_Panel and the dawn Dock_Panel SHALL NOT intersect the sun disc at sun height 0.84, the lowest height at which the breath screen can start (22 of 26), so that the sun stays visible. [unit]
-7. THE Mute_Button SHALL use the button size of game-session Requirement 24, criterion 18, and SHALL NOT intersect the Compact_Band, the Intro_Card_Region, the Sun_Path or the Ghost_Boxes at any tested size. [unit]
+7. THE Mute_Button SHALL be a square of 1.9 em at the button label size of game-session Requirement 24, criterion 18, placed in the top right corner of the viewport, and SHALL NOT intersect the Compact_Band, the Intro_Card_Region, the Sun_Path, the Ghost_Boxes or the three Caption_Plaque boxes at any tested size, and the layout test SHALL include the Caption_Plaque boxes. [unit]
 8. THE other screens (notice, mode choice, camera setup, framing, calibrating) SHALL keep the centred card of game-session Requirement 24, criterion 6, in the new wood style. [unit]
 
 ### Requirement 15: Dawn screen
@@ -323,8 +333,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 #### Acceptance Criteria
 
 1. THE `README.md` SHALL have a section "Art and sound sources" that states: the images were generated by the author with OpenAI gpt-image-2; they were cropped, cut out and cleaned up with a script in Claude Code; the sun, the figures, the effects and all sound are made in code written by Kiro; and no third-party art or audio is used. [unit]
-2. THE repository SHALL contain `.kiro/hooks/review-texts.json`, UTF-8 without a byte order mark, with trigger `PostFileSave`, a matcher that matches `src/session/texts.ts` and no other file, and an agent action that asks for a review of `src/session/texts.ts` against `.kiro/steering/culture.md` and `.kiro/steering/safety.md`. [unit]
+2. THE repository SHALL contain `.kiro/hooks/review-texts.json`, UTF-8 without a byte order mark, with trigger `PostFileSave` (or, if this Kiro version does not accept that name, the trigger name that its schema and the existing `.kiro/hooks/*.json` files accept), a matcher that matches `src/session/texts.ts` and no other file, and an agent action that asks for a review of `src/session/texts.ts` against `.kiro/steering/culture.md` and `.kiro/steering/safety.md`. [unit]
 3. THE `.gitignore` SHALL NOT list `.kiro/` or anything under it. [unit]
+4. WHEN the hook file has been added and `src/session/texts.ts` is saved once, THE hook SHALL fire, and the task SHALL confirm that and record the trigger name that worked. [manual]
 
 ### Requirement 19: Changes to game-session and what stays
 
@@ -334,10 +345,10 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 #### Acceptance Criteria
 
-1. THE spec SHALL change these game-session items, and no others: the sun's lowest centre (525 to 680) and `SUN_PATH_BOX` (to y 562), the three ghost centres and `GHOST_BOXES`, `envelopeTransform` (bottom-anchored), Requirement 24 criterion 6 (title, breath and dawn move to the Dock_Panel), criterion 8 (bottom-anchored), criteria 13 and 14 (supported range 3:2 to 2:1, the 4:3 test), `tests/layout/hud-region.test.ts`, `src/game/assets/storyMath.test.ts` and the Ghost_Boxes row of the design. [unit]
-2. THE spec SHALL NOT change the type sizes (criteria 1, 2, 3, 10, 17 and 18), the Compact_Band (criterion 11), the Intro_Card_Region (criterion 12), the glyph widths of the overflow estimate (criterion 15) or the contrast limit (criterion 4), and the tests for them SHALL pass. [unit]
+1. THE spec SHALL change these game-session items, and no others: the sun's lowest centre (525 to 680) and `SUN_PATH_BOX` (to y 562), the three ghost centres and `GHOST_BOXES`, `envelopeTransform` (replaced by the bottom-anchored `coverTransform`, design decision D68), Requirement 24 criterion 6 (title, breath and dawn move to the Dock_Panel), criterion 8 (bottom-anchored, top crop at most 120), criterion 11 (the Compact_Band's top edge from 0.61 to 0.60, user-approved), criteria 13 and 14 (supported range 1.53 to 2.25, the 4:3 test replaced by the crop tests of Requirement 2), criterion 15 and criterion 22 (the eight Fit_Sizes, the band height 0.38), `tests/layout/hud-region.test.ts`, `tests/layout/overflow.test.ts`, `src/ui/hudLayout.test.ts` (the band's top edge), `src/game/assets/storyMath.test.ts` and the Ghost_Boxes row and the Overflow check of the game-session design. The game-session files record this change and name this spec as its owner. [unit]
+2. THE spec SHALL NOT change the type sizes (criteria 1, 2, 3, 10, 17 and 18), the widths and other limits of the Compact_Band (criterion 11: 64%, 34% and the bottom edge 0.98), the Intro_Card_Region (criterion 12), the glyph widths of the overflow estimate (criterion 15) or the contrast limit (criterion 4), and the tests for them SHALL pass unchanged. [unit]
 3. THE spec SHALL NOT change any threshold, target, timer, hint text or instruction line, and `src/detector` and `src/session` SHALL stay free of DOM, Phaser, MediaPipe, network and storage imports. [unit]
-4. THE new player-visible texts (three Captions, the title hook, the Malayalam constant, the two Mute labels) SHALL live in `src/session/texts.ts` and SHALL follow `culture.md` and `safety.md`. [unit]
+4. THE new player-visible texts (three Captions, the title hook, the Malayalam constant, the two Mute accessible names "Mute sound" and "Unmute sound") SHALL live in `src/session/texts.ts` and SHALL follow `culture.md` and `safety.md`. [unit]
 
 ### Requirement 20: Readability pass and screenshots
 
@@ -347,10 +358,11 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 #### Acceptance Criteria
 
-1. WHEN the game is run in a real browser at 1366 by 768 and at 1920 by 1080, THE Overlay_Layer and the Pulari_Scene SHALL show every screen and Compact_Step with the sun, all three ghosts, the house and the text readable and unclipped. [manual]
-2. THE task SHALL produce screenshots of the title, an Intro_Card, a playing step, a hinted step, the breath screen and the dawn screen at both sizes in `.vitest/shots/`, which stays out of git. [manual]
+1. WHEN the game is run in a real browser at 1366 by 768, at 1366 by 650 and at 1920 by 1080, THE Overlay_Layer and the Pulari_Scene SHALL show every screen and Compact_Step with the sun, all three ghosts, the house and the text readable and unclipped. [manual]
+2. THE task SHALL produce screenshots of the title, an Intro_Card, a playing step, a hinted step, the breath screen and the dawn screen at 1366 by 768, 1366 by 650 and 1920 by 1080 (18 images) in `.vitest/shots/`, which stays out of git, and the task SHALL NOT commit `.playwright-mcp/` or any screenshot. [manual]
 3. IF headless Chrome or Edge is not available on the machine, THEN THE task SHALL report that and list the screens for the author to capture by hand. [manual]
 4. WHERE the screenshot states need a dev-only page, THE page SHALL live in `src/dev/` behind `import.meta.env.DEV`, and the production build test SHALL prove it is absent from `dist`. [build]
+5. THE task SHALL take the screenshots from the command line with the installed headless Chrome or Edge (for example `--headless --screenshot --window-size`), adding no dependency and no script package. [manual]
 
 ### Requirement 21: Boundaries and hygiene
 
@@ -372,15 +384,15 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 | Req | unit | property | build | manual |
 |---|---|---|---|---|
 | 1 Art assets and loading | 1.1, 1.2, 1.4, 1.5, 1.6 | | 1.3 | 1.7 |
-| 2 Scene composition and framing | 2.1 to 2.6, 2.8 | | | 2.7 |
+| 2 Scene composition and framing | 2.1 to 2.6, 2.8 to 2.11 | | | 2.7 |
 | 3 The sun | 3.1 to 3.7 | | | |
-| 4 Night life and the lamp | 4.1 to 4.6 | | | |
-| 5 Ghost placement and motion | 5.1 to 5.5 | | | |
+| 4 Night life and the lamp | 4.1 to 4.7 | | | |
+| 5 Ghost placement and motion | 5.1 to 5.6 | | | |
 | 6 Ghost reactions, banishing and humour | 6.1 to 6.7, 6.9 | 6.8 | | |
 | 7 The cue function | 7.1, 7.3 to 7.11 | 7.2 | | |
 | 8 Audio engine | 8.1 to 8.8, 8.10 | 8.9 | | |
-| 9 Sound content | 9.1 to 9.6 | | | |
-| 10 Move figures | 10.1, 10.3 to 10.10 | | | 10.2, 10.11 |
+| 9 Sound content | 9.1 to 9.7 | | | |
+| 10 Move figures | 10.1, 10.3 to 10.10, 10.12 | | | 10.2, 10.11 |
 | 11 Calibration figure | 11.2, 11.3 | | | 11.1 |
 | 12 Player shadow | 12.1 to 12.7 | | | 12.8 |
 | 13 Title screen | 13.2 to 13.6 | | | 13.1 |
@@ -388,9 +400,27 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 | 15 Dawn screen | 15.2 to 15.4 | | | 15.1 |
 | 16 Motion safety | 16.1 to 16.4 | | | 16.5 |
 | 17 Performance | 17.1 to 17.5 | | | |
-| 18 Disclosure and the Kiro hook | 18.1 to 18.3 | | | |
+| 18 Disclosure and the Kiro hook | 18.1 to 18.3 | | | 18.4 |
 | 19 Changes to game-session | 19.1 to 19.4 | | | |
-| 20 Readability pass and screenshots | | | 20.4 | 20.1 to 20.3 |
+| 20 Readability pass and screenshots | | | 20.4 | 20.1 to 20.3, 20.5 |
 | 21 Boundaries and hygiene | 21.1, 21.3 to 21.5 | | 21.2 | 21.6 |
 
 Required property tests: 6.8 (ghosts flee at most once, one dawn cue) and 7.2 (no cue for an unchanged state). Optional property test: 8.9 (the Voice_Budget holds). All other criteria are example or table tests.
+
+Required tests (their tasks carry no `*` marker): 1.3 and 1.4 (build and CSP), 2.6, 3.3 and 5.3 (geometry), 10.4 and 10.5 and 11.2 (the figures against the detector's thresholds), 14.2 (contrast), 14.5 (panel fit), 16.3 and 16.4 (the flash limit), and the two required properties 6.8 and 7.2. The geometry tests of Requirement 2 criteria 9 to 11, Requirement 4 criterion 7 and Requirement 5 criterion 6 ride with 2.6 and 5.3 and are required too.
+
+### Coverage of criteria that have no test task of their own
+
+Each of these is covered by an existing test or a named final check. The task that verifies it names it too.
+
+| Criterion | Covered by | Task that verifies it |
+|---|---|---|
+| 1.7 loading background | Final check: open the production build with the DevTools network throttled and see the night colour, never white. | 6.7 |
+| 2.7 bottom-anchored through CSS | Final check: the 1366 by 650 and 1920 by 1080 screenshots show the bottom of the house at the bottom edge with no bar. The pure `canvasCss` is covered by the crop tests of 2.9 to 2.11. | 6.7 |
+| 16.5 no attack, blame or penalty | Final check: the readability pass looks at a missed rep, a hint and a skip offer, and finds no red, shake or negative text. | 6.7 |
+| 19.2 sizes and limits unchanged | The unchanged game-session tests `src/ui/hudLayout.test.ts` (type sizes, limits) and `src/ui/theme.test.ts` (contrast) pass in every slice, and the new overflow test at the eight Fit_Sizes. | 1.14, and the four checks of every slice |
+| 19.3 no threshold, target or timer change | `tests/lint/boundaries.test.ts` (no DOM, Phaser, MediaPipe, network or storage in `src/detector` and `src/session`), the unchanged detector and session tests, and the final check `git diff --stat` of `src/detector` (must be empty) and of `src/session` (only `texts.ts`). | 6.5 |
+| 20.4 dev page absent from `dist` | `tests/build/no-dev-code.test.ts`, extended to name the dev page. | 6.7 |
+| 21.1 no dependency | `tests/hygiene/deps.test.ts` (pinned list unchanged) and the final check `git diff` of `package.json` and `package-lock.json` (empty). | 6.5 |
+| 21.2 no network call | `tests/build/no-dev-code.test.ts`, extended to scan the built JavaScript and HTML for any absolute `http` or `https` URL other than the allowed namespace strings, and `tests/hygiene/csp.test.ts`. | 1.2, 6.5 |
+| 21.6 slice ends with four checks, commit, CI | Final check at each slice checkpoint: the four commands pass, one commit with the test counts, push, `gh run watch` green. | 1.8, 2.9, 3.6, 4.9, 5.5, 6.6 |

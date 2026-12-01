@@ -7,11 +7,11 @@ This spec gives Pulari its Costume-Contest look and sound: the tharavad art, a s
 The seam is the one the game-session design built for this: `SessionController` publishes one `RenderState` per tick, and `PulariScene` and the overlay draw whatever it says. This spec adds:
 - Ten art files in `public/art/`, loaded by id, with placeholder fallback kept.
 - A pure `cues(prev, next)` function that turns two `RenderState`s into a list of `Cue`s, used by both the scene (flinches, captions, ghost flight) and a new Web Audio engine.
-- A pure `shadow` field the `SessionController` (not `src/session`) adds to its own copy of the render state it hands the scene, carrying the player's joints for the on-screen shadow — `toRenderState` in `src/session` never produces or reads it, so `src/session` stays free of pose data.
+- A `shadow` value that the `SessionController` (not `src/session`) passes to the scene as a **separate argument** of `applyRenderState(state, shadow)`, carrying the player's joints for the on-screen shadow. `RenderState` gains no field, and `toRenderState` in `src/session` never produces or reads it, so `src/session` stays free of pose data.
 - Pure figure-pose, ghost-motion, effects-governor and shadow-layout modules, each unit-tested without Phaser or a DOM.
 - CSS-only carved-wood styling and three Dock_Panels (title, breath, dawn) that replace the plain centred card for those three screens.
 
-Lean scope for a one-day budget: every task ends with a playable, committed, CI-green slice, in the order Art/scene/sun/ghosts → Sound → Move figures → Title/overlay/dawn → Player shadow → Hook/README/readability. The cut list, if time runs short: player shadow, figures in the compact HUD, fireflies and mist. Sound, mute, reduced motion and the README disclosure are never cut.
+Lean scope for a one-day budget: every slice ends with a playable, committed, CI-green state, in the order Art/scene/sun/ghosts → Sound → Move figures → Title/overlay/dawn → Player shadow → Hook/README/readability. The effects levels, particle caps and flash budget are built first, in slice 1, so every later effect sits on them. The cut list, if time runs short: player shadow, figures in the compact HUD, fireflies and mist. Stars and ghost motion are required. Sound, mute, reduced motion and the README disclosure are never cut. The user runs slices 1 to 6 without stopping, so each slice ends with the four checks, one commit, a push and a green CI run.
 
 ## Architecture
 
@@ -20,9 +20,9 @@ flowchart LR
     SM[SessionMachine\nsrc/session] --> RS[toRenderState\nsrc/session/renderState.ts]
     RS --> SC[SessionController\nsrc/game/sessionController.ts]
     PF[latest PoseFrame] --> SC
-    SC -->|RenderState + shadow| PS[PulariScene\nsrc/game/pulariScene.ts]
+    SC -->|"applyRenderState(state, shadow)"| PS[PulariScene\nsrc/game/pulariScene.ts]
     SC -->|RenderState| OC[overlayController\nsrc/ui]
-    SC -->|prev, next RenderState+shadow| CUE[cues()\nsrc/game/cues.ts]
+    SC -->|prev, next RenderState| CUE[cues()\nsrc/game/cues.ts]
     CUE -->|Cue[]| PS
     CUE -->|Cue[]| AE[AudioEngine\nsrc/game/audio]
     PS --> ART[public/art/*.webp\nvia manifest + placeholders]
@@ -54,8 +54,9 @@ flowchart LR
 | `src/game/effectsGovernor.ts` | `nextEffectsLevel(history, level, hidden)` |
 | `src/game/shadowLayout.ts` | `shadowGapRect(vm, viewportW, viewportH)`, `shadowFits` |
 | `src/game/assets/manifest.ts` | New ids: `tharavad-*`, `ghost-*` art variants, `art.sun` stays code-drawn |
-| `src/game/assets/storyMath.ts` | `SUN_Y_HIDDEN = 680`, new `GHOST_CENTRES`, `SUN_PATH_BOX`, `coverTransform` |
-| `src/game/sessionController.ts` | Attaches `shadow` to the object passed to the scene; calls `cues()` once per publish and forwards to scene + audio |
+| `src/game/assets/storyMath.ts` | `SUN_Y_HIDDEN = 680`, `GHOST_CENTRES`, `GHOST_HEIGHTS`, the new `GHOST_BOXES`, `SUN_PATH_BOX`, `LAMP`, `coverTransform`, `canvasCss`, `captionBox` |
+| `src/game/sessionController.ts` | Passes `shadow` to the scene as a separate argument; calls `cues()` once per publish and forwards to scene + audio |
+| `src/game/effectsLevel.ts`, `effectsGovernor.ts`, `flashBudget.ts` | Built in slice 1: levels, particle caps, flash table, reduced-motion read |
 | `src/ui/hudLayout.ts` | `DOCK_PANEL` rects for title/breath/dawn |
 | `src/ui/overlayStyles.ts` | Carved-wood tokens, Dock_Panel CSS |
 | `src/session/texts.ts` | Title hook, Malayalam word, ghost Captions, mute labels |
@@ -66,7 +67,7 @@ flowchart LR
 | Folder | May import from | Must not import |
 |---|---|---|
 | `src/game/cues.ts` | `src/session` (types only) | Phaser, DOM, `src/game/audio`, `src/ui` |
-| `src/game/figures.ts`, `ghostMotion.ts`, `effectsGovernor.ts` | `src/detector` (types), plain math | Phaser, DOM, storage |
+| `src/game/figures.ts`, `ghostMotion.ts`, `effectsLevel.ts`, `effectsGovernor.ts`, `flashBudget.ts` | `src/detector` (types), plain math | Phaser, DOM, storage |
 | `src/game/shadowLayout.ts` | `src/ui/hudLayout.ts`, `src/game/assets/storyMath.ts` | Phaser, DOM |
 | `src/game/audio/*` | nothing project-specific beyond `cues.ts` types | `src/session`, `src/game/pulariScene.ts` |
 
@@ -91,18 +92,57 @@ On `this.load.on('loaderror', ...)` for one of the ten keys, the scene removes t
 
 Draw order, back to front, each on its own fixed Phaser depth: `Full_Layer(0)`, `stars(10)`, `sun(20)`, `Front_Layer(30)`, `mist(40)`, `ghosts(50)`, `lamp(60)`, `effects/captions(70)`. The sun is behind the Front_Layer so the house and trees occlude it below the roofline (Requirement 2.1, 3.4).
 
-`coverTransform(viewportW, viewportH)` replaces `envelopeTransform`: same `scale = max(W/1920, H/1080)`, but anchored to the bottom instead of centred vertically:
+**Why the first design changed.** Real browser windows are wider than 2:1. A 1366 by 768 screen gives about 1366 by 650 in Chrome (aspect 2.10) and a 1920 by 1080 screen about 1920 by 945 (2.03). The first design bottom-anchored the scene and cropped only the top, which would cut the sun (its highest point is y 120) at those sizes. The supported range is therefore **1.53 to 2.25**, the top crop is capped at 120 logical pixels, and the rest of the crop comes from the bottom. Below 1.53 the house is shown whole.
+
+`coverTransform(viewportW, viewportH)` replaces `envelopeTransform`. It is pure, in `storyMath.ts`, and it returns the scale, the offsets and the crops:
 
 ```pascal
-FUNCTION coverTransform(viewportW, viewportH) -> { scale, offsetX, offsetY }
-  scale = max(viewportW / 1920, viewportH / 1080)
-  offsetX = (viewportW - 1920 * scale) / 2       // still centred horizontally
-  offsetY = viewportH - 1080 * scale             // bottom-anchored: no gap below
+CONSTANT MIN_ASPECT   = 1.53
+CONSTANT MAX_ASPECT   = 2.25      // the end of the supported range, not a clamp
+CONSTANT TOP_CROP_MAX = 120       // logical px; the sun's highest point is y 120
+CONSTANT HOUSE_VIEW_W = 1080 * MIN_ASPECT      // 1652.4: visible logical width at the narrow end
+
+FUNCTION coverTransform(W, H) -> { scale, offsetX, offsetY, cropTop, cropBottom, gapTop }
+  aspect = W / H
+  IF aspect >= MIN_ASPECT:
+    scale = max(W / 1920, H / 1080)             // cover
+  ELSE:
+    scale = W / HOUSE_VIEW_W                    // house-fit: visible x is always 133.8 to 1786.2
+  offsetX = (W - 1920 * scale) / 2              // centred horizontally
+  excess  = 1080 * scale - H                    // px the scene is taller than the window (negative: shorter)
+  IF excess >= 0:
+    cropTopPx = min(TOP_CROP_MAX * scale, excess)   // first from the top, at most 120 logical px
+    offsetY   = -cropTopPx                          // the scene's bottom edge is at H + (excess - cropTopPx)
+    cropTop = cropTopPx / scale ; cropBottom = (excess - cropTopPx) / scale ; gapTop = 0
+  ELSE:
+    offsetY = H - 1080 * scale                  // bottom-anchored; the gap above is the Sky_Fill
+    cropTop = 0 ; cropBottom = 0 ; gapTop = -excess
+  RETURN ...
 ```
 
-This is implemented at the Phaser layer by keeping `Scale.ENVELOP` (which already centres both axes) and instead shifting the **scene's own root container** down by `(1080*scale - viewportH)` when the scene is taller than the viewport, so the bottom of the 1920×1080 artwork always touches the bottom of the window. This is simpler than reimplementing ENVELOP (Phaser 3.90 docs give no bottom-anchored scale mode; `RESIZE` would require redoing all drawing math per resize, rejected for the same reason game-session's D68 rejected it). `coverTransform` is the pure version the layout tests use; `PulariScene` reads the same numbers from a `Phaser.Cameras.Scene2D.Camera` scroll offset it sets from `coverTransform`, so the test and the runtime use one source of truth.
+At aspect 1.53 the two branches meet (`H/1080 = W/1652.4`), so the transform is continuous across the range end. At the wide end the transform keeps its rule beyond 2.25 (the top crop stays at 120 and the bottom crop grows), so it is defined and continuous there too, but the layout tests are not run past 2.25.
 
-House_Safe_Range (aspect 1.53 to 2.0, i.e. roughly 16:10 to 2:1) is the window in which cropping touches neither the house sides (x 0.08–0.93) nor the bottom. Outside it (narrower than 1.53, which includes 4:3) the sides crop further into the house; this is accepted as a known limit, same spirit as game-session's D68, and is why game-session's supported-range criteria (24.13, 24.14) narrow from "4:3 to 2:1" to "1.53 to 2.0" here (Requirement 19.1).
+**Worked values** (the crop tests of Requirement 2, criterion 11, use the first four):
+
+| Window | Aspect | Scale | Top crop | Bottom crop | Gap above | Visible logical x |
+|---|---|---|---|---|---|---|
+| 1530 by 1000 | 1.53 | 0.9259 | 0 | 0 | 0 | 133.8 to 1786.2 |
+| 1800 by 800 | 2.25 | 0.9375 | 120 | 106.7 | 0 | 0 to 1920 |
+| 1400 by 1000 (below range) | 1.40 | 0.8473 | 0 | 0 | 85 px | 133.8 to 1786.2 |
+| 1920 by 800 (above range) | 2.40 | 1.0 | 120 | 160 | 0 | 0 to 1920 |
+| 1366 by 650 | 2.10 | 0.7115 | 120 | 46.4 | 0 | 0 to 1920 |
+| 1536 by 730 | 2.10 | 0.8 | 120 | 47.5 | 0 | 0 to 1920 |
+| 1920 by 945 | 2.03 | 1.0 | 120 | 15 | 0 | 0 to 1920 |
+| 1280 by 670 | 1.91 | 0.6667 | 75 | 0 | 0 | 0 to 1920 |
+| 1600 by 800 | 2.0 | 0.8333 | 120 | 0 | 0 | 0 to 1920 |
+
+Across the range the visible logical y runs from `cropTop` to `1080 - cropBottom`. The top is never below 120, so the sun at its highest and every ghost box (y 125 and below) stay whole. The lowest visible y is 973.3 at aspect 2.25, so the lamp's base is cropped there (Requirement 4, criterion 7).
+
+**How it is applied (replaces the first design's camera scroll).** Phaser keeps a fixed 1920 by 1080 game size with `Scale.NONE` (no Phaser centring or fitting, Requirement 2, criterion 7). A small function `canvasCss(transform)` returns the canvas element's CSS `left`, `top`, `width` and `height` in pixels (`offsetX`, `offsetY`, `1920 * scale`, `1080 * scale`), and a `resize` listener sets them on the canvas from `coverTransform(window.innerWidth, window.innerHeight)`. The canvas's parent has `overflow: hidden` and the Sky_Fill as its background colour, so the gap above the scene at aspect below 1.53 shows the sky and never a bar. `coverTransform` and `canvasCss` are the pure functions the layout tests use, so the test and the runtime share one source of truth. Rejected: Phaser `ENVELOP` plus a camera scroll (the first design) because it cannot cap the top crop or show the sky above; `RESIZE` because it would put the live canvas size into every drawing function (the reason of game-session D68).
+
+**Sky_Fill.** At load the scene samples the top-row colour of each Full_Layer with Phaser's texture `getPixel` (to be checked with Context7 at task time), and a pure `blendSky(colours, alphas)` mixes the three with the same opacities as the layers. The parent element's background colour is set from it each frame, so the sky above the scene matches the sky in the picture at every sun height.
+
+**House_Safe_Range** (aspect 1.53 to 2.25): the house (x 0.08 to 0.93, which is logical x 153.6 to 1785.6) is inside the visible x range 133.8 to 1786.2 at the narrow end and the whole width is visible at 16:9 and wider. Below 1.53 the house-fit scale keeps the same visible x range. This replaces game-session's supported window (4:3 to 2:1) and is why game-session's criteria 24.8, 24.13 and 24.14 change (Requirement 19.1).
 
 Crossfade: `fullLayerAlpha(timeOfDay, sunHeight)` and the matching front-layer alpha are driven by one smoothed sun height, not the raw `story.sunHeight`, so the picture never jumps on a sudden Weight credit:
 
@@ -123,13 +163,32 @@ Dawn glow swell (Requirement 3.7): a tween on the glow texture's scale from 1.0 
 
 ### Night life and the lamp
 
-Stars: a fixed set of 40 point sprites (pure positions, seeded so the test can check them), alpha from a twinkle function with ≤10% amplitude, each fading to 0 by sun height 0.9 (Requirement 2.8, 4.1). Fireflies and mist are driven by `Effects_Level` (Requirement 4.2, 4.3) — both are cut-first items per the kickoff's cut order, implemented but allowed to ship with the simplest particle emitter Phaser provides if time is short.
+Stars: a fixed set of 40 point sprites (pure positions, seeded so the test can check them), alpha from a twinkle function with ≤10% amplitude, each fading to 0 by sun height 0.9 (Requirement 2.8, 4.1). Stars are required (task 1.6). Fireflies and mist are driven by `Effects_Level` (Requirement 4.2, 4.3) and are the only cuttable part of the night life (task 1.13, optional): implemented, but allowed to ship with the simplest particle emitter Phaser provides, or cut, if time is short.
 
-Lamp: unchanged position math is replaced per the kickoff's explicit position (`x 1600`, bottom `y 650`, Requirement 4.6) to keep it clear of the sun's column (x 850–1070) and the breath Dock_Panel. `lampScale` (existing pure function in `storyMath.ts`) is reused unchanged — it is not a threshold or timer, it is drawing math, so moving its draw position does not touch Requirement 19.3's "no threshold/target/timer" guarantee. Flame flicker (≤8% brightness, Requirement 4.5) is a second, faster sine term added only to the glow's alpha, not to `lampScale` itself.
+Lamp (Requirement 4, criteria 4 to 7): the lamp stands on the courtyard to the right of the breath Dock_Panel, centred on **x 1640 with its bottom at y 1020**, **560 logical px high**, so 215 wide (`lamp.webp` is 359 by 935; 359 × 560 / 935 = 215). Its box is x 1532 to 1748, y 460 to 1020. The first design (x 1600, bottom 650) put it in the middle of the house and was replaced.
+
+- *Clear of the panel.* The breath Dock_Panel is at most 50vw wide and centred, so its right edge is at logical x `960 + 0.25 × visibleWidth`: 1373 at aspect 1.53 (visible width 1652.4) and 1440 at aspect 2.25 (1920). The lamp's left edge, 1532, is at least 92 px to the right of it at every size. The flame glow is capped at a radius of 140, so it spans x 1500 to 1780 and stays right of the panel.
+- *Crop check at 1.53.* The visible x range there is 133.8 to 1786.2. The lamp box (right edge 1748) and the glow (right edge 1780) fit with 6 px to spare, so the lamp does not need to move left. If a later change of the glow radius pushes it past 1786, the lamp moves left, never the panel. The test asserts this at aspect 1.53 and at the eight Fit_Sizes.
+- *Vertical crop.* The lowest visible y is 973.3 at aspect 2.25 and 1033.6 at 1366 by 650, so the lamp's base (y 960 to 1020) is partly cropped only at the widest windows, by at most 47 px. The test requires y 460 to 960 (the lamp body and flame) to be visible at every size.
+- *Drawing.* The lamp image keeps its size. The flame glow follows `lampScale` of `breath.progressFraction` (the existing pure function, reused unchanged: drawing math, not a threshold or timer), so it swells over the 4 s in-breath and fades over the 6 s out-breath (Requirement 4.4). Flicker (at most 8% of the glow's brightness, Requirement 4.5) is a second, faster sine term on the glow's alpha only, listed in the flash table (`flashBudget.ts`).
 
 ### Ghosts: placement, motion, reactions, captions
 
-Ghost centres move to `{ yakshi: {x: 330, y: 300}, odiyan: {x: 640, y: 260}, chathan: {x: 1450, y: 300} }` per the kickoff (Requirement 5.1); y stays as game-session's D73 chose it (above the Compact_Band). `GHOST_BOXES` are recomputed from these centres plus each image's own pixel size (not the old placeholder shape sizes) **plus the largest motion offset** of `ghostMotion.ts`, so the layout test's "does not intersect Compact_Band/Sun_Path" check (Requirement 5.3) is proven for the box the ghost can actually reach, not just its resting position.
+**Ghost size and boxes (Requirements 5.1, 5.3, 5.6).** The ghost images are large (up to 971 px high), so `GHOST_BOXES` are **not** built from the files' own pixel sizes. Each ghost is scaled to a fixed logical height, keeping its proportions, and is anchored at the bottom centre of its image. The centres' x are 330, 640 and 1450.
+
+| Ghost | File | Scaled to | Image x range | Bottom anchor y | Largest motion | Box (x0, y0, x1, y1) |
+|---|---|---|---|---|---|---|
+| Yakshi | 472 by 971 | 214 by 440 | 223 to 437 | 590 | sway dx ±18, dy ±6 | (205, 144, 455, 596) |
+| Odiyan | 573 by 957 | 258 by 430 | 511 to 769 | 590 | stomp dy −10 to 0; smoke puff up to 40 px to each side and 20 px below the feet | (471, 150, 809, 610) |
+| Chathan | 672 by 902 | 276 by 370 | 1312 to 1588 | 570 | darts dx ±40, dy ±40 | (1272, 160, 1628, 610) |
+
+(Widths are `fileWidth × height / fileHeight`, rounded up: 213.9, 257.5 and 275.7.)
+
+*Why these y values.* Every box must lie within y 125 to 645: the top crop is at most 120, so a box starting at 125 or lower is never cut, and the band's top edge in the logical scene is 648 at 16:9 and 632 at aspect 2.25 (`cropTop + 0.60 × visibleHeight` = 120 + 0.60 × 853.3), the smallest value in the range. The lowest box edge is 610, which clears 632 by 22. Chathan's anchor is 570 and not 590 because its darts reach 40 px below the anchor (590 + 40 = 630 would clear 632 by only 2). The other bands' tops are larger: 668 at 1366 by 650, 667.5 at 1536 by 730, 687 at 1920 by 945 and 678 at 1280 by 670.
+
+*Clear of the sun.* The Sun_Path is x 850 to 1070. Odiyan's box ends at x 809 (left of 840) and Chathan's starts at 1272 (right of 1080), so no box reaches the Sun_Path and the Captions have free room on both sides. Yakshi's box starts at x 205, inside the visible x range at aspect 1.53 (133.8). Chathan's box ends at 1628, inside 1786.2.
+
+The layout test checks these boxes at the eight Fit_Sizes and at aspects 1.53 and 2.25 against the Compact_Band, the Sun_Path and the visible area, so the check is proven for the box the ghost can actually reach, not just its resting position. `ghostMotion.ts` clamps each ghost's offset to the numbers in the table, and the Odiyan puff is drawn only inside its box.
 
 ```pascal
 // src/game/ghostMotion.ts (pure)
@@ -146,16 +205,38 @@ Flinch (Requirement 6.1, 6.2): the scene keeps a per-ghost `flinchUntilMs`; on a
 
 Ghost flee (Requirement 6.3, 6.7): on a `ghostFlee` Cue the scene starts a 1600ms tween (shrink to 0 scale, alpha to 0, slight upward drift — "dissolves into light") and shows that ghost's Caption. On the transition to `dawn`, any ghost still above presence 0 gets one `ghostFlee` Cue each (from `cues()`, Requirement 7.8/6.7); the **scene**, not the cue function, staggers their *visual* start by 700ms each (Requirement 6.7, 15.4) by queuing them — the cue function itself fires all qualifying `ghostFlee` Cues in the same call, in ghost order, so the pure function stays trivially testable, and only the stateful scene owns the 700ms stagger and the one-Caption-at-a-time queue (Requirement 6.6).
 
-Captions live in `texts.ts` (Requirement 6.4):
+Captions live in `texts.ts` (Requirement 6.4). Each ghost speaks about itself. The texts are the user's, verbatim:
 
 ```typescript
 export const GHOST_FLEE_CAPTIONS: Readonly<Record<GhostId, string>> = Object.freeze({
-  yakshi: 'Yakshi drifts off, unimpressed.',   // PENDING USER DECISION — see Needs the user
-  odiyan: 'Odiyan stomps away, grumbling.',     // PENDING USER DECISION
-  chathan: 'Chathan vanishes in a huff.',       // PENDING USER DECISION
+  yakshi: "Sunrise? My hair isn't ready!",     // 29 characters
+  odiyan: "Fine! I'll come back as a goat.",    // 31 characters
+  chathan: "You win. I hid your slippers.",     // 29 characters
 });
 ```
-Each is ≤24 characters is NOT met by the drafts above (they run 28–32 characters) — flagged as an open point for the user to pick final wording within the 24-character budget, or the budget is relaxed; see "Needs the user". The *mechanism* (one plaque, 48px text, 7:1 contrast, top Caption lane clear of the Sun_Path) is final regardless of final wording (Requirement 6.5).
+
+The limit is **36 characters on at most two lines** (the user's decision; the 24-character limit of the first draft was not in the user's brief, see decision A4).
+
+*Where the Caption is drawn (replaces the top Caption lanes).* The lanes at the top of the scene are removed: the ghosts' heads are there and wide windows crop the top. The Caption_Plaque appears where the ghost was, while the ghost shrinks away. `captionBox(ghost, transform)` is a pure function in `storyMath.ts`:
+
+```pascal
+FUNCTION captionBox(ghost, visibleRect, muteRectLogical) -> Box
+  plaque = 500 wide by 148 high      // 2 lines of 48 logical px at line height 1.2 plus 16 px padding; narrower when the text is short
+  centre = centre of GHOST_BOXES[ghost]      // where the ghost was
+  box = plaque centred on `centre`
+  box = clamp box inside visibleRect inset by 16 px      // inside the visible scene at the current window
+  box = push box out of x 840..1080 (the Sun_Path column)  // to the ghost's own side: left of 840 or right of 1080
+  box = push box out of muteRectLogical                    // the Mute_Button, top right
+  RETURN box
+```
+
+Resting results at 16:9: Yakshi's plaque x 80 to 580 (clamped to 150 to 650 at aspect 1.53), Odiyan's x 390 to 890 is pushed left to 340 to 840, and Chathan's x 1200 to 1700. Their y is the ghost box's centre ±74: Yakshi 296 to 444, Odiyan 306 to 454, Chathan 311 to 459, well above the band (632 at the narrowest). The layout test checks, at the eight Fit_Sizes and at aspects 1.53 and 2.25, that each plaque is inside the visible scene, outside x 840 to 1080, clear of the Mute_Button and above the Compact_Band. The Shadow test (Requirement 12.5) uses the same three boxes.
+
+*Size on screen.* The text is 48 logical px. The smallest scale among the Fit_Sizes is 0.6667 (1280 by 670), which gives 32.0 screen px, the game-session floor (criterion 3). The test asserts it.
+
+*During the routine as well as at dawn.* A `ghostFlee` Cue during the routine starts the same panic, shrink and dissolve and shows the same Caption plaque, so a ghost banished at rep 3 of Gaja vadivu speaks at once (Requirement 6.3). The queue shows one Caption at a time in the order Yakshi, Odiyan, Chathan (Requirement 6.6).
+
+*Reaction tasks.* Flinch (6.1, 6.2), panic and dissolve (6.3) and the Caption plaque during the routine (6.5) are built after the cue function and the texts exist, in slice 4 (task 4.10).
 
 ### The cue function
 
@@ -209,9 +290,11 @@ CLASS AudioEngine
   // any thrown error from context creation/resume is caught and logging is silent; engine stays in 'silent' mode (R8.6)
 ```
 
-Lifecycle hookup: `main.ts` wires `AudioEngine.onFirstGesture` to the same keyboard/pointer listeners `KeyboardInputSource`/the overlay already attach for the first interaction — a `once` listener on `pointerdown`/`keydown` at the document level, added once in `boot.ts` so the pure `SessionController`/`sessionMachine` stay untouched (no game logic changes). The Mute button and the `M` key (Requirement 8.3) are a new `UiAction = 'toggleMute'` the overlay sends; `toggleMute` does not go through `SessionMachine` (muting is presentation, not session state) — it is handled directly by a small `MuteController` in `src/game` that both calls `AudioEngine.setMuted` and updates the button's pressed state, independent of `RenderState`.
+Lifecycle hookup: `main.ts` wires `AudioEngine.onFirstGesture` to the same keyboard/pointer listeners `KeyboardInputSource`/the overlay already attach for the first interaction — a `once` listener on `pointerdown`/`keydown` at the document level, added once in `boot.ts` so the pure `SessionController`/`sessionMachine` stay untouched (no game logic changes). The Mute button is icon-only (a speaker drawn in CSS, with a slash when muted; no text, no emoji, no font dependency), a square of 1.9 em at the button label size, in the top right corner of the viewport (`top` and `right` 2vh), with the accessible names "Mute sound" while sound is on and "Unmute sound" while muted, both constants in `texts.ts`. It sits above every other layer and is checked against the Compact_Band, the Intro_Card_Region, the Sun_Path, the Ghost_Boxes and the three Caption_Plaque boxes (Requirement 14.7). The Mute button and the `M` key (Requirement 8.3) are a new `UiAction = 'toggleMute'` the overlay sends; `toggleMute` does not go through `SessionMachine` (muting is presentation, not session state) — it is handled directly by a small `MuteController` in `src/game` that both calls `AudioEngine.setMuted` and updates the button's pressed state, independent of `RenderState`.
 
 Limiter and Voice_Budget (Requirement 8.7, 8.8, 8.9): one `DynamicsCompressorNode` (threshold −12dB, ratio 12, fast attack/release) sits after the master gain, so peaks are always limited regardless of how many voices overlap. The Voice_Budget is a second, independent guard that *prevents piling on* rather than relying on the limiter to just squash it: `mix.ts` keeps a list of `{cueKind, startedAtMs, peakGain}` for currently-sounding voices (pruned by each voice's own known duration) and `canStart(newPeakGain)` returns false once the sum would exceed `VOICE_BUDGET = 1.0`; additionally, a repeat of a Cue kind already sounding is dropped outright (e.g., a burst of `rep` Cues within one bell's decay never stacks). This is the required property test: for any sequence of Cues fed at any times, the sum of concurrently-scheduled peak gains never exceeds `VOICE_BUDGET`.
+
+Calm phases (Requirement 9.7). The yoga and breath phases stay calm: a ghost may flinch there, which makes no sound of its own, and a ghost that flees there gets the soft whoosh without the wobble. `voices.ts` exposes `voiceFor(cue, phase)`: for `ghostFlee` it returns the whoosh plus the wobble layer when `phase` is `kalari`, and the whoosh alone for `yoga`, `breath` and `dawn`; every other cue's voice is the same in every phase except for the gain of the next paragraph. A ghost that flees when the screen becomes dawn is in the `dawn` phase, so it gets the soft whoosh too. The cue function is unchanged: it still returns one `ghostFlee` Cue, and the engine picks the voice from the phase it already receives in `onCue(cue, phase)`.
 
 Phase gain (Requirement 9.3): `PHASE_GAIN: Record<'kalari'|'yoga'|'breath', number> = {kalari: 1.0, yoga: 0.6, breath: 0.45}`, multiplied into every cue voice's gain and into the ambience crossfade, read from `story.phase` already in `RenderState`.
 
@@ -223,7 +306,7 @@ Sound content (Requirement 9.2) — each a pure `VoiceSpec` (oscillator type, fr
 | `heldSecond` | ~60ms triangle tick; frequency rises with held whole-seconds (`baseHz * 1.02^heldSeconds`, capped). |
 | `sideChange` | Two quick (~70ms) tones, a fifth apart, soft sine. |
 | `moveComplete` | ~500ms bell: sine + a quiet higher partial, slow decay. |
-| `ghostFlee` | ~700ms filtered-noise whoosh (lowpass sweep) with a short pitch-wobble sine layered in for the "comic wobble". |
+| `ghostFlee` | ~700ms filtered-noise whoosh (lowpass sweep). **Kalari phase only:** a short pitch-wobble sine layered in for the "comic wobble". In the yoga, breath and dawn phases the voice is the same soft whoosh with no wobble layer (Requirement 9.7). |
 | `breathIn` / `breathOut` | ~1.5s soft sine ramp up / down in both pitch and gain. |
 | `dawn` | ~2s three-note rising chord, sine, soft attack. |
 | ambience (night) | Filtered noise (crickets: bandpass-swept short bursts), a very low sine drone, slow lowpass-filtered noise (wind). |
@@ -276,11 +359,11 @@ scene.applyRenderState(render, shadow)
 
 This keeps `RenderState` itself (and `toRenderState`) untouched — `src/session` still produces exactly the object game-session's tests check — while giving the scene what it needs. `shadowFromPoseFrame` is a small pure function in `src/game/shadowLayout.ts` reading 13 of the 33 `PoseFrame.image` landmarks (same ones `measure.ts` already names: shoulders, elbows, wrists, hips, knees, ankles, plus a synthesised head point above the shoulder midpoint) and mirroring x, with `tracking: 'ok' | 'lost'` set from "no frame in 600ms" or "mean visibility of those 13 < 0.5" (Requirement 12.1, 12.6).
 
-`shadowGapRect(vm, viewportW, viewportH)` (pure, Requirement 12.4) computes the Shadow_Gap from the same view-model + `hudLayout.ts` numbers the overflow estimate uses: the gap is `rightPanelRect.x0 - leftPanelRect.x1` of the actual (text-fitted) panels, not the maximum 64%/34% allowance, so the shadow genuinely never overlaps either panel even when a panel is narrower than its cap. If that gap width is <15% of the viewport width, `shadowFits` returns false and the scene draws nothing (Requirement 12.2, 12.3). The box the shadow occupies is additionally checked against the Sun_Path, Ghost_Boxes, Mute_Button rect and the Caption lane (Requirement 12.5) — all pure rectangle-intersection checks reusing `storyMath.ts`'s `Box` type.
+`shadowGapRect(vm, viewportW, viewportH)` (pure, Requirement 12.4) computes the Shadow_Gap from the same view-model + `hudLayout.ts` numbers the overflow estimate uses: the gap is `rightPanelRect.x0 - leftPanelRect.x1` of the actual (text-fitted) panels, not the maximum 64%/34% allowance, so the shadow genuinely never overlaps either panel even when a panel is narrower than its cap. If that gap width is <15% of the viewport width, `shadowFits` returns false and the scene draws nothing (Requirement 12.2, 12.3). The box the shadow occupies is additionally checked against the Sun_Path, Ghost_Boxes, Mute_Button rect and the three Caption_Plaque boxes (Requirement 12.5) — all pure rectangle-intersection checks reusing `storyMath.ts`'s `Box` type.
 
 ### Title, overlay style and Dock_Panel
 
-Title (Requirement 13): night scene, ghosts drifting (their normal motion, undocked from the "no ghost covers the Sun_Path" rule since there is no Sun_Path progress to protect pre-session — Requirement 13.6 explicitly exempts the title Dock_Panel from Requirement 5.3's box-intersection rule), `TITLE_HEADLINE` ("Pulari"), a new constant `TITLE_MALAYALAM = '\u0D2A\u0D41\u0D32\u0D30\u0D3F'` (പുലരി), a new `TITLE_HOOK` sentence (see "Needs the user"), and `BEGIN_LABEL`, all inside a Dock_Panel.
+Title (Requirement 13): night scene, ghosts drifting (their normal motion, undocked from the "no ghost covers the Sun_Path" rule since there is no Sun_Path progress to protect pre-session — Requirement 13.6 explicitly exempts the title Dock_Panel from Requirement 5.3's box-intersection rule), `TITLE_HEADLINE` ("Pulari"), a new constant `TITLE_MALAYALAM = '\u0D2A\u0D41\u0D32\u0D30\u0D3F'` (പുലരി), a new `TITLE_HOOK = 'Move with the morning. Send the ghosts home.'` (the user's text, verbatim), and `BEGIN_LABEL`, all inside a Dock_Panel.
 
 Overlay style (Requirement 14.1, 14.2): `src/ui/theme.ts` gains carved-wood gradient tokens (dark brown base, a 1–2px lamp-gold border, a subtle inset shadow for "carved" relief) layered via CSS (`background: linear-gradient(...)`, `border`, `box-shadow`) on the existing opaque `panelBg`-class rectangles — no image is used, and because the panel stays opaque (not semi-transparent), the existing contrast-ratio test keeps working against the *panel's own* lightest gradient stop rather than needing to sample the canvas behind it, which keeps Requirement 14.2 a pure, DOM-free unit test exactly like today's `theme.test.ts`.
 
@@ -291,9 +374,9 @@ CONSTANT DOCK_PANEL_TITLE  = { maxWidthVw: 60, maxHeightVh: 62 }
 CONSTANT DOCK_PANEL_BREATH_DAWN = { maxWidthVw: 50, maxHeightVh: 53 }
 CONSTANT DOCK_INSET_BOTTOM_VH = 2
 ```
-positioned bottom-centred (`left: 50%; transform: translateX(-50%); bottom: 2vh`), sized by content exactly like the existing centred card (`width: fit-content`, capped by the max). `planRegions`/`regionsOf`/`partsOf` in `hudLayout.ts` get a `'dock'` region that reuses the `'card'` region's part list (headline, lines, hud, countdown, hint, buttons) — the screens themselves (title/breath/dawn) don't change what they show, only where. The overflow estimate (`tests/layout/overflow.test.ts`) adds the three Dock_Panel cases at the four fit sizes using the existing `estimateBlockHeight` function unchanged (Requirement 14.5).
+positioned bottom-centred (`left: 50%; transform: translateX(-50%); bottom: 2vh`), sized by content exactly like the existing centred card (`width: fit-content`, capped by the max). `planRegions`/`regionsOf`/`partsOf` in `hudLayout.ts` get a `'dock'` region that reuses the `'card'` region's part list (headline, lines, hud, countdown, hint, buttons) — the screens themselves (title/breath/dawn) don't change what they show, only where. The overflow estimate (`tests/layout/overflow.test.ts`) adds the three Dock_Panel cases at the eight Fit_Sizes using the existing `estimateBlockHeight` function unchanged (Requirement 14.5). The Dock_Panel stands on the user's decision that the title, breath and dawn screens are all docked.
 
-Dock_Panel vs. the sun (Requirement 14.6): the breath and dawn Dock_Panels are checked against the sun disc at sun height 0.84 — the lowest sun height at which Breath can start, since Breath is reached only after crediting ≥22 of 26 Weight (every routine item except Breath's own 4), so `sunProgress ≥ 22/26 ≈ 0.846`. At that height `sunY(0.846) ≈ 300`, disc spans y 190–410, comfortably above the Dock_Panel's top edge (`62% down the 1080-tall logical scene at the smallest viewport`, i.e. well below y 410) at every tested size — verified by the layout test, not asserted by inspection alone.
+Dock_Panel vs. the sun (Requirement 14.6): the breath and dawn Dock_Panels are checked against the sun disc at sun height 0.84, the lowest sun height at which Breath can start, since Breath is reached only after crediting ≥22 of 26 Weight (every routine item except Breath's own 4), so `sunProgress ≥ 22/26 ≈ 0.846`. At that height `sunY(0.846) ≈ 299`, so the disc spans y 189 to 409. The breath and dawn panels are at most 53vh tall and 2vh above the bottom, so their top edge is at or below 45% of the viewport height: logical y 486 at 16:9 and `120 + 0.45 × 853.3 = 504` at aspect 2.25. The disc's lowest point (409) is above both, and the layout test checks it at every size.
 
 Other screens (notice, mode choice, camera setup, framing, calibrating) keep layout `'card'` and the existing centred-card geometry (Requirement 14.8), just repainted with the carved-wood tokens.
 
@@ -302,6 +385,8 @@ Other screens (notice, mode choice, camera setup, framing, calibrating) keep lay
 Full sunrise layers, the swollen sun glow (already specified under "The sun"), birds (a small particle-style sprite set capped per `Effects_Level`, Requirement 15.3), and the dawn Dock_Panel with the unchanged game-session streak/continue texts (Requirement 15.2). Ghost Captions for any ghost that hadn't fled play 700ms apart (Requirement 15.4), reusing the same queue the scene already built for mid-session flees (Requirement 6.6).
 
 ### Motion safety and the effects governor
+
+**Built first.** This module (the Effects_Level type, the particle caps table, the governor, the flash table and the reduced-motion read) is built in slice 1 (tasks 1.9 to 1.11), before any effect that uses it. Stars, ghost motion, the lamp flicker, fireflies, mist, flinches, captions and birds each take their level and their cap from it as they are built, so none has to be reworked later.
 
 ```pascal
 // src/game/effectsGovernor.ts (pure)
@@ -321,6 +406,32 @@ FUNCTION nextEffectsLevel(
 Particle caps table (Requirement 17.1): `{full: 120, reduced: 50, minimal: 0, still: 0}`, strictly decreasing, read by the firefly/mist/bird emitters to cap their `maxParticles` config.
 
 Flash-rate rule (Requirement 16.3, 16.4): every effect whose brightness/alpha change exceeds 10% within one update (flinches, the lamp flicker, star twinkle, caption appearance) is enumerated in one small table (`src/game/flashBudget.ts`, pure) with its own natural rate; a unit test asserts each rate is ≤3/s, and a combined test feeds the full Cue vocabulary through `cues()` at the fastest rate the session machine can actually produce (bounded by `rep.minDurationMs`=400ms and `hold` progress ticks) and asserts no 1-second sliding window ever contains more than 3 qualifying flashes system-wide — this is the test that gives Requirement 16.4 its teeth beyond the per-effect table.
+
+### Hook and README
+
+`.kiro/hooks/review-texts.json` follows the shape of the existing `.kiro/hooks/log-spec-task.json`: `{ "version": "v1", "hooks": [ { "name", "trigger", "matcher", "action": { "type": "agent", "prompt" } } ] }`. The existing file proves the shape and the trigger `PostTaskExec`; it does not prove `PostFileSave`. The hook tooling of this Kiro version lists `PostFileSave` among its triggers, and its `matcher` is a regular expression tested against the file path. The matcher is `(^|[\\/])src[\\/]session[\\/]texts\.ts$`, which matches `src/session/texts.ts` with either slash style and no other file (for example not `texts.test.ts`). The hook task adds the file, saves `texts.ts` once, and confirms that the hook fires (Requirement 18.4). If `PostFileSave` is not accepted, the task uses the trigger name that the hook tooling and the existing hook files accept (for example `fileEdited`), records the name that worked in the task's notes, and updates Requirement 18.2's trigger in the spec before the hook is committed. The file is written with the file tools (UTF-8, no byte order mark). The README section "Art and sound sources" carries the wording of Requirement 18.1.
+
+### Readability pass and screenshots
+
+Three viewport sizes are checked: 1366 by 768, 1366 by 650 (a 1366 by 768 screen with Chrome's bars) and 1920 by 1080. Six states each: the title, an Intro_Card, a playing step, a hinted step, the breath screen and the dawn screen, so 18 images. The states need a dev-only page, `src/dev/shots.html` and its script, behind `import.meta.env.DEV`; `tests/build/no-dev-code.test.ts` proves it is absent from `dist` (Requirement 20.4). The screenshots are taken with the installed headless Chrome or Edge from the command line (`--headless --screenshot=<file> --window-size=<w>,<h>` against the dev server URL), with no new dependency and no script package (Requirement 20.5). If neither browser is found, the task reports that and lists the 18 states for the author to capture by hand (Requirement 20.3).
+
+**Where the screenshots go (decision A16): `.vitest/shots/`, which is git-ignored, so they are never committed.** Reasons: 18 full-size images of an art-heavy scene run to tens of megabytes, the repository is public and cloned by judges, `.vitest/` is already ignored (rule 9 of the workflow), and the README does not need them. If the user designates a docs folder later, a handful of small, compressed images can go to `docs/screenshots/`; the task does not create it. `.playwright-mcp/` and the images are never staged.
+
+The same pass is the named final check for four criteria without a test task: 1.7 (the night colour while loading, seen with the network throttled), 2.7 (the bottom of the house at the bottom edge of the window, no bar, at 1366 by 650 and 1920 by 1080), 16.5 (no red, no shake and no negative text on a missed rep, a hint and the skip offer) and 20.1.
+
+### Changes to game-session
+
+This spec owns these changes. The game-session files already name it as the owner for the first three rows and for the sun and ghost note (edited with this revision); the Requirement 24.6 text changes when task 4.3 builds the Dock_Panel:
+
+| Item | Old | New |
+|---|---|---|
+| Requirement 24.11 and the Compact_Band | top edge 0.61, band 0.37 of the height | top edge 0.60, band 0.38 (the user's overflow run: the offer with a hint was 243 of 241 at 1366 by 650 and failed at 1280 by 670 by about 2 px; at 0.60 the available height is 247 and 255 px) |
+| Requirement 24.15, 24.13, 24.22 and the Overflow check | four fit sizes | eight Fit_Sizes (the four added: 1366 by 650, 1536 by 730, 1920 by 945, 1280 by 670) |
+| Requirement 24.8, 24.14 and D68 | ENVELOP, centred, 4:3 to 2:1 | bottom-anchored `coverTransform`, top crop at most 120, range 1.53 to 2.25, house-fit below 1.53 |
+| The sun and the ghosts | lowest sun centre 525, Sun_Path to y 635, ghost centres (420, 960, 1500) | lowest centre 680, Sun_Path to y 562, scaled ghosts with the boxes of the Ghosts section |
+| Requirement 24.6 | centred card for title, breath, dawn | Dock_Panel |
+
+The type sizes, the 64% and 34% limits, the Intro_Card_Region, the glyph widths and the contrast limit do not change (Requirement 19.2), and the changed tests are `hud-region.test.ts`, `overflow.test.ts`, `hudLayout.test.ts` and `storyMath.test.ts` (Requirement 19.1).
 
 ### Performance
 
@@ -412,13 +523,15 @@ These three are the only property tests this spec adds (Property 1 and 2 require
 
 ## Testing Strategy
 
-**Unit tests** cover: `artUrl`, `pickRenderer` fallback, `coverTransform`/`sunY`/`SUN_PATH_BOX`/`GHOST_BOXES` geometry at the House_Safe_Range sizes (table test extending game-session's `hud-region.test.ts` pattern), the crossfade/smoothing functions, `cues()` for every Cue kind (example per transition, Requirements 7.3–7.9), `ghostOffset` clamping, `effectsGovernor` state transitions, `shadowLayout` fit/overlap checks, the Figure test described above (table over all nine moves and both sides), the calibration figure's angle checks, the overflow-estimate additions for the Dock_Panels and the Figure_Reserve/calibration-figure blocks, the carved-wood contrast check (extends `theme.test.ts`), the Caption text rules (extends game-session's text-rule test), the `AudioEngine`/`voices.ts`/`mix.ts` behaviour with an injected fake `AudioContextLike` (mirroring `dev/recorder/cues.ts`'s existing pattern), the Mute button/`M` key wiring, the hook file's JSON/BOM validity, and the hygiene/boundary/CSP/build tests extended to the new files and `public/art/`.
+**Unit tests** cover: `artUrl`, `pickRenderer` fallback, `coverTransform`/`canvasCss`/`sunY`/`SUN_PATH_BOX`/`GHOST_BOXES`/`captionBox`/the lamp box geometry at the eight Fit_Sizes and at aspects 1.53 and 2.25 (table test extending game-session's `hud-region.test.ts` pattern), the exact crop values at 1.53, 2.25 and one value outside each end (1.40 and 2.40), `voiceFor(cue, phase)` for the calm phases, the crossfade/smoothing functions, `cues()` for every Cue kind (example per transition, Requirements 7.3–7.9), `ghostOffset` clamping, `effectsGovernor` state transitions, `shadowLayout` fit/overlap checks, the Figure test described above (table over all nine moves and both sides), the calibration figure's angle checks, the overflow-estimate additions for the Dock_Panels and the Figure_Reserve/calibration-figure blocks, the carved-wood contrast check (extends `theme.test.ts`), the Caption text rules (extends game-session's text-rule test), the `AudioEngine`/`voices.ts`/`mix.ts` behaviour with an injected fake `AudioContextLike` (mirroring `dev/recorder/cues.ts`'s existing pattern), the Mute button/`M` key wiring, the hook file's JSON/BOM validity, and the hygiene/boundary/CSP/build tests extended to the new files and `public/art/`.
 
 **Property tests**: the three listed above, each with ≥100 iterations (fast-check, already a pinned dependency), tagged `Feature: haunted-ui-and-audio, Property N: <text>`.
 
 **Build test**: extends `tests/build/no-dev-code.test.ts` to assert the ten `art/*.webp` files exist in the temporary build output with the same byte length as `public/art/`, and that no built file contains a non-relative reference to them (Requirement 1.3); extends the CSP test to assert the policy string is unchanged (Requirement 1.4).
 
-**Manual checks**: the title/breath/dawn scene look, the Figure's slow animation and mirroring, the calibration figure placement, the Shadow in a live camera session, Requirement 16.5 (no attack/blame visuals), and the 1366×768/1920×1080 readability pass with screenshots (Requirement 20).
+**Manual checks**: the title/breath/dawn scene look, the Figure's slow animation and mirroring, the calibration figure placement, the Shadow in a live camera session, Requirement 16.5 (no attack/blame visuals), and the readability pass with screenshots at 1366×768, 1366×650 and 1920×1080 (Requirement 20). The requirements document's "Coverage of criteria that have no test task of their own" table names the test or final check for 1.7, 2.7, 16.5, 19.2, 19.3, 20.4, 21.1, 21.2 and 21.6.
+
+**Required and optional tests.** These tests are not optional: Requirement 1.3 and 1.4 (build, CSP), 2.6, 3.3 and 5.3 (geometry), 10.4, 10.5 and 11.2 (figures against the detector's thresholds), 14.2 (contrast), 14.5 (panel fit), 16.3 and 16.4 (flash limit), and the two properties 6.8 and 7.2. If one figure cannot meet the thresholds after a fair try, that move is drawn without a figure, named in the test's explicit "no figure" list, and no threshold changes (Requirement 10.12).
 
 ## Dependency and Package Changes
 
@@ -430,20 +543,35 @@ Analyze Requirements was done by hand against this design and the steering files
 
 | # | Req | Finding | Decision | Rule |
 |---|---|---|---|---|
-| A1 | 2.5, 19.1 | Phaser 3.90 has no built-in bottom-anchored ENVELOP-equivalent scale mode. | Keep `Scale.ENVELOP` for the canvas-fit math, and bottom-anchor by shifting the scene's own camera scroll by the leftover vertical crop, computed by a new pure `coverTransform`. Simpler than reimplementing RESIZE-based layout (same reasoning as game-session's D68). | R6 |
+| A1 | 2.5, 19.1 | Phaser 3.90 has no built-in bottom-anchored ENVELOP-equivalent scale mode. | **Reworked after the user's window measurements.** The first answer (keep `Scale.ENVELOP` and shift a camera) cannot cap the top crop or fill space above the scene. Use `Scale.NONE` with a fixed 1920 by 1080 canvas, and position the canvas element by CSS from the pure `coverTransform` and `canvasCss`: bottom-anchored, top crop at most 120 logical px, the rest from the bottom, and below aspect 1.53 the house-fit scale with a Sky_Fill above. RESIZE stays rejected (same reasoning as game-session's D68). See "Scene layers and the cover transform". | R6 |
 | A2 | 1.5 | The kickoff worried the CSP's `connect-src` might need widening for art loads. | Phaser's default image loader uses `Image`/`HTMLImageElement`, governed by `img-src` (unrestricted in this project), not `connect-src`. No CSP change needed; confirmed via Context7 against the pinned Phaser 3.90.0 changelog entries for `loader.imageLoadType`. | R6 |
-| A3 | 2.6, 19.1 | Narrowing the supported aspect range from game-session's "4:3 to 2:1" was requested by the kickoff's own "never crop the house" goal, but needed an exact number. | House_Safe_Range = 1.53 to 2.0, computed from the house's x 0.08–0.93 span against a 1920-wide canvas cropped symmetrically; below 1.53 (including 4:3) the house sides crop further, accepted as a known limit and written into Requirement 19.1 as the one game-session range this spec narrows. | R6, R8 |
-| A4 | 6.4 | The kickoff's own example Caption lines run longer than its own "≤24 characters" instruction once drafted in full sentences. | Keep the 24-character budget in the requirement (it drives the plaque's small lane) and mark the three example lines PENDING USER DECISION rather than silently relaxing the limit or silently rewording the user's examples. | R8 (never shrink a stated budget without asking) |
-| A5 | 12.1 | The kickoff flagged that player joints aren't in `RenderState` today and asked for a design decision. | `SessionController` attaches `shadow` to the object it hands the *scene* only, widening `SceneTarget.applyRenderState`'s signature; `toRenderState` and `RenderState` itself (what `src/ui` and game-session's tests use) are untouched. This is the "separate read-only channel" option from the kickoff's own list, chosen because it needs zero change to `src/session` or to any game-session test. | R6, R7 |
-| A6 | 14.4 | The kickoff's own prose gives one approximate Dock_Panel size ("at most 50vw wide, at most 53vh tall") but the title screen carries more text (headline + Malayalam word + hook + REST_WELL variant) than breath/dawn. | Give the title Dock_Panel a larger budget (60vw, 62vh) than breath/dawn (50vw, 53vh), proven by the overflow estimate at all four fit sizes rather than reusing one number for all three screens, which the estimate showed would be tight for the title's `REST_WELL` case. | R8 |
+| A3 | 2.6, 19.1 | Narrowing the supported aspect range from game-session's "4:3 to 2:1" was requested by the kickoff's own "never crop the house" goal, but needed an exact number. | **Reworked.** The user rejected the proposed 1.53 to 2.0 because real windows are wider than 2:1 (1366 by 650 is 2.10, 1920 by 945 is 2.03). House_Safe_Range = **1.53 to 2.25**. The narrow end 1.53 comes from the house's x 0.08 to 0.93 span against a 1920-wide canvas cropped symmetrically (the half-width the house needs is 1785.6 − 960 = 825.6, so the visible width must be at least 1651.2, aspect 1.529). Below 1.53 the house is shown whole at the house-fit scale with a Sky_Fill above, not cropped. The wide end 2.25 keeps the 120 px top crop cap and puts the rest on the bottom (106.7 px at 2.25). Written into Requirement 19.1 as game-session's range change. | R6, R8 |
+| A4 | 6.4 | **Corrected.** The first analysis kept a 24-character limit for the Captions, but that limit was not in the user's brief. | The user decided: each ghost speaks about itself, up to **36 characters on at most two lines**, with the three texts verbatim (Requirement 6.4). The Captions are drawn where the ghost was and the top Caption lanes are removed (Requirement 6.5). | R7 (the user's answer stands) |
+| A5 | 12.1 | The kickoff flagged that player joints aren't in `RenderState` today and asked for a design decision. | **Settled by the user: a separate argument.** `SessionController` passes `shadow` to the scene as its own argument of `applyRenderState(state, shadow)`; `RenderState` gets no field (the requirements' glossary and 12.1 said "a field", and are fixed to match this). `toRenderState` and `RenderState` (what `src/ui` and game-session's tests use) are untouched, so no change to `src/session` or to any game-session test is needed. | R6, R7 |
+| A6 | 14.4 | The kickoff's own prose gives one approximate Dock_Panel size ("at most 50vw wide, at most 53vh tall") but the title screen carries more text (headline + Malayalam word + hook + REST_WELL variant) than breath/dawn. | Give the title Dock_Panel a larger budget (60vw, 62vh) than breath/dawn (50vw, 53vh), proven by the overflow estimate at all eight Fit_Sizes rather than reusing one number for all three screens, which the estimate showed would be tight for the title's `REST_WELL` case. | R8 |
 | A7 | 9.2 | "Cues: ... breath in and out" was listed without saying whether they are one cue or two, or how they'd be detected without a new timer. | Two Cues (`breathIn`, `breathOut`), derived purely from `breath.progressFraction` already in `RenderState` against the existing, unchanged `BREATH_IN_MS`/`BREATH_CYCLE_MS` constants — no new timer, satisfying "don't change timers" (Requirement 19.3). | R6, R7 |
 | A8 | 10.3 | "small in the compact HUD, if it fits" is explicitly conditional in the kickoff. | Treated as the first item on the kickoff's own cut list; implemented behind the same fit-check pattern as the Shadow (reuse `shadowLayout`-style box checks against the Right_Panel), so it degrades to "not drawn" rather than overflowing, with no new criterion forcing it to always appear. | R7 |
 | A9 | 17.2 | "automatically if the frame rate stays under 30 for 3 seconds" doesn't say whether the level can recover. | Never step back up automatically (a `full` reload is the only way back to `full`), matching how most game engines treat degrade-on-load; stated explicitly as Requirement 17.3 rather than left implicit. | R6 |
 
-**Needs the user** (new player-visible text, or a decision affecting the supported-range narrowing; each has a recommended default so work is not blocked):
+Further decisions made when the user's answers were applied:
 
-1. **Three ghost-flee Caption lines** (Requirement 6.4) — drafted above, each currently 28–32 characters against the stated ≤24 budget. *Recommended default: keep the budget at 24 and shorten the drafts to, e.g., "Yakshi drifts off." (18), "Odiyan stomps off." (18), "Chathan blinks out." (19).* PENDING USER DECISION.
-2. **The title hook line** (Requirement 13.3) — no draft exists yet; needs one sentence, system-font-safe, following `culture.md`/`safety.md`. *Recommended default: "A haunted house, a morning routine, and a little light."* PENDING USER DECISION.
-3. **The two Mute button labels** (unmuted/muted state text or icon-only) — not specified by the kickoff beyond "a Mute button". *Recommended default: icon-only button (🔈/🔇-style, drawn in CSS, not emoji, to avoid a font dependency) with an `aria-label` of "Mute sound"/"Unmute sound".* PENDING USER DECISION.
-4. **The narrowed supported aspect range** (1.53–2.0 vs. game-session's 4:3–2:1, Analysis decision A3) — a product/scope choice, not purely technical. *Recommended default: accept the narrowing; 4:3 is uncommon for this kind of full-bleed background game and the alternative (inset/letterboxed art) was rejected by the kickoff's own "cover the window" instruction.* PENDING USER DECISION.
-5. **Dock_Panel for Breath and Dawn only, vs. also Title** (game-session's own open point, left undecided there) — this spec resolves it by giving *all three* (title, breath, dawn) a Dock_Panel, which is a superset of what game-session left open. *Recommended default: accept — it is simpler to give one consistent treatment to the three non-Move, non-card-style screens than to special-case Title differently.* PENDING USER DECISION (confirms the choice already reflected in Requirement 14.4).
+| # | Req | Finding | Decision | Rule |
+|---|---|---|---|---|
+| A10 | 5.1, 5.6 | The ghost files are up to 971 px high; boxes built from them would not fit the scene. | Scale each ghost to a fixed logical height (Yakshi 440, Odiyan 430, Chathan 370) and anchor at the bottom; the boxes are in "Ghost size and boxes". | R7 |
+| A11 | 5.6 | At aspect 2.25 the band's top edge is at logical y 632, not 648. | Every box ends at y 610 or higher, and Chathan's anchor is 570, so its darts (40 px) stay clear. | R8 |
+| A12 | 4.6, 4.7 | The lamp's base reaches y 1020, which is below the last visible row (973.3) at aspect 2.25. | Accept a crop of the lowest 47 px of the base at the widest windows; the test requires y 460 to 960 visible. | R8 |
+| A13 | 9.7 | The calm phases were not covered by the sound content. | `voiceFor(cue, phase)`: the comic wobble only in the Kalari phase; the soft whoosh elsewhere, including dawn. | R7 |
+| A14 | 18.2, 18.4 | `PostFileSave` is listed by the hook tooling but the only existing hook file uses `PostTaskExec`. | The hook task adds the file, saves `texts.ts` once, confirms it fires, and falls back to the trigger the tooling accepts. | R4 |
+| A15 | 6.1, 6.2, 6.3, 6.5, 4.4, 4.5, 5.4, 5.5, 6.9, 15.2 | These criteria had no task. | Tasks 1.15, 1.6, 4.10, 4.7 and the tests named in tasks.md. | R1 |
+| A16 | 20.2 | Where do 18 screenshots go? | `.vitest/shots/` (git-ignored); see "Readability pass and screenshots". | R7 |
+| A17 | 2.9 to 2.11 | A below-range window (aspect under 1.53) needs a defined transform. | House-fit scale, bottom-anchored, Sky_Fill above, no bars; continuous at 1.53. | R8 |
+
+## User decisions
+
+The user answered every open item. Nothing is pending.
+
+1. **Ghost-flee Captions.** Each ghost speaks about itself, up to 36 characters on at most two lines. The 24-character limit was not in the user's brief (decision A4 corrected). Texts verbatim, in `texts.ts`: Yakshi "Sunrise? My hair isn't ready!", Odiyan "Fine! I'll come back as a goat.", Chathan "You win. I hid your slippers." Drawn where the ghost was, as it shrinks away, clamped inside the visible scene and clear of the Sun_Path (left of logical x 840 or right of x 1080). The top Caption lanes are removed.
+2. **Title hook.** "Move with the morning. Send the ghosts home."
+3. **Mute button.** Icon-only, in the top right corner, accessible names "Mute sound" and "Unmute sound"; clear of the Captions (added to the layout test).
+4. **Supported window range.** The 1.53 to 2.0 proposal is not accepted. The range is 1.53 to 2.25 (A3).
+5. **Docked title, breath and dawn panels.** Yes (Requirement 14.4).
