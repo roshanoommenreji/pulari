@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BODY_SIZE,
-  HEADLINE_SIZE,
-  MIN_BODY_AT_REFERENCE_PX,
-  MIN_CONTRAST_RATIO,
-  MIN_HEADLINE_AT_REFERENCE_PX,
-  MIN_TEXT_PX,
-  REFERENCE_VIEWPORT_HEIGHT_PX,
-  TEXT_PAIRS,
-  clampCss,
-  contrastRatio,
-  sizeAtViewportHeight,
-} from './theme';
+import { MIN_TEXT_PX, TYPE_SCALE, typePx } from './hudLayout';
+import { MIN_CONTRAST_RATIO, TEXT_PAIRS, contrastRatio } from './theme';
 
 describe('theme contrast (R24.4)', () => {
   it('matches the known WCAG extremes', () => {
@@ -24,28 +13,18 @@ describe('theme contrast (R24.4)', () => {
   });
 });
 
-describe('theme sizes (R24.1 to R24.3)', () => {
-  it('headline is at least 64 px at a 1080 px viewport height', () => {
-    expect(sizeAtViewportHeight(HEADLINE_SIZE, REFERENCE_VIEWPORT_HEIGHT_PX)).toBeGreaterThanOrEqual(
-      MIN_HEADLINE_AT_REFERENCE_PX,
-    );
+describe('theme sizes (R24.1 to R24.3, R24.10), values now in hudLayout', () => {
+  it('headline, body and count have the new sizes at 1080 px', () => {
+    expect(typePx('headline', 1080)).toBeCloseTo(97.2, 5);
+    expect(typePx('body', 1080)).toBe(54);
+    expect(typePx('count', 1080)).toBeCloseTo(129.6, 5);
   });
 
-  it('body text is at least 32 px at a 1080 px viewport height', () => {
-    expect(sizeAtViewportHeight(BODY_SIZE, REFERENCE_VIEWPORT_HEIGHT_PX)).toBeGreaterThanOrEqual(
-      MIN_BODY_AT_REFERENCE_PX,
-    );
-  });
-
-  it('no text is under 22 px at any viewport height', () => {
-    for (const h of [0, 100, 300, 480, 720, 1080, 1440, 2160, 4000]) {
-      expect(sizeAtViewportHeight(HEADLINE_SIZE, h)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
-      expect(sizeAtViewportHeight(BODY_SIZE, h)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+  it('no role is under 32 px at any viewport height', () => {
+    for (const h of [0, 100, 300, 480, 720, 768, 1080, 1440, 2160, 4000]) {
+      for (const role of Object.keys(TYPE_SCALE) as Array<keyof typeof TYPE_SCALE>) {
+        expect(typePx(role, h)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+      }
     }
-  });
-
-  it('writes the exact clamp() values from the requirement', () => {
-    expect(clampCss(HEADLINE_SIZE)).toBe('clamp(40px, 6vh, 96px)');
-    expect(clampCss(BODY_SIZE)).toBe('clamp(22px, 3.2vh, 48px)');
   });
 });

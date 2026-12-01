@@ -8,9 +8,39 @@ describe('overlayCss', () => {
   const css = overlayCss();
 
   it('uses the required clamp() sizes and the system font stack', () => {
-    expect(css).toContain('clamp(40px, 6vh, 96px)');
-    expect(css).toContain('clamp(22px, 3.2vh, 48px)');
+    expect(css).toContain('clamp(56px, 9vh, 140px)');
+    expect(css).toContain('clamp(44px, 7vh, 110px)');
+    expect(css).toContain('clamp(32px, 5vh, 72px)');
+    expect(css).toContain('clamp(32px, 3.5vh, 54px)');
+    expect(css).toContain('clamp(72px, 12vh, 200px)');
     expect(css).toContain('system-ui');
+  });
+
+  it('sets the move headline on the move and intro screens only, and the larger headline elsewhere', () => {
+    expect(css).toMatch(/\.pulari-headline \{[^}]*font-size: clamp\(56px, 9vh, 140px\);/);
+    expect(css).toMatch(/\.is-compact \.pulari-headline,\s*\.pulari-overlay\.is-intro \.pulari-headline \{ font-size: clamp\(44px, 7vh, 110px\); \}/);
+  });
+
+  it('sets button labels at the button size with a minimum height of 1.9 em', () => {
+    expect(css).toMatch(/\.pulari-button \{[^}]*min-height: 1\.9em;[^}]*font-size: clamp\(32px, 3\.5vh, 54px\);/);
+  });
+
+  it('anchors the two panels and the Intro_Card to the bottom from the layout data', () => {
+    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="left"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*max-width: 61\.44vw;\s*max-height: 37vh;/);
+    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="right"\] \{\s*right: 2vw;\s*bottom: 2vh;\s*max-width: 32\.64vw;\s*max-height: 37vh;/);
+    expect(css).toMatch(/\.is-intro \.pulari-zone\[data-region="intro"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*width: 96vw;\s*max-height: 80vh;/);
+  });
+
+  it('keeps the Figure_Reserve free beside the Intro_Card lines and centres the buttons of a card only', () => {
+    expect(css).toMatch(/\.is-intro \.pulari-lines \{ max-width: 74%; \}/);
+    expect(css).toMatch(/\.is-card \.pulari-buttons \{ justify-content: center; \}/);
+  });
+  it('sets the card to at most 80vw by 96vh and wraps long words in every zone', () => {
+    expect(css).toContain('max-width: 80vw;');
+    expect(css).toContain('max-height: 96vh;');
+    expect(css).toContain('overflow-wrap: anywhere;');
+    expect(css).toContain('min-width: 0;');
+    expect(css).toContain('box-sizing: border-box;');
   });
 
   it('loads nothing from the network', () => {

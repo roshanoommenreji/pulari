@@ -4,14 +4,7 @@ import { AUTO_SKIP_MS, BREATH_MS, INPUT_GUARD_MS, INTRO_AUTO_MS } from './consta
 import { HINT_PRIORITY, toRenderState } from './renderState';
 import { ROUTINE } from './routine';
 import { createInitialState, dispatch } from './sessionMachine';
-import {
-  HINT_CAMERA_STOPPED,
-  HINT_LAST_POSITION,
-  HINT_OTHER_SIDE,
-  HINT_TEXTS,
-  INTRO_TEXTS,
-  holdSideHint,
-} from './texts';
+import { HINT_CAMERA_STOPPED, HINT_LAST_POSITION, HINT_TEXTS, INTRO_TEXTS } from './texts';
 import type { ActiveMoveState, SessionInput, SessionPhase, SessionState } from './types';
 
 class Run {
@@ -276,25 +269,41 @@ describe('hints', () => {
     });
   });
 
-  it('shows "Now the right side." after the left hold of a sided hold', () => {
+  it('shows no hint after the left hold of a sided hold: the side prompt line is the only side text (R7.12, D69)', () => {
     const run = atPlaying('vrikshasana');
     expect(toRenderState(run.state, run.now).hint).toBeUndefined();
     run.send({ kind: 'holdProgress', side: 'left', holdMs: 10000, targetMs: 10000 });
     run.send({ kind: 'holdDone', side: 'left' });
     expect(run.move.creditedSides).toBe(1);
-    expect(toRenderState(run.state, run.now).hint).toEqual({
-      kind: 'right-side',
-      text: holdSideHint('right'),
-    });
+    const r = toRenderState(run.state, run.now);
+    expect(r.hint).toBeUndefined();
+    expect(r.move?.side).toBe('right');
   });
 
-  it('shows "Now the other side." once the left side of a rep move is capped', () => {
+  it('shows no hint once the left side of a rep move is capped (R7.5, D69)', () => {
     const run = atPlaying('side-dodge');
     run.send({ kind: 'repProgress', side: 'left', sideCount: 1, totalCount: 1 });
     expect(toRenderState(run.state, run.now).hint).toBeUndefined();
     run.send({ kind: 'repProgress', side: 'left', sideCount: 2, totalCount: 2 });
     expect(run.move.side).toBe('right');
-    expect(toRenderState(run.state, run.now).hint).toEqual({ kind: 'other-side', text: HINT_OTHER_SIDE });
+    const r = toRenderState(run.state, run.now);
+    expect(r.hint).toBeUndefined();
+    expect(r.move?.side).toBe('right');
+  });
+
+  it('has no side hint kind in the hint order', () => {
+    const run = atPlaying('vrikshasana');
+    const seen = new Set<string>();
+    for (const usedPreviousProfile of [false, true]) {
+      for (const cameraStoppedNotice of [false, true]) {
+        for (const activeHints of [[], ...ALL.map((k) => [k])] as GuidanceKind[][]) {
+          const state = { ...withMove(run.state, { usedPreviousProfile, activeHints, creditedSides: 1, side: 'right' as const }), cameraStoppedNotice };
+          const hint = toRenderState(state, run.now).hint;
+          if (hint !== undefined) seen.add(hint.kind);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual([...ALL, 'camera-stopped', 'last-position'].sort());
   });
 
   it('shows no derived hint on the intro card and none on breath or dawn', () => {
@@ -313,8 +322,23 @@ describe('hints', () => {
     const run = atPlaying('gaja-vadivu');
     for (const subState of ['intro', 'getReady', 'recalibrating', 'playing', 'hinted', 'offer'] as const) {
       const state = withMove(run.state, { subState, activeHints: ['low-visibility'] });
-      expect(toRenderState(state, 0).hint?.kind).toBe('low-visibility');
+      // The offer shows only keep-feet-grounded, foot-near-knee and camera-stopped (R24.21).
+      expect(toRenderState(state, 0).hint?.kind).toBe(subState === 'offer' ? undefined : 'low-visibility');
     }
+  });
+
+  it('shows on the offer the first active allowed guidance, then camera-stopped, and never "last position" (R24.21)', () => {
+    const run = atPlaying('vrikshasana');
+    const offer = (patch: Partial<ActiveMoveState>, cameraStopped = false): string | undefined =>
+      toRenderState({ ...withMove(run.state, { subState: 'offer', ...patch }), cameraStoppedNotice: cameraStopped }, 0)
+        .hint?.kind;
+    expect(offer({ activeHints: ['too-close', 'foot-near-knee'] })).toBe('foot-near-knee');
+    expect(offer({ activeHints: ['keep-feet-grounded', 'foot-near-knee'] })).toBe('keep-feet-grounded');
+    expect(offer({ activeHints: ['low-visibility'] }, true)).toBe('camera-stopped');
+    expect(offer({ usedPreviousProfile: true })).toBeUndefined();
+    expect(
+      toRenderState(withMove(run.state, { subState: 'playing', usedPreviousProfile: true }), 0).hint?.kind,
+    ).toBe('last-position');
   });
 });
 

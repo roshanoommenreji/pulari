@@ -4,6 +4,7 @@ import {
   BREATH_HEADLINE,
   BREATH_LINE,
   CALIBRATING_LINE,
+  CAMERA_LOADING_NOTE,
   CAMERA_SETUP_HEADLINE,
   CAMERA_STARTING,
   CONTINUE_LABEL,
@@ -19,7 +20,6 @@ import {
   NOTICE_HEADLINE,
   NOTICE_LINES,
   OFFER_HEADLINE,
-  OFFER_SKIP_NOW,
   PLAY_WITH_CAMERA,
   PLAY_WITH_KEYBOARD,
   READY_LABEL,
@@ -36,8 +36,8 @@ import {
   movingOnLabel,
   repCountText,
   repSrText,
+  shortMoveName,
   sidePromptLine,
-  sidedCountText,
   streakLine,
   targetLine,
 } from './texts';
@@ -70,8 +70,17 @@ export interface ButtonVm {
   readonly emphasised: boolean;
 }
 
+/**
+ * How the overlay lays the screen out (design: Overlay layout, D66).
+ * `compact`: a Compact_Step, drawn in the Compact_Band as two panels. `intro`:
+ * the Intro_Card, drawn in the Intro_Card_Region. `card`: every other screen,
+ * one centred card.
+ */
+export type OverlayLayout = 'card' | 'compact' | 'intro';
+
 export interface OverlayViewModel {
   readonly screen: RenderScreen;
+  readonly layout: OverlayLayout;
   readonly headline: string;
   /** Body text lines, in order. */
   readonly lines: ReadonlyArray<string>;
@@ -112,16 +121,21 @@ function hudFor(move: MoveRender): OverlayViewModel['hud'] {
   return undefined;
 }
 
-function moveLines(move: MoveRender): string[] {
-  const lines: string[] = [];
-  if (move.reps?.perSide !== undefined) {
-    lines.push(sidedCountText(move.reps.perSide.left, move.reps.perSide.right));
-  }
-  if (move.side !== undefined) lines.push(sidePromptLine(move.side));
-  return lines;
+/**
+ * The one side line (Requirement 12, criterion 8): "Right side now (left 2,
+ * right 1)" for a sided rep Move, "Right side now" for a sided hold, nothing
+ * for a Move without sides.
+ */
+function sideLines(move: MoveRender): string[] {
+  if (move.side === undefined) return [];
+  const perSide = move.reps?.perSide;
+  return [sidePromptLine(move.side, perSide === undefined ? undefined : { left: perSide.left, right: perSide.right })];
 }
 
-function moveScreen(render: RenderState, move: MoveRender): Omit<OverlayViewModel, 'screen' | 'hint' | 'skipVisible' | 'stopVisible'> {
+type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible'>;
+
+function moveScreen(render: RenderState, move: MoveRender): Body {
+  const hinted = render.hint !== undefined;
   const support: ButtonVm[] = move.showSupportToggle
     ? [button('toggleSupportAid', SUPPORT_TOGGLE_LABEL, { pressed: render.supportAid })]
     : [];
@@ -132,7 +146,8 @@ function moveScreen(render: RenderState, move: MoveRender): Omit<OverlayViewMode
       const text = INTRO_TEXTS[move.moveId];
       return {
         headline: move.displayName,
-        lines: [text.instruction, targetLine(move.moveId, render.gentler), text.gentler],
+        // A hint replaces the gentler line; the Gentler button stays (R24.20).
+        lines: [text.instruction, targetLine(move.moveId, render.gentler), ...(hinted ? [] : [text.gentler])],
         buttons: [
           button('ready', READY_LABEL, { emphasised: true }),
           button('gentler', GENTLER_LABEL, { pressed: render.gentler }),
@@ -149,22 +164,24 @@ function moveScreen(render: RenderState, move: MoveRender): Omit<OverlayViewMode
     case 'getReady':
     case 'recalibrating':
       return {
-        headline: move.displayName,
-        lines: [GET_READY_LINE],
+        // A hint replaces the name in the Left_Panel (Requirement 12, criterion 9).
+        // A hint replaces the name and the get-ready line (R24.20).
+        headline: hinted ? '' : shortMoveName(move.displayName),
+        lines: hinted ? [] : [GET_READY_LINE],
         buttons: [...support, skip],
         countdown: undefined,
         hud: undefined,
       };
     case 'offer':
       return {
-        headline: OFFER_HEADLINE,
-        lines: [move.displayName, ...moveLines(move)],
-        // Gentler is omitted once it is on (R10.19). "Skip now" is the Skip control here.
-        buttons: [
-          ...(render.gentler ? [] : [button('gentler', GENTLER_LABEL)]),
-          ...support,
-          button('skip', OFFER_SKIP_NOW),
-        ],
+        // The offer shows "No rush.", the countdown and the buttons only: no name and no
+        // side line (Requirement 10, criterion 8). The count and bar stay in the Right_Panel.
+        // A hint (only the three allowed kinds reach the offer, R24.21) replaces "No rush.".
+        headline: hinted ? '' : OFFER_HEADLINE,
+        lines: [],
+        // Gentler is omitted once it is on (R10.19) and while a hint shows, so the buttons
+        // fit one row; the G key still works (R24.21).
+        buttons: [...(render.gentler || hinted ? [] : [button('gentler', GENTLER_LABEL)]), ...support, skip],
         countdown:
           move.movingOnCountdownS === undefined
             ? undefined
@@ -174,8 +191,9 @@ function moveScreen(render: RenderState, move: MoveRender): Omit<OverlayViewMode
     case 'playing':
     case 'hinted':
       return {
-        headline: move.displayName,
-        lines: moveLines(move),
+        // A hint replaces the name and the side line (Requirement 12, criteria 8 and 9).
+        headline: hinted ? '' : shortMoveName(move.displayName),
+        lines: hinted ? [] : sideLines(move),
         buttons: [...support, skip],
         countdown: undefined,
         hud: hudFor(move),
@@ -186,8 +204,6 @@ function moveScreen(render: RenderState, move: MoveRender): Omit<OverlayViewMode
 function keyboardButton(emphasised = false): ButtonVm {
   return button('chooseKeyboard', PLAY_WITH_KEYBOARD, { emphasised });
 }
-
-type Body = Omit<OverlayViewModel, 'screen' | 'hint' | 'skipVisible' | 'stopVisible'>;
 
 function body(render: RenderState): Body {
   const none = { countdown: undefined, hud: undefined } as const;
@@ -219,7 +235,7 @@ function body(render: RenderState): Body {
     case 'cameraSetup':
       return {
         headline: CAMERA_SETUP_HEADLINE,
-        lines: [CAMERA_STARTING],
+        lines: [CAMERA_STARTING, CAMERA_LOADING_NOTE],
         buttons: [keyboardButton()],
         ...none,
       };
@@ -270,8 +286,15 @@ export function toViewModel(render: RenderState): OverlayViewModel {
   // Hints show on framing, calibrating and Move screens only (R5.2, R4.13).
   const hintAllowed =
     render.screen === 'framing' || render.screen === 'calibrating' || render.screen === 'move';
+  const layout: OverlayLayout =
+    render.screen === 'move' && render.move !== undefined
+      ? render.move.subState === 'intro'
+        ? 'intro'
+        : 'compact'
+      : 'card';
   return {
     screen: render.screen,
+    layout,
     ...base,
     buttons: render.stopVisible ? [...base.buttons, button('stop', STOP_LABEL)] : base.buttons,
     hint: hintAllowed ? render.hint?.text : undefined,

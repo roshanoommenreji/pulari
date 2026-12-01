@@ -1,84 +1,178 @@
-import { BODY_SIZE, COLORS, COLUMN_CHARS, FONT_STACK, HEADLINE_SIZE, clampCss } from './theme';
+import {
+  BLOCK_GAP_VH,
+  BUTTON_MIN_HEIGHT_EM,
+  CARD,
+  COMPACT_BAND,
+  FIGURE_RESERVE,
+  FILL_BAR_VH,
+  INTRO_CARD_REGION,
+  LEFT_PANEL_MAX,
+  PADDING_VH,
+  RIGHT_PANEL_MAX,
+  cssClamp,
+} from './hudLayout';
+import { COLORS, FONT_STACK } from './theme';
 
 /** Class names shared by the stylesheet and the DOM layer. */
 export const CLS = {
   root: 'pulari-overlay',
-  column: 'pulari-column',
+  zone: 'pulari-zone',
   headline: 'pulari-headline',
   line: 'pulari-line',
+  lines: 'pulari-lines',
+  row: 'pulari-row',
   countdown: 'pulari-countdown',
   hint: 'pulari-hint',
   hud: 'pulari-hud',
+  hudText: 'pulari-hud-text',
   hudFill: 'pulari-hud-fill',
-  corner: 'pulari-corner',
+  buttons: 'pulari-buttons',
   button: 'pulari-button',
   emphasised: 'is-emphasised',
   pressed: 'is-pressed',
   srOnly: 'pulari-sr-only',
+  isCard: 'is-card',
+  isCompact: 'is-compact',
+  isIntro: 'is-intro',
 } as const;
 
+const PERCENT = 100;
+
+/** A number of vw or vh as a short CSS value. */
+function units(value: number, unit: 'vw' | 'vh'): string {
+  return `${+value.toFixed(4)}${unit}`;
+}
+
 /**
- * The overlay stylesheet as text. The overlay is sized in viewport units, so
- * a window resize keeps it readable (D51). Text only uses the two clamp()
- * tokens, so nothing is under 22 px (R24.3). Pure: returns a string.
+ * The overlay stylesheet as text. Sizes are viewport units and `clamp()`
+ * tokens from `hudLayout.ts`, so a window resize keeps the overlay readable
+ * (D51). A Compact_Step is drawn as two panels anchored to the bottom corners
+ * of the Compact_Band, the Intro_Card as one full-width card anchored to the
+ * bottom, and every other screen as one centred card (D66, D73). Every panel
+ * and card wraps long words (`overflow-wrap: anywhere`) and never widens, and
+ * is only as big as its text. Pure: returns a string.
  */
 export function overlayCss(): string {
-  const body = clampCss(BODY_SIZE);
-  const headline = clampCss(HEADLINE_SIZE);
+  const body = cssClamp('body');
+  const headline = cssClamp('headline');
+  const moveHeadline = cssClamp('moveHeadline');
+  const button = cssClamp('button');
+  const count = cssClamp('count');
+
+  const bandWidthVw = (COMPACT_BAND.x1 - COMPACT_BAND.x0) * PERCENT;
+  const bandHeightVh = (COMPACT_BAND.y1 - COMPACT_BAND.y0) * PERCENT;
+  const bandInsetBottomVh = (1 - COMPACT_BAND.y1) * PERCENT;
+  const bandInsetSideVw = COMPACT_BAND.x0 * PERCENT;
+  const introHeightVh = (INTRO_CARD_REGION.y1 - INTRO_CARD_REGION.y0) * PERCENT;
+  const introWidthVw = (INTRO_CARD_REGION.x1 - INTRO_CARD_REGION.x0) * PERCENT;
+
   return `
 .${CLS.root} {
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: flex;
-  justify-content: center;
-  align-items: center;
   box-sizing: border-box;
-  padding: 3vh 3vw;
   font-family: ${FONT_STACK};
   font-size: ${body};
-  line-height: 1.35;
+  line-height: 1.2;
   color: ${COLORS.text};
   pointer-events: none;
 }
-.${CLS.column} {
+.${CLS.zone} {
+  position: fixed;
   box-sizing: border-box;
-  width: min(${COLUMN_CHARS}ch, 100%);
-  max-height: 100%;
+  min-width: 0;
+  width: fit-content;
+  display: flex;
+  flex-direction: column;
+  gap: ${BLOCK_GAP_VH}vh;
+  padding: ${PADDING_VH}vh;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 0.75em 1em;
+  overflow-wrap: anywhere;
   background: ${COLORS.panelBg};
-  border-radius: 0.5em;
+  border-radius: 0.4em;
+  text-align: left;
+}
+.${CLS.zone}[hidden] { display: none; }
+.${CLS.root}.${CLS.isCard} .${CLS.zone}[data-region="card"] {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: ${CARD.maxWidthVw}vw;
+  max-height: ${CARD.maxHeightVh}vh;
   text-align: center;
+  align-items: center;
 }
-.${CLS.column}[hidden] { display: none; }
+.${CLS.root}.${CLS.isCompact} .${CLS.zone}[data-region="left"] {
+  left: ${units(bandInsetSideVw, 'vw')};
+  bottom: ${units(bandInsetBottomVh, 'vh')};
+  max-width: ${units(LEFT_PANEL_MAX * bandWidthVw, 'vw')};
+  max-height: ${units(bandHeightVh, 'vh')};
+}
+.${CLS.root}.${CLS.isCompact} .${CLS.zone}[data-region="right"] {
+  right: ${units(bandInsetSideVw, 'vw')};
+  bottom: ${units(bandInsetBottomVh, 'vh')};
+  max-width: ${units(RIGHT_PANEL_MAX * bandWidthVw, 'vw')};
+  max-height: ${units(bandHeightVh, 'vh')};
+}
+.${CLS.root}.${CLS.isIntro} .${CLS.zone}[data-region="intro"] {
+  left: ${units(INTRO_CARD_REGION.x0 * PERCENT, 'vw')};
+  bottom: ${units((1 - INTRO_CARD_REGION.y1) * PERCENT, 'vh')};
+  width: ${units(introWidthVw, 'vw')};
+  max-height: ${units(introHeightVh, 'vh')};
+}
 .${CLS.headline} {
-  margin: 0 0 0.4em;
+  margin: 0;
+  min-width: 0;
   font-size: ${headline};
-  line-height: 1.15;
+  line-height: 1.2;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
-.${CLS.line} { margin: 0.4em 0; font-size: ${body}; }
+.${CLS.root}.${CLS.isCompact} .${CLS.headline},
+.${CLS.root}.${CLS.isIntro} .${CLS.headline} { font-size: ${moveHeadline}; }
+.${CLS.lines} { display: flex; flex-direction: column; gap: ${BLOCK_GAP_VH}vh; min-width: 0; }
+.${CLS.lines}:empty { display: none; }
+.${CLS.root}.${CLS.isIntro} .${CLS.lines} { max-width: ${+((1 - FIGURE_RESERVE) * PERCENT).toFixed(4)}%; }
+.${CLS.line} { margin: 0; min-width: 0; font-size: ${body}; overflow-wrap: anywhere; }
+.${CLS.row} {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: ${BLOCK_GAP_VH}vh;
+  min-width: 0;
+}
+.${CLS.row}:empty { display: none; }
 .${CLS.countdown} {
-  margin: 0.5em 0 0;
+  margin: 0;
+  min-width: 0;
   font-size: ${body};
-  font-weight: 700;
   color: ${COLORS.countdownText};
+  overflow-wrap: anywhere;
 }
 .${CLS.hint} {
-  margin: 0.6em 0 0;
+  margin: 0;
+  min-width: 0;
   padding: 0.4em 0.75em;
   font-size: ${body};
   background: ${COLORS.hintBg};
   color: ${COLORS.hintText};
   border-radius: 0.4em;
+  overflow-wrap: anywhere;
 }
 .${CLS.hint}:empty, .${CLS.countdown}:empty, .${CLS.hud}:empty { display: none; }
-.${CLS.hud} { margin: 0.6em 0 0; font-size: ${body}; font-weight: 700; }
+.${CLS.hud} { display: flex; flex-direction: column; gap: ${BLOCK_GAP_VH}vh; min-width: 0; }
+.${CLS.hudText} {
+  font-size: ${count};
+  line-height: 1.2;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
 .${CLS.hudFill} {
   display: block;
-  height: 0.5em;
-  margin-top: 0.3em;
+  height: ${FILL_BAR_VH}vh;
   border-radius: 0.25em;
   background: ${COLORS.fillTrack};
   overflow: hidden;
@@ -89,28 +183,30 @@ export function overlayCss(): string {
   width: 0;
   background: ${COLORS.fillBar};
 }
-.${CLS.corner} {
-  position: fixed;
-  right: 3vw;
-  bottom: 3vh;
+.${CLS.buttons} {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5em;
-  max-width: 40vw;
+  flex-wrap: wrap;
+  gap: ${BLOCK_GAP_VH}vh;
+  min-width: 0;
   pointer-events: none;
 }
+.${CLS.root}.${CLS.isCard} .${CLS.buttons} { justify-content: center; }
+.${CLS.buttons}:empty { display: none; }
 .${CLS.button} {
   pointer-events: auto;
-  min-height: 2.5em;
-  padding: 0.4em 1em;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: ${BUTTON_MIN_HEIGHT_EM}em;
+  padding: 0.25em 0.8em;
   font: inherit;
-  font-size: ${body};
+  font-size: ${button};
+  line-height: 1.2;
   font-weight: 700;
   color: ${COLORS.buttonText};
   background: ${COLORS.buttonBg};
   border: 0.1em solid ${COLORS.buttonBorder};
   border-radius: 0.4em;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .${CLS.button}.${CLS.emphasised} { color: ${COLORS.emphasisedText}; background: ${COLORS.emphasisedBg}; }

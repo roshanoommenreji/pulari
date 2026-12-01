@@ -3,14 +3,7 @@ import { BREATH_MS } from './constants';
 import { sunProgress } from './progress';
 import { ROUTINE, routineItemFor, targetsFor } from './routine';
 import type { RoutineItem } from './routine';
-import {
-  HINT_CAMERA_STOPPED,
-  HINT_LAST_POSITION,
-  HINT_OTHER_SIDE,
-  HINT_TEXTS,
-  INTRO_TEXTS,
-  holdSideHint,
-} from './texts';
+import { HINT_CAMERA_STOPPED, HINT_LAST_POSITION, HINT_TEXTS, INTRO_TEXTS } from './texts';
 import type {
   ActiveMoveState,
   OfferKeyboardReason,
@@ -51,15 +44,11 @@ export interface StoryState {
 }
 
 /**
- * Hints: the five detector guidance kinds, plus three derived by the view
- * model from the state (R7.5, R7.12, R11.4).
+ * Hints: the five detector guidance kinds, plus two derived from the state
+ * (R11.4, R4.12). There are no side hints: the side prompt line is the only
+ * side text (R7.5, R7.12, R12.8, D69).
  */
-export type HintKind =
-  | GuidanceKind
-  | 'other-side'
-  | 'right-side'
-  | 'last-position'
-  | 'camera-stopped';
+export type HintKind = GuidanceKind | 'last-position' | 'camera-stopped';
 
 export interface RenderHint {
   readonly kind: HintKind;
@@ -130,6 +119,9 @@ export const HINT_PRIORITY: ReadonlyArray<GuidanceKind> = Object.freeze([
   'foot-near-knee',
 ] as const);
 
+/** The guidance kinds that may show on the Skip_Offer (R24.21); camera-stopped is the third allowed hint. */
+const OFFER_GUIDANCE: ReadonlyArray<GuidanceKind> = Object.freeze(['keep-feet-grounded', 'foot-near-knee'] as const);
+
 const GHOST_IDS: ReadonlyArray<GhostId> = Object.freeze(['yakshi', 'odiyan', 'chathan'] as const);
 
 const clamp01 = (n: number): number => (!Number.isFinite(n) || n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -155,11 +147,6 @@ function storyFor(state: SessionState): StoryState {
     presence: atDawn ? 0 : clamp01(state.ghostPresence[i] ?? 1),
   }));
   return { sunHeight: sunProgress(state), ghosts, phase };
-}
-
-function sideCap(item: RoutineItem, gentler: boolean): number | undefined {
-  const t = targetsFor(item.moveId, gentler);
-  return t.kind === 'reps' ? t.perSideReps : undefined;
 }
 
 function repsFor(move: ActiveMoveState, gentler: boolean): MoveRender['reps'] {
@@ -210,32 +197,22 @@ function guidanceHint(active: ReadonlyArray<GuidanceKind>): RenderHint | undefin
 
 /**
  * The hint to show on a Move step. A detector guidance wins, by the fixed
- * priority order. Otherwise the soft hint after the previous-profile fallback,
- * then the side hints derived from the state (R7.5, R7.12).
+ * priority order. Then the camera-stopped hint, then the soft hint after the
+ * previous-profile fallback. No side hint exists (D69).
  */
-function hintFor(
-  move: ActiveMoveState,
-  item: RoutineItem,
-  gentler: boolean,
-  cameraStopped: boolean,
-): RenderHint | undefined {
-  const guidance = guidanceHint(move.activeHints);
+function hintFor(move: ActiveMoveState, cameraStopped: boolean): RenderHint | undefined {
+  // The Skip_Offer shows only these hints, and the first active allowed guidance
+  // wins, so an unlisted guidance never hides a safety hint (R24.21, D77).
+  const guidance = guidanceHint(
+    move.subState === 'offer' ? move.activeHints.filter((k) => OFFER_GUIDANCE.includes(k)) : move.activeHints,
+  );
   if (guidance !== undefined) return guidance;
   // A hint shown for a reason stays until the next Move (R4.12, D63).
   if (cameraStopped) return { kind: 'camera-stopped', text: HINT_CAMERA_STOPPED };
-  const running = move.subState === 'playing' || move.subState === 'hinted' || move.subState === 'offer';
+  // "Last position" comes back when the offer ends (R24.21).
+  const running = move.subState === 'playing' || move.subState === 'hinted';
   if (!running) return undefined;
-  if (move.usedPreviousProfile) return { kind: 'last-position', text: HINT_LAST_POSITION };
-  if (move.outcome !== undefined || item.sides.length === 0) return undefined;
-  if (item.kind === 'hold') {
-    return move.creditedSides === 1 && move.side === 'right'
-      ? { kind: 'right-side', text: holdSideHint('right') }
-      : undefined;
-  }
-  const cap = sideCap(item, gentler);
-  return cap !== undefined && move.side === 'right' && move.leftCount >= cap
-    ? { kind: 'other-side', text: HINT_OTHER_SIDE }
-    : undefined;
+  return move.usedPreviousProfile ? { kind: 'last-position', text: HINT_LAST_POSITION } : undefined;
 }
 
 function moveRenderFor(
@@ -282,7 +259,7 @@ export function toRenderState(state: SessionState, nowMs: number): RenderState {
   const move = activeMove === undefined ? undefined : moveRenderFor(state, activeMove, nowMs);
   const hint =
     activeMove !== undefined
-      ? hintFor(activeMove, routineItemFor(activeMove.moveId), state.gentler, state.cameraStoppedNotice)
+      ? hintFor(activeMove, state.cameraStoppedNotice)
       : screen === 'framing' || screen === 'calibrating'
         ? guidanceHint(state.setupHints)
         : undefined;

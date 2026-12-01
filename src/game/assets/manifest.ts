@@ -11,15 +11,18 @@ export type PlaceholderKind = 'disc' | 'ring' | 'wisp' | 'column' | 'flame' | 'h
 export interface AssetEntry {
   readonly id: AssetId;
   readonly placeholder: PlaceholderKind;
-  /** Short text label drawn next to the placeholder. */
-  readonly label: string;
+  /**
+   * Short text label drawn next to the placeholder. The sun and the three
+   * ghosts have none (D73); only the lamp and the tharavad keep one.
+   */
+  readonly label?: string;
 }
 
 export const ASSET_MANIFEST: Readonly<Record<AssetId, AssetEntry>> = Object.freeze({
-  sun: { id: 'sun', placeholder: 'disc', label: 'Sun' },
-  'ghost-yakshi': { id: 'ghost-yakshi', placeholder: 'wisp', label: 'Yakshi' },
-  'ghost-odiyan': { id: 'ghost-odiyan', placeholder: 'ring', label: 'Odiyan' },
-  'ghost-chathan': { id: 'ghost-chathan', placeholder: 'column', label: 'Chathan' },
+  sun: { id: 'sun', placeholder: 'disc' },
+  'ghost-yakshi': { id: 'ghost-yakshi', placeholder: 'wisp' },
+  'ghost-odiyan': { id: 'ghost-odiyan', placeholder: 'ring' },
+  'ghost-chathan': { id: 'ghost-chathan', placeholder: 'column' },
   lamp: { id: 'lamp', placeholder: 'flame', label: 'Lamp' },
   tharavad: { id: 'tharavad', placeholder: 'house', label: 'Tharavad' },
 });

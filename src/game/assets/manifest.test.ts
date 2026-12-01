@@ -47,6 +47,14 @@ describe('asset manifest', () => {
     }
   });
 
+  it('gives the sun and the three ghosts no text label, and keeps Lamp and Tharavad (D73)', () => {
+    for (const id of ['sun', 'ghost-yakshi', 'ghost-odiyan', 'ghost-chathan'] as const) {
+      expect(ASSET_MANIFEST[id].label, id).toBeUndefined();
+    }
+    expect(ASSET_MANIFEST.lamp.label).toBe('Lamp');
+    expect(ASSET_MANIFEST.tharavad.label).toBe('Tharavad');
+  });
+
   it('gives the three ghosts three different abstract shapes', () => {
     const kinds = new Set(Object.values(GHOST_ASSET_ID).map((id) => ASSET_MANIFEST[id].placeholder));
     expect(kinds.size).toBe(3);

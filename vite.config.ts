@@ -28,6 +28,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     passWithNoTests: true,
+    // The default is cores minus one (11 on a 12-core machine). Many files are CPU
+    // and memory heavy (ESLint type-aware lintText, Vite builds, fast-check), and 11
+    // of them at once slowed boundaries.test.ts from 6 s to 22 s and p08 from 25 s
+    // to 50 s with no gain in total time. 4 matches the CI runner.
+    maxWorkers: 4,
     // Inline projects inherit the root options. `include` and `setupFiles` are
     // arrays, which are concatenated, so they are set per project only.
     projects: [

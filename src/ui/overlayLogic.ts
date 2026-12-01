@@ -15,6 +15,7 @@ export function isToggleAction(id: UiAction): boolean {
 export function structureKey(vm: OverlayViewModel): string {
   return JSON.stringify([
     vm.screen,
+    vm.layout,
     vm.headline,
     vm.lines,
     vm.buttons.map((b) => [b.id, b.label, b.pressed, b.emphasised]),

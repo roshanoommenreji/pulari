@@ -29,8 +29,9 @@ export const NOTICE_SAFETY = 'Not medical advice. Stop if anything hurts.';
 export const NOTICE_PRIVACY = 'Pose tracking runs on this device. No video leaves your browser.';
 /** Verbatim, requirement 2.3. */
 export const NOTICE_STREAK = 'Your streak is saved only in this browser.';
-/** Verbatim, requirement 2.4. */
-export const NOTICE_GENTLER = 'Every move has a gentler option, and you can skip any move at any time.';
+/** Verbatim, requirement 2.4. The only gentler line of the notice; it carries the sentence moved off the Intro_Card lines. */
+export const NOTICE_GENTLER =
+  'Every move has a gentler option, and you can skip any move at any time. The sun still rises.';
 /** Notice lines in the order they are shown. */
 export const NOTICE_LINES: ReadonlyArray<string> = Object.freeze([
   NOTICE_SAFETY,
@@ -87,6 +88,8 @@ export function keyboardOfferLine(reason: KeyboardOfferReason): string {
 export const CAMERA_SETUP_HEADLINE = 'Camera';
 /** Verbatim, requirement 4.10. */
 export const CAMERA_STARTING = 'Starting the camera...';
+/** Verbatim, requirement 4.14 (text given by the user). Shown below CAMERA_STARTING. */
+export const CAMERA_LOADING_NOTE = 'Loading the pose tracker. The first time can take a minute.';
 /** Composed. Headline of the framing and calibrating screens. */
 export const FRAMING_HEADLINE = 'Find your spot';
 /** Composed. The product brief says to stand about 2 m from the camera. */
@@ -107,12 +110,6 @@ export const HINT_TEXTS: Readonly<Record<GuidanceKind, string>> = Object.freeze(
   'foot-near-knee': 'Rest your foot on your calf or inner thigh, not your knee.',
 });
 
-/** Verbatim, requirement 7.5. */
-export const HINT_OTHER_SIDE = 'Now the other side.';
-/** Verbatim, requirement 7.12 for "right". The left form follows the same pattern. */
-export function holdSideHint(nextSide: Side): string {
-  return `Now the ${nextSide} side.`;
-}
 /** Verbatim, requirement 11.4. */
 export const HINT_LAST_POSITION =
   'Using your last position. Stand where you started for best results.';
@@ -125,9 +122,9 @@ export const HINT_CAMERA_STOPPED = 'The camera stopped. You can keep going with 
 export const READY_LABEL = "I'm ready";
 /** Verbatim, requirement 10.8. */
 export const GENTLER_LABEL = 'Gentler';
-/** Verbatim, requirement 8.8. */
-export const SUPPORT_TOGGLE_LABEL = 'Use a chair or wall';
-/** Composed. The label of the Skip control on a Move and in Breath. */
+/** Verbatim, requirement 8.8 (was 'Use a chair or wall'; shorter so four buttons fit one row). */
+export const SUPPORT_TOGGLE_LABEL = 'Chair or wall';
+/** Composed. The label of the Skip control on a Move, in the Skip_Offer (requirement 10.8) and in Breath. */
 export const SKIP_LABEL = 'Skip';
 
 /** Verbatim format, requirement 10.1. N is whole seconds. */
@@ -144,63 +141,75 @@ export interface IntroText {
   readonly gentler: string;
 }
 
-const SKIP_TAIL = 'Skip anytime; the sun still rises.';
-
-/** The nine intro cards, verbatim from the design intro card text table. */
+/**
+ * The nine intro cards, verbatim from the design intro card text table. The
+ * gentler lines have no skip tail (requirement 9, criteria 11 and 12); the
+ * sentence "The sun still rises." is in the notice (requirement 2.4).
+ */
 export const INTRO_TEXTS: Readonly<Record<MoveId, IntroText>> = Object.freeze({
   'gaja-vadivu': {
     displayName: 'Gaja vadivu (elephant squat)',
     instruction:
       'Clasp your hands and reach straight forward at shoulder height. Bend both knees into a squat, then stand tall again. Keep your arms the same on every rep.',
-    gentler: `Do fewer: 3 instead of 5. ${SKIP_TAIL}`,
+    gentler: 'Do fewer: 3 instead of 5.',
   },
   'ashva-vadivu': {
     displayName: 'Ashva vadivu (horse lunge)',
     instruction:
       'Step forward into a short lunge: bend the front knee and keep the back leg long and nearly straight, then step back. Left foot forward first, then right.',
-    gentler: `Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like. ${SKIP_TAIL}`,
+    gentler: 'Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like.',
   },
   'kalari-leg-swing': {
     displayName: 'Gentle Kalari leg swing',
     instruction:
       'Keep the leg straight and swing it forward to about knee height, then lower it. Left, then right.',
-    gentler: `Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like. ${SKIP_TAIL}`,
+    gentler: 'Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like.',
   },
   'side-dodge': {
     displayName: 'Side dodge',
     instruction:
       'Step to one side so your hips and shoulders both move, then come back to the same spot.',
-    gentler: `Do fewer: 1 each way instead of 2. ${SKIP_TAIL}`,
+    gentler: 'Do fewer: 1 each way instead of 2.',
   },
   pranamasana: {
     displayName: 'Pranamasana (prayer pose)',
     instruction: 'Bring your palms together at your chest with your elbows bent, and hold. Breathe easily.',
-    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+    gentler: 'Hold for 5 seconds instead of 10.',
   },
   'hasta-uttanasana': {
     displayName: 'Hasta Uttanasana (raised arms pose)',
     instruction: 'Reach both arms straight up overhead with your elbows straight, and hold.',
-    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+    gentler: 'Hold for 5 seconds instead of 10.',
   },
   'standing-forward-bend': {
     displayName: 'Standing forward bend',
     instruction:
       'Fold forward until your hands reach your knees or lower; bend your knees as much as you like.',
-    gentler: `Hold for 5 seconds instead of 10. ${SKIP_TAIL}`,
+    gentler: 'Hold for 5 seconds instead of 10.',
   },
   'virabhadrasana-ii': {
     displayName: 'Virabhadrasana II (warrior II)',
     instruction:
       'Step your feet wide and bend your front knee, keeping the back leg straight. Hold your arms straight out to the sides at shoulder height. Left knee forward first, then right.',
-    gentler: `Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like. ${SKIP_TAIL}`,
+    gentler: 'Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like.',
   },
   vrikshasana: {
     displayName: 'Vrikshasana (tree pose)',
     instruction:
       'Rest the sole of one foot on your standing calf or inner thigh, never on the knee. A wall or chair is fine for balance. Stand on your left leg first, then your right.',
-    gentler: `Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance. ${SKIP_TAIL}`,
+    gentler: 'Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance.',
   },
 });
+
+/**
+ * The Move name without its bracketed gloss, for the compact steps
+ * (requirement 12.9): "Gaja vadivu (elephant squat)" gives "Gaja vadivu".
+ * A name with no " (" is returned unchanged.
+ */
+export function shortMoveName(displayName: string): string {
+  const cut = displayName.indexOf(' (');
+  return cut === -1 ? displayName : displayName.slice(0, cut);
+}
 
 /**
  * The target line of an intro card (requirement 9.17). The numbers come from
@@ -222,8 +231,6 @@ export function targetLine(move: MoveId, gentler: boolean): string {
 
 /** Verbatim, requirement 10.8. */
 export const OFFER_HEADLINE = 'No rush.';
-/** Verbatim, requirement 10.8. */
-export const OFFER_SKIP_NOW = 'Skip now';
 /** Verbatim format, requirement 10.8. N is whole seconds. */
 export function movingOnLabel(seconds: number): string {
   return `Moving on in ${seconds} s`;
@@ -231,22 +238,25 @@ export function movingOnLabel(seconds: number): string {
 
 // ------------------------------------------------------------------ HUD
 
-/** Verbatim format, requirement 12.1 ("2 of 5"). */
+/** Verbatim format, requirement 12.1: "3/5". The screen-reader text is `repSrText`. */
 export function repCountText(done: number, target: number): string {
-  return `${done} of ${target}`;
+  return `${done}/${target}`;
 }
 
-/** Composed (R12.2 names the elements, not the wording). Raw counts per side. */
-export function sidedCountText(left: number, right: number): string {
-  return `Left ${left}, right ${right}`;
+/**
+ * The one side line (requirement 12.8, D69, D74). With `perSide` (a sided rep
+ * Move, raw counts) it is "Right side now (left 2, right 1)"; without it (a
+ * sided hold) it is "Right side now".
+ */
+export function sidePromptLine(side: Side, perSide?: { readonly left: number; readonly right: number }): string {
+  const name = side === 'left' ? 'Left' : 'Right';
+  return perSide === undefined
+    ? `${name} side now`
+    : `${name} side now (left ${perSide.left}, right ${perSide.right})`;
 }
-/** Composed (R12.2). Names the prompted side. */
-export function sidePromptLine(side: Side): string {
-  return side === 'left' ? 'Left side now' : 'Right side now';
-}
-/** Composed (R12.3). Whole seconds held against the target, for a hold Move. */
+/** Verbatim format, requirement 12.3: "7/10 s", whole seconds held against the target. */
 export function holdFillText(heldMs: number, targetMs: number): string {
-  return `Held ${Math.floor(Math.max(0, heldMs) / 1000)} of ${Math.round(targetMs / 1000)} s`;
+  return `${Math.floor(Math.max(0, heldMs) / 1000)}/${Math.round(targetMs / 1000)} s`;
 }
 /** Composed (R12.5). Screen-reader text of a rep count. */
 export function repSrText(done: number, target: number): string {

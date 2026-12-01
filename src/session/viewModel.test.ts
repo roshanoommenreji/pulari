@@ -6,6 +6,7 @@ import {
   BREATH_HEADLINE,
   BREATH_LINE,
   CALIBRATING_LINE,
+  CAMERA_LOADING_NOTE,
   CAMERA_STARTING,
   DAWN_COME_BACK,
   DAWN_HEADLINE,
@@ -15,6 +16,7 @@ import {
   INTRO_TEXTS,
   NOTICE_LINES,
   REST_WELL,
+  shortMoveName,
   targetLine,
 } from './texts';
 import { toViewModel } from './viewModel';
@@ -108,6 +110,9 @@ describe('title, notice, mode choice', () => {
   it('notice: the four exact lines and I understand', () => {
     const vm = toViewModel(render('notice'));
     expect(vm.lines).toEqual([...NOTICE_LINES]);
+    expect(vm.lines[3]).toBe(
+      'Every move has a gentler option, and you can skip any move at any time. The sun still rises.',
+    );
     expect(vm.lines[0]).toBe('Not medical advice. Stop if anything hurts.');
     expect(vm.lines[1]).toBe('Pose tracking runs on this device. No video leaves your browser.');
     expect(labels(vm)).toEqual(['I understand', 'Stop']);
@@ -135,10 +140,17 @@ describe('title, notice, mode choice', () => {
 });
 
 describe('camera setup, framing, calibrating', () => {
-  it('camera setup: starting line, keyboard button, Stop', () => {
+  it('camera setup: starting line, loading note below it, keyboard button, Stop (R4.10, R4.14)', () => {
     const vm = toViewModel(render('cameraSetup', { mode: 'camera' }));
-    expect(vm.lines).toEqual([CAMERA_STARTING]);
+    expect(vm.lines).toEqual([CAMERA_STARTING, CAMERA_LOADING_NOTE]);
+    expect(vm.lines[1]).toBe('Loading the pose tracker. The first time can take a minute.');
     expect(labels(vm)).toEqual(['Play with keyboard', 'Stop']);
+  });
+
+  it('shows the loading note on the camera setup screen only', () => {
+    for (const s of ['title', 'notice', 'modeChoice', 'framing', 'calibrating', 'breath', 'dawn'] as const) {
+      expect(toViewModel(render(s)).lines).not.toContain(CAMERA_LOADING_NOTE);
+    }
   });
 
   it('framing shows the framing hint and the keyboard button', () => {
@@ -210,9 +222,9 @@ describe('hint banner and hud', () => {
     expect(ids(vm)).toContain('skip');
   });
 
-  it('rep hud shows "2 of 5" with a screen-reader text', () => {
+  it('rep hud shows "2/5" with a screen-reader text that keeps "2 of 5 reps counted"', () => {
     const vm = moveScreen('gaja-vadivu', 'playing', { reps: { done: 2, target: 5 } });
-    expect(vm.hud?.countText).toBe('2 of 5');
+    expect(vm.hud?.countText).toBe('2/5');
     expect(vm.hud?.fillFraction).toBeCloseTo(0.4);
     expect(vm.hud?.srText).toBe('2 of 5 reps counted');
     expect(vm.lines).toEqual([]);
@@ -223,14 +235,14 @@ describe('hint banner and hud', () => {
       side: 'right',
       reps: { done: 3, target: 4, perSide: { left: 2, right: 1, cap: 2 } },
     });
-    expect(vm.hud?.countText).toBe('3 of 4');
-    expect(vm.lines).toEqual(['Left 2, right 1', 'Right side now']);
+    expect(vm.hud?.countText).toBe('3/4');
+    expect(vm.lines).toEqual(['Right side now (left 2, right 1)']);
   });
 
   it('hold hud fill equals held over target, and clamps', () => {
     const vm = moveScreen('pranamasana', 'playing', { hold: { heldMs: 4200, targetMs: 10000 } });
     expect(vm.hud?.fillFraction).toBeCloseTo(0.42);
-    expect(vm.hud?.countText).toBe('Held 4 of 10 s');
+    expect(vm.hud?.countText).toBe('4/10 s');
     expect(vm.hud?.srText).toBe('Held 4 of 10 seconds');
     const over = moveScreen('pranamasana', 'playing', { hold: { heldMs: 99000, targetMs: 10000 } });
     expect(over.hud?.fillFraction).toBe(1);
@@ -244,13 +256,196 @@ describe('hint banner and hud', () => {
   });
 });
 
+const COMPACT: ReadonlyArray<MoveRenderSubState> = ['getReady', 'recalibrating', 'playing', 'hinted', 'offer'];
+
+describe('short Move name in the compact steps (R12.9)', () => {
+  it('shows the short name on every compact step and the full name on the intro', () => {
+    for (const r of ROUTINE) {
+      const full = INTRO_TEXTS[r.moveId].displayName;
+      const short = shortMoveName(full);
+      expect(moveScreen(r.moveId, 'intro').headline).toBe(full);
+      for (const s of COMPACT) {
+        const vm = moveScreen(r.moveId, s);
+        // The offer shows no name (R10.8, R12.9); the other steps use the headline.
+        if (s === 'offer') expect(vm.headline).toBe('No rush.');
+        else expect(vm.headline).toBe(short);
+        expect([vm.headline, ...vm.lines].join(' ')).not.toContain('(');
+      }
+    }
+  });
+
+  it('gives "Gaja vadivu" for "Gaja vadivu (elephant squat)"', () => {
+    expect(moveScreen('gaja-vadivu', 'playing').headline).toBe('Gaja vadivu');
+  });
+});
+
+describe('one side line (R12.8, R7.5, R7.12, D69)', () => {
+  const SIDED = ROUTINE.filter((r) => r.sides.length > 0);
+  const isSideLine = (l: string): boolean => /^(Left|Right) side now\b/.test(l);
+  const STEPS: ReadonlyArray<MoveRenderSubState> = ['playing', 'hinted'];
+
+  it.each(SIDED.map((r) => [r.moveId] as const))('%s shows exactly one side line, before and after the first side', (id) => {
+    const isHold = ROUTINE.find((r) => r.moveId === id)?.kind === 'hold';
+    for (const side of ['left', 'right'] as const) {
+      for (const s of STEPS) {
+        const patch: Partial<MoveRender> = isHold
+          ? { side, hold: { heldMs: 3000, targetMs: 10000 } }
+          : { side, reps: { done: 2, target: 4, perSide: { left: side === 'right' ? 2 : 1, right: 0, cap: 2 } } };
+        const vm = moveScreen(id, s, patch);
+        const all = [vm.headline, ...vm.lines, vm.hint ?? '', vm.hud?.countText ?? ''];
+        const name = side === 'left' ? 'Left' : 'Right';
+        const expected = isHold ? `${name} side now` : `${name} side now (left ${side === 'right' ? 2 : 1}, right 0)`;
+        expect(vm.lines.filter(isSideLine)).toEqual([expected]);
+        expect(all.filter((t) => /\bleft \d\b/i.test(t) && !isSideLine(t))).toEqual([]);
+        // No other text that names the side to use.
+        expect(all.filter((t) => /\bnow the\b|\bother side\b/i.test(t))).toEqual([]);
+        expect(vm.hint).toBeUndefined();
+      }
+    }
+  });
+
+  it('a Move with no sides shows no side line', () => {
+    for (const r of ROUTINE.filter((x) => x.sides.length === 0)) {
+      for (const s of STEPS) {
+        const vm = moveScreen(r.moveId, s, { reps: { done: 1, target: 5 } });
+        expect(vm.lines.some(isSideLine)).toBe(false);
+      }
+    }
+  });
+});
+
+describe('a hint replaces the name and the side line (R12.8, R12.9, R24.11)', () => {
+  const hint = { kind: 'keep-feet-grounded', text: HINT_TEXTS['keep-feet-grounded'] } as const;
+
+  it('shows the hint and no name and no side line on a sided rep Move', () => {
+    const vm = moveScreen(
+      'ashva-vadivu',
+      'hinted',
+      { side: 'right', reps: { done: 2, target: 4, perSide: { left: 2, right: 0, cap: 2 } } },
+      { hint },
+    );
+    expect(vm.hint).toBe(HINT_TEXTS['keep-feet-grounded']);
+    expect(vm.headline).toBe('');
+    expect(vm.lines).toEqual([]);
+    expect(ids(vm)).toContain('skip');
+    expect(vm.hud?.countText).toBe('2/4');
+  });
+
+  it('shows the hint and no name and no side line on a sided hold', () => {
+    const vm = moveScreen(
+      'vrikshasana',
+      'hinted',
+      { side: 'left', hold: { heldMs: 2000, targetMs: 10000 } },
+      { hint: { kind: 'foot-near-knee', text: HINT_TEXTS['foot-near-knee'] } },
+    );
+    expect(vm.headline).toBe('');
+    expect(vm.lines).toEqual([]);
+    expect(labels(vm)).toEqual(['Chair or wall', 'Skip', 'Stop']);
+  });
+
+  it('shows the name again once the hint clears', () => {
+    const vm = moveScreen('vrikshasana', 'playing', { side: 'left', hold: { heldMs: 2000, targetMs: 10000 } });
+    expect(vm.headline).toBe('Vrikshasana');
+    expect(vm.lines).toEqual(['Left side now']);
+  });
+
+  it('shows no name on a get-ready step while a hint shows', () => {
+    const vm = moveScreen('side-dodge', 'getReady', {}, { hint });
+    expect(vm.headline).toBe('');
+    expect(vm.hint).toBe(HINT_TEXTS['keep-feet-grounded']);
+    // The hint also replaces the get-ready line; the buttons stay (R24.20).
+    expect(vm.lines).toEqual([]);
+    expect(ids(vm)).toEqual(['skip', 'stop']);
+  });
+
+  it.each(['getReady', 'recalibrating'] as const)('%s with a hint keeps the buttons and shows the get-ready line again without it', (s) => {
+    const withHint = moveScreen('vrikshasana', s, {}, { hint });
+    expect(withHint.lines).toEqual([]);
+    expect(ids(withHint)).toEqual(['toggleSupportAid', 'skip', 'stop']);
+    expect(moveScreen('vrikshasana', s).lines).toEqual([GET_READY_LINE]);
+  });
+
+  it('the Intro_Card hint replaces the gentler line and keeps the Gentler button and the countdown (R24.20)', () => {
+    const plain = moveScreen('vrikshasana', 'intro');
+    const vm = moveScreen('vrikshasana', 'intro', {}, { hint });
+    expect(plain.lines).toHaveLength(3);
+    expect(vm.lines).toEqual(plain.lines.slice(0, 2));
+    expect(vm.lines).not.toContain(INTRO_TEXTS.vrikshasana.gentler);
+    expect(vm.hint).toBe(HINT_TEXTS['keep-feet-grounded']);
+    expect(ids(vm)).toEqual(ids(plain));
+    expect(ids(vm)).toContain('gentler');
+    expect(vm.countdown).toEqual(plain.countdown);
+  });
+});
+
+describe('the skip offer with a hint (R24.21)', () => {
+  const hint = { kind: 'foot-near-knee', text: HINT_TEXTS['foot-near-knee'] } as const;
+
+  it('replaces "No rush." with the hint, hides Gentler and keeps the countdown and the other buttons', () => {
+    const vm = moveScreen('vrikshasana', 'offer', {}, { hint });
+    expect(vm.headline).toBe('');
+    expect(vm.hint).toBe('Rest your foot on your calf or inner thigh, not your knee.');
+    expect(vm.countdown).toEqual({ label: 'Moving on in 10 s', seconds: 10 });
+    expect(ids(vm)).toEqual(['toggleSupportAid', 'skip', 'stop']);
+  });
+
+  it('shows "No rush." and Gentler again with no hint', () => {
+    const vm = moveScreen('vrikshasana', 'offer');
+    expect(vm.headline).toBe('No rush.');
+    expect(ids(vm)).toEqual(['gentler', 'toggleSupportAid', 'skip', 'stop']);
+  });
+});
+
+describe('side line in its three forms (R12.8)', () => {
+  it('sided rep Move: "<Side> side now (left L, right R)" with the raw counts, over-cap included', () => {
+    const vm = moveScreen('side-dodge', 'playing', {
+      side: 'right',
+      reps: { done: 3, target: 4, perSide: { left: 3, right: 1, cap: 2 } },
+    });
+    expect(vm.lines).toEqual(['Right side now (left 3, right 1)']);
+    expect(vm.hud?.countText).toBe('3/4');
+  });
+
+  it('sided hold: "<Side> side now"', () => {
+    const vm = moveScreen('virabhadrasana-ii', 'playing', { side: 'right', hold: { heldMs: 7000, targetMs: 10000 } });
+    expect(vm.lines).toEqual(['Right side now']);
+    expect(vm.hud?.countText).toBe('7/10 s');
+  });
+
+  it('unsided Move: no side line', () => {
+    expect(moveScreen('gaja-vadivu', 'playing', { reps: { done: 1, target: 5 } }).lines).toEqual([]);
+    expect(moveScreen('pranamasana', 'playing', { hold: { heldMs: 1000, targetMs: 10000 } }).lines).toEqual([]);
+  });
+});
+
+describe('layout of each screen (R24.6, R24.11, R24.12)', () => {
+  it('is compact on the compact steps, intro on the Intro_Card and card elsewhere', () => {
+    for (const s of COMPACT) expect(moveScreen('gaja-vadivu', s).layout).toBe('compact');
+    expect(moveScreen('gaja-vadivu', 'intro').layout).toBe('intro');
+    for (const s of ['title', 'notice', 'modeChoice', 'cameraSetup', 'framing', 'calibrating', 'breath', 'dawn'] as const) {
+      expect(toViewModel(render(s)).layout).toBe('card');
+    }
+  });
+});
+
 describe('skip offer', () => {
-  it('shows No rush., the countdown, Gentler and Skip now', () => {
+  it('shows No rush., the countdown, Gentler and Skip, and no name and no side line (R10.8)', () => {
     const vm = moveScreen('gaja-vadivu', 'offer', { reps: { done: 0, target: 5 } });
     expect(vm.headline).toBe('No rush.');
     expect(vm.countdown).toEqual({ label: 'Moving on in 10 s', seconds: 10 });
-    expect(labels(vm)).toEqual(['Gentler', 'Skip now', 'Stop']);
+    expect(labels(vm)).toEqual(['Gentler', 'Skip', 'Stop']);
     expect(vm.skipVisible).toBe(true);
+    expect(vm.lines).toEqual([]);
+    expect(vm.hud?.countText).toBe('0/5');
+  });
+
+  it('shows no side line in the offer of a sided Move', () => {
+    const vm = moveScreen('ashva-vadivu', 'offer', {
+      side: 'right',
+      reps: { done: 2, target: 4, perSide: { left: 2, right: 0, cap: 2 } },
+    });
+    expect(vm.lines).toEqual([]);
+    expect(vm.headline).toBe('No rush.');
   });
 
   it('counts down in whole seconds', () => {
@@ -261,7 +456,8 @@ describe('skip offer', () => {
   it('omits Gentler when it is already on', () => {
     const vm = moveScreen('gaja-vadivu', 'offer', {}, { gentler: true });
     expect(ids(vm)).not.toContain('gentler');
-    expect(labels(vm)).toContain('Skip now');
+    expect(labels(vm)).toContain('Skip');
+    expect(labels(vm)).not.toContain('Skip now');
   });
 
   it('the offer has no blaming text', () => {
@@ -277,7 +473,7 @@ describe('chair or wall toggle', () => {
   it.each(sub)('is on both balance Moves at %s', (s) => {
     for (const id of ['virabhadrasana-ii', 'vrikshasana'] as const) {
       const vm = moveScreen(id, s);
-      expect(vm.buttons.find((b) => b.id === 'toggleSupportAid')?.label).toBe('Use a chair or wall');
+      expect(vm.buttons.find((b) => b.id === 'toggleSupportAid')?.label).toBe('Chair or wall');
     }
   });
 

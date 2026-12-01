@@ -91,6 +91,66 @@ describe('repository hygiene', () => {
     expect(scan()).toEqual([]);
   });
 
+  describe('favicon (requirement 25.9)', () => {
+    const ICON_LINK = /<link\s+rel="icon"[^>]*\shref="([^"]*)"[^>]*>/i;
+    const MAX_ICON_BYTES = 10000;
+
+    /** The page's own URL path and the folder Vite serves `public/` from (the site root). */
+    const PAGES: ReadonlyArray<readonly [string, string]> = [
+      ['index.html', '/index.html'],
+      ['dev/recorder.html', '/dev/recorder.html'],
+    ];
+
+    function hrefOf(page: string): string {
+      return ICON_LINK.exec(readFileSync(page, 'utf8'))?.[1] ?? '';
+    }
+
+    /** Resolves a relative href against the page URL, with the site root as the base. */
+    function resolveFromSiteRoot(pageUrl: string, href: string): string {
+      return new URL(href, `http://site.invalid${pageUrl}`).pathname;
+    }
+
+    it.each(PAGES)('%s links an icon by a relative path', (page) => {
+      const href = hrefOf(page);
+      expect(href).not.toBe('');
+      expect(href).not.toMatch(/^[a-z][a-z0-9+.-]*:/i); // no scheme
+      expect(href).not.toMatch(/^\/\//); // no host
+      expect(href).not.toMatch(/^\//); // no leading slash
+    });
+
+    it.each(PAGES)('%s link resolves to a file under public/', (page, pageUrl) => {
+      const resolved = resolveFromSiteRoot(pageUrl, hrefOf(page));
+      expect(resolved).toBe('/favicon.svg');
+      expect(existsSync(`public${resolved}`)).toBe(true);
+    });
+
+    it('the icon is small, plain shapes and has no external reference', () => {
+      const bytes = readFileSync('public/favicon.svg');
+      expect(bytes.length).toBeGreaterThan(0);
+      expect(bytes.length).toBeLessThanOrEqual(MAX_ICON_BYTES);
+      const text = bytes.toString('utf8');
+      expect(text).toMatch(/^<svg\b/);
+      expect(text).not.toMatch(/<(script|image|use|foreignObject|style)\b|href=|url\(|@import|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i);
+    });
+
+    it('the icon is tracked or staged so that the link does not 404 on the site', () => {
+      const listed = execFileSync('git', ['ls-files', '--cached', 'public/favicon.svg'], { encoding: 'utf8' });
+      expect(listed.trim()).toBe('public/favicon.svg');
+    });
+  });
+
+  describe('README (requirement 25.10)', () => {
+    it('says in one sentence that the Content-Security-Policy blocks the MediaPipe logger', () => {
+      const text = readFileSync('README.md', 'utf8');
+      const sentences = text.split(/(?<=\.)\s+/);
+      const matching = sentences.filter(
+        (s) => /Content-Security-Policy/.test(s) && s.includes('odml.pa.googleapis.com') && /logger/i.test(s),
+      );
+      expect(matching.length).toBe(1);
+      expect(matching[0]).toMatch(/blocked/i);
+    });
+  });
+
   describe('matchers', () => {
     const drive = 'C' + ':' + '\\';
     it('catches a real Windows user path', () => {

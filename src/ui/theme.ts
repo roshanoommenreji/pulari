@@ -1,30 +1,11 @@
 /**
  * Overlay theme tokens: pure data and pure functions, no DOM.
- * Sizes follow Requirement 24 (headline at least 64 px and body at least
- * 32 px at a viewport height of 1080 px, nothing under 22 px). Colours are
- * fixed pairs so a unit test can check a 7:1 contrast for each one (R24.4).
- * System font stack only, no font file (D52).
+ * Colours are fixed pairs so a unit test can check a 7:1 contrast for each
+ * one (R24.4). The type sizes and the layout live in `hudLayout.ts` (R24.1 to
+ * R24.3, R24.10 to R24.12). System font stack only, no font file (D52).
  */
 
-export interface FluidSize {
-  readonly minPx: number;
-  /** Preferred size as a percentage of the viewport height (the `vh` unit). */
-  readonly vh: number;
-  readonly maxPx: number;
-}
-
-export const HEADLINE_SIZE: FluidSize = { minPx: 40, vh: 6, maxPx: 96 };
-export const BODY_SIZE: FluidSize = { minPx: 22, vh: 3.2, maxPx: 48 };
-
-/** Requirement 24 minimums. */
-export const REFERENCE_VIEWPORT_HEIGHT_PX = 1080;
-export const MIN_HEADLINE_AT_REFERENCE_PX = 64;
-export const MIN_BODY_AT_REFERENCE_PX = 32;
-export const MIN_TEXT_PX = 22;
 export const MIN_CONTRAST_RATIO = 7;
-
-/** Line length of the single centred column, in characters. */
-export const COLUMN_CHARS = 40;
 
 export const FONT_STACK =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
@@ -102,17 +83,4 @@ export function contrastRatio(a: string, b: string): number {
   const hi = Math.max(la, lb);
   const lo = Math.min(la, lb);
   return (hi + CONTRAST_OFFSET) / (lo + CONTRAST_OFFSET);
-}
-
-/** The CSS `clamp()` value for a size token. */
-export function clampCss(size: FluidSize): string {
-  return `clamp(${size.minPx}px, ${size.vh}vh, ${size.maxPx}px)`;
-}
-
-const PERCENT = 100;
-
-/** The pixel size a token resolves to at a given viewport height. */
-export function sizeAtViewportHeight(size: FluidSize, viewportHeightPx: number): number {
-  const preferred = (size.vh / PERCENT) * viewportHeightPx;
-  return Math.min(size.maxPx, Math.max(size.minPx, preferred));
 }

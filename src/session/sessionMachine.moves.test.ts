@@ -518,7 +518,7 @@ describe('hints', () => {
     expect(run.move.subState).toBe('playing');
   });
 
-  it('shows the side hints through the prompted side', () => {
+  it('switches the prompted side after the left side completes (the only side text, D69)', () => {
     const reps = atMove('ashva-vadivu');
     reps.reps('left', 1);
     reps.reps('left', 2);

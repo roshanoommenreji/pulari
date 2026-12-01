@@ -1,0 +1,257 @@
+import type { OverlayLayout, OverlayViewModel } from '../session/viewModel';
+
+/**
+ * Overlay layout and type scale as pure data (design: Accessibility and
+ * Readability Rules, Overlay layout; D66, D67, D73, D75). No DOM. The
+ * stylesheet takes its `clamp()` strings and region edges from here, and the
+ * layout tests read the same constants, so the tests check what the player
+ * gets.
+ */
+
+/** A rectangle in fractions of the viewport (0 to 1). */
+export interface FractionRect {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+}
+
+/** A rectangle in pixels. Same shape as `Box` in `src/game/assets/storyMath.ts`. */
+export interface Rect {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** Where a Compact_Step draws (Requirement 24, criterion 11). */
+export const COMPACT_BAND: FractionRect = Object.freeze({ x0: 0.02, x1: 0.98, y0: 0.61, y1: 0.98 });
+/** The Left_Panel's largest share of the Compact_Band's inner width. */
+export const LEFT_PANEL_MAX = 0.64;
+/** The Right_Panel's largest share of the Compact_Band's inner width. */
+export const RIGHT_PANEL_MAX = 0.34;
+/**
+ * The Compact_Band has no horizontal padding of its own: the panels carry the
+ * padding, so the band's inner width is its width (design: Overlay layout).
+ */
+export const BAND_PADDING_X_VH = 0;
+/**
+ * Where the Intro_Card draws (Requirement 24, criterion 12). `y0` is the
+ * highest the card may reach; the card is anchored to the bottom and only as
+ * tall as its text.
+ */
+export const INTRO_CARD_REGION: FractionRect = Object.freeze({ x0: 0.02, x1: 0.98, y0: 0.18, y1: 0.98 });
+/** The right share of the Intro_Card's inner width kept free beside the instruction and the gentler line. */
+export const FIGURE_RESERVE = 0.26;
+
+/** The centred card of every screen that is not a Move step (Requirement 24, criterion 6). */
+export const CARD = Object.freeze({ maxWidthVw: 80, maxHeightVh: 96 });
+
+/** Padding inside a panel or card, and the gap between its blocks, in vh. */
+export const PADDING_VH = 2;
+export const BLOCK_GAP_VH = 1;
+/** The height of the progress bar under the count, in vh. */
+export const FILL_BAR_VH = 1.5;
+
+export type TypeRole = 'headline' | 'moveHeadline' | 'body' | 'button' | 'count';
+
+export interface FluidSize {
+  readonly minPx: number;
+  /** Preferred size as a percentage of the viewport height (the `vh` unit). */
+  readonly vh: number;
+  readonly maxPx: number;
+  /** Bold text: the overflow estimate uses the wider bold glyph width. */
+  readonly bold: boolean;
+}
+
+/** Requirement 24, criteria 1, 2, 10, 17 and 18. */
+export const TYPE_SCALE: Readonly<Record<TypeRole, FluidSize>> = Object.freeze({
+  headline: Object.freeze({ minPx: 56, vh: 9, maxPx: 140, bold: true }),
+  moveHeadline: Object.freeze({ minPx: 44, vh: 7, maxPx: 110, bold: true }),
+  body: Object.freeze({ minPx: 32, vh: 5, maxPx: 72, bold: false }),
+  button: Object.freeze({ minPx: 32, vh: 3.5, maxPx: 54, bold: true }),
+  count: Object.freeze({ minPx: 72, vh: 12, maxPx: 200, bold: true }),
+});
+
+/** No text is smaller than this at any viewport size (Requirement 24, criterion 3). */
+export const MIN_TEXT_PX = 32;
+/** Minimum button height in em (Requirement 24, criterion 18). */
+export const BUTTON_MIN_HEIGHT_EM = 1.9;
+
+const PERCENT = 100;
+
+/** The pixel size a role resolves to at a viewport height. */
+export function typePx(role: TypeRole, viewportH: number): number {
+  const size = TYPE_SCALE[role];
+  return Math.min(size.maxPx, Math.max(size.minPx, (size.vh / PERCENT) * viewportH));
+}
+
+/** The CSS `clamp()` value of a role. */
+export function cssClamp(role: TypeRole): string {
+  const size = TYPE_SCALE[role];
+  return `clamp(${size.minPx}px, ${size.vh}vh, ${size.maxPx}px)`;
+}
+
+/** A fractional rectangle in pixels. */
+export function toPixels(rect: FractionRect, viewportW: number, viewportH: number): Rect {
+  return {
+    x0: rect.x0 * viewportW,
+    x1: rect.x1 * viewportW,
+    y0: rect.y0 * viewportH,
+    y1: rect.y1 * viewportH,
+  };
+}
+
+/** The Compact_Band in pixels. */
+export function compactBandRect(viewportW: number, viewportH: number): Rect {
+  return toPixels(COMPACT_BAND, viewportW, viewportH);
+}
+
+/** The Intro_Card_Region in pixels (the card may reach its top edge at most). */
+export function introRegionRect(viewportW: number, viewportH: number): Rect {
+  return toPixels(INTRO_CARD_REGION, viewportW, viewportH);
+}
+
+/** The centred card's largest rectangle, in pixels. */
+export function cardRect(viewportW: number, viewportH: number): Rect {
+  const w = (CARD.maxWidthVw / PERCENT) * viewportW;
+  const h = (CARD.maxHeightVh / PERCENT) * viewportH;
+  return { x0: (viewportW - w) / 2, x1: (viewportW + w) / 2, y0: (viewportH - h) / 2, y1: (viewportH + h) / 2 };
+}
+
+/** The Compact_Band's inner width in pixels: its width minus its horizontal padding. */
+export function bandInnerWidth(viewportW: number, viewportH: number): number {
+  const band = compactBandRect(viewportW, viewportH);
+  return band.x1 - band.x0 - 2 * ((BAND_PADDING_X_VH / PERCENT) * viewportH);
+}
+
+/** The widest a Compact_Step panel may be, in pixels (64% or 34% of the band's inner width). */
+export function panelMaxWidth(region: 'left' | 'right', viewportW: number, viewportH: number): number {
+  return (region === 'left' ? LEFT_PANEL_MAX : RIGHT_PANEL_MAX) * bandInnerWidth(viewportW, viewportH);
+}
+
+// ------------------------------------------------------------- Regions
+
+/** The parts of the overlay. Which region holds which part depends on the layout. */
+export const PARTS = ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hud', 'countdown', 'hint', 'buttons'] as const;
+export type Part = (typeof PARTS)[number];
+/** `card`: the centred card. `left`, `right`: the two Compact_Step panels. `intro`: the Intro_Card. */
+export type Region = 'card' | 'left' | 'right' | 'intro';
+
+/** The regions of a layout, in the order they are drawn. */
+export function regionsOf(layout: OverlayLayout): ReadonlyArray<Region> {
+  switch (layout) {
+    case 'card':
+      return ['card'];
+    case 'compact':
+      return ['left', 'right'];
+    case 'intro':
+      return ['intro'];
+  }
+}
+
+/**
+ * The parts each region holds, in drawing order. Compact_Step: the Left_Panel
+ * holds the name, the side line (or the hint in their place), the countdown
+ * and the buttons; the Right_Panel holds the count and the bar. Intro_Card:
+ * the name, the instruction, the target row (target line and countdown), the
+ * gentler line and the buttons. Other screens: the one card.
+ */
+export function partsOf(layout: OverlayLayout, region: Region): ReadonlyArray<Part> {
+  switch (layout) {
+    case 'card':
+      return region === 'card' ? ['headline', 'linesMain', 'hud', 'countdown', 'hint', 'buttons'] : [];
+    case 'compact':
+      if (region === 'left') return ['headline', 'linesMain', 'countdown', 'hint', 'buttons'];
+      return region === 'right' ? ['hud'] : [];
+    case 'intro':
+      return region === 'intro' ? ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hint', 'buttons'] : [];
+  }
+}
+
+/** The lines of an Intro_Card: the instruction, the target line and the gentler line, in this order. */
+export interface IntroLines {
+  readonly instruction: ReadonlyArray<string>;
+  readonly target: ReadonlyArray<string>;
+  readonly gentler: ReadonlyArray<string>;
+}
+
+export function splitIntroLines(lines: ReadonlyArray<string>): IntroLines {
+  return { instruction: lines.slice(0, 1), target: lines.slice(1, 2), gentler: lines.slice(2) };
+}
+
+/** One block of text in a region. */
+export type TextBlock =
+  | { readonly kind: 'headline'; readonly text: string }
+  | { readonly kind: 'line'; readonly text: string; readonly reserve: boolean }
+  | { readonly kind: 'count'; readonly text: string }
+  | { readonly kind: 'countdown'; readonly text: string }
+  | { readonly kind: 'hint'; readonly text: string }
+  /** The Intro_Card's target line with the countdown on the same row. */
+  | { readonly kind: 'row'; readonly texts: ReadonlyArray<string> };
+
+export interface RegionPlan {
+  readonly region: Region;
+  readonly blocks: ReadonlyArray<TextBlock>;
+  /** Button labels, drawn after the blocks. */
+  readonly buttons: ReadonlyArray<string>;
+}
+
+/** What each region of a view model holds. Regions with nothing to show are left out. */
+export function planRegions(vm: OverlayViewModel): RegionPlan[] {
+  const intro = vm.layout === 'intro' ? splitIntroLines(vm.lines) : undefined;
+  const block = (part: Part): TextBlock[] => {
+    const nonEmpty = (t: string): boolean => t !== '';
+    switch (part) {
+      case 'headline':
+        return nonEmpty(vm.headline) ? [{ kind: 'headline', text: vm.headline }] : [];
+      case 'linesMain': {
+        const texts = intro === undefined ? vm.lines : intro.instruction;
+        return texts.filter(nonEmpty).map((text) => ({ kind: 'line', text, reserve: intro !== undefined }));
+      }
+      case 'targetRow': {
+        const texts = [...(intro?.target ?? []), ...(vm.countdown === undefined ? [] : [vm.countdown.label])];
+        return texts.length === 0 ? [] : [{ kind: 'row', texts }];
+      }
+      case 'linesExtra':
+        return (intro?.gentler ?? []).filter(nonEmpty).map((text) => ({ kind: 'line', text, reserve: true }));
+      case 'hud':
+        return vm.hud === undefined ? [] : [{ kind: 'count', text: vm.hud.countText }];
+      case 'countdown':
+        return vm.countdown === undefined || vm.layout === 'intro' ? [] : [{ kind: 'countdown', text: vm.countdown.label }];
+      case 'hint':
+        return vm.hint === undefined ? [] : [{ kind: 'hint', text: vm.hint }];
+      case 'buttons':
+        return [];
+    }
+  };
+  const plans: RegionPlan[] = [];
+  for (const region of regionsOf(vm.layout)) {
+    const parts = partsOf(vm.layout, region);
+    const blocks = parts.flatMap(block);
+    const buttons = parts.includes('buttons') ? vm.buttons.map((b) => b.label) : [];
+    if (blocks.length > 0 || buttons.length > 0) plans.push({ region, blocks, buttons });
+  }
+  return plans;
+}
+
+/** The pixel rectangle available to a region at a viewport size. */
+export function regionRect(region: Region, viewportW: number, viewportH: number): Rect {
+  switch (region) {
+    case 'card':
+      return cardRect(viewportW, viewportH);
+    case 'intro':
+      return introRegionRect(viewportW, viewportH);
+    case 'left':
+    case 'right':
+      return compactBandRect(viewportW, viewportH);
+  }
+}
+
+/** The widest a region may be, in pixels. */
+export function regionMaxWidth(region: Region, viewportW: number, viewportH: number): number {
+  const rect = regionRect(region, viewportW, viewportH);
+  return region === 'left' || region === 'right'
+    ? panelMaxWidth(region, viewportW, viewportH)
+    : rect.x1 - rect.x0;
+}

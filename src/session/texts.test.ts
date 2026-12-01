@@ -7,6 +7,7 @@ import {
   BREATH_HEADLINE,
   BREATH_LINE,
   CALIBRATING_LINE,
+  CAMERA_LOADING_NOTE,
   CAMERA_STARTING,
   CONTINUE_LABEL,
   DAWN_COME_BACK,
@@ -14,7 +15,6 @@ import {
   GET_READY_LINE,
   HINT_CAMERA_STOPPED,
   HINT_LAST_POSITION,
-  HINT_OTHER_SIDE,
   HINT_TEXTS,
   INTRO_TEXTS,
   NOTICE_GENTLER,
@@ -26,16 +26,16 @@ import {
   OFFER_CAMERA_COULD_NOT_START,
   OFFER_CAMERA_DENIED,
   OFFER_HEADLINE,
-  OFFER_SKIP_NOW,
+  SKIP_LABEL,
+  SUPPORT_TOGGLE_LABEL,
   REST_WELL,
   STOP_LABEL,
   breathLeftLabel,
   holdFillText,
-  holdSideHint,
   holdSrText,
   repSrText,
+  shortMoveName,
   sidePromptLine,
-  sidedCountText,
   introCountdownLabel,
   keyboardOfferLine,
   movingOnLabel,
@@ -96,9 +96,6 @@ function movementHintStrings(): string[] {
   return [
     HINT_TEXTS['keep-feet-grounded'],
     HINT_TEXTS['foot-near-knee'],
-    HINT_OTHER_SIDE,
-    holdSideHint('left'),
-    holdSideHint('right'),
   ];
 }
 
@@ -109,10 +106,10 @@ function allStrings(): string[] {
     if (typeof value === 'string') out.push(value);
   }
   out.push(...NOTICE_LINES, ...Object.values(HINT_TEXTS), ...introStrings());
-  out.push(holdSideHint('left'), holdSideHint('right'));
+  out.push(...MOVES.map((id) => shortMoveName(INTRO_TEXTS[id].displayName)));
   out.push(introCountdownLabel(8), movingOnLabel(10), repCountText(2, 5));
   out.push(streakLine(1), streakLine(2));
-  out.push(sidedCountText(2, 1), sidePromptLine('left'), sidePromptLine('right'));
+  out.push(sidePromptLine('left'), sidePromptLine('right'), sidePromptLine('right', { left: 2, right: 1 }));
   out.push(holdFillText(4200, 10000), repSrText(2, 5), holdSrText(4200, 10000), breathLeftLabel(42));
   for (const r of ['camera-denied', 'model-load-failed', 'calibration-failed', 'camera-lost'] as const) {
     out.push(keyboardOfferLine(r));
@@ -131,7 +128,7 @@ describe('notice texts', () => {
     );
     expect(NOTICE_STREAK).toBe('Your streak is saved only in this browser.');
     expect(NOTICE_GENTLER).toBe(
-      'Every move has a gentler option, and you can skip any move at any time.',
+      'Every move has a gentler option, and you can skip any move at any time. The sun still rises.',
     );
     expect(NOTICE_LINES).toEqual([NOTICE_SAFETY, NOTICE_PRIVACY, NOTICE_STREAK, NOTICE_GENTLER]);
   });
@@ -171,17 +168,22 @@ describe('exact fixed strings', () => {
 
   it('offer, counts and countdowns', () => {
     expect(OFFER_HEADLINE).toBe('No rush.');
-    expect(OFFER_SKIP_NOW).toBe('Skip now');
+    expect(SKIP_LABEL).toBe('Skip');
+    expect(SUPPORT_TOGGLE_LABEL).toBe('Chair or wall');
+    expect(Object.keys(texts)).not.toContain('OFFER_SKIP_NOW');
     expect(movingOnLabel(10)).toBe('Moving on in 10 s');
     expect(introCountdownLabel(8)).toBe('Starting in 8 s');
-    expect(repCountText(2, 5)).toBe('2 of 5');
+    expect(repCountText(3, 5)).toBe('3/5');
   });
 
   it('hud and breath texts', () => {
-    expect(sidedCountText(2, 1)).toBe('Left 2, right 1');
     expect(sidePromptLine('left')).toBe('Left side now');
     expect(sidePromptLine('right')).toBe('Right side now');
-    expect(holdFillText(4200, 10000)).toBe('Held 4 of 10 s');
+    expect(sidePromptLine('right', { left: 2, right: 1 })).toBe('Right side now (left 2, right 1)');
+    expect(sidePromptLine('left', { left: 0, right: 0 })).toBe('Left side now (left 0, right 0)');
+    expect(Object.keys(texts)).not.toContain('sidedCountText');
+    expect(holdFillText(7200, 10000)).toBe('7/10 s');
+    expect(holdFillText(-5, 5000)).toBe('0/5 s');
     expect(repSrText(2, 5)).toBe('2 of 5 reps counted');
     expect(holdSrText(4200, 10000)).toBe('Held 4 of 10 seconds');
     expect(breathLeftLabel(42)).toBe('42 s left');
@@ -190,6 +192,47 @@ describe('exact fixed strings', () => {
   it('Stop and rest texts', () => {
     expect(STOP_LABEL).toBe('Stop');
     expect(REST_WELL).toBe("Rest well. Come back when you're ready.");
+  });
+});
+
+describe('camera setup note (R4.14, D70)', () => {
+  it('is the user-given text, verbatim', () => {
+    expect(CAMERA_LOADING_NOTE).toBe('Loading the pose tracker. The first time can take a minute.');
+  });
+});
+
+describe('short Move names (R12.9)', () => {
+  it('drops the bracketed gloss', () => {
+    expect(shortMoveName('Gaja vadivu (elephant squat)')).toBe('Gaja vadivu');
+    expect(shortMoveName(INTRO_TEXTS['virabhadrasana-ii'].displayName)).toBe('Virabhadrasana II');
+    expect(shortMoveName(INTRO_TEXTS['hasta-uttanasana'].displayName)).toBe('Hasta Uttanasana');
+  });
+
+  it('leaves a name with no gloss unchanged', () => {
+    expect(shortMoveName('Side dodge')).toBe('Side dodge');
+    expect(shortMoveName('Standing forward bend')).toBe('Standing forward bend');
+    expect(shortMoveName('')).toBe('');
+  });
+
+  it('is shorter than the full name only for the Moves that have a gloss', () => {
+    for (const id of MOVES) {
+      const full = INTRO_TEXTS[id].displayName;
+      expect(full.startsWith(shortMoveName(full))).toBe(true);
+      expect(shortMoveName(full)).not.toContain('(');
+    }
+  });
+});
+
+describe('side hints are gone (R7.5, R7.12, R12.8, D69)', () => {
+  it('no side-hint constant or function is exported', () => {
+    expect(Object.keys(texts)).not.toContain('HINT_OTHER_SIDE');
+    expect(Object.keys(texts)).not.toContain('holdSideHint');
+  });
+
+  it('no player-facing string tells the player which side to use except the side prompt line', () => {
+    for (const s of allStrings()) {
+      expect(s).not.toMatch(/\bNow the (other|left|right) side\b/i);
+    }
   });
 });
 
@@ -202,8 +245,6 @@ describe('hints', () => {
       'keep-feet-grounded': 'Please keep both feet on the floor. No jumping.',
       'foot-near-knee': 'Rest your foot on your calf or inner thigh, not your knee.',
     });
-    expect(HINT_OTHER_SIDE).toBe('Now the other side.');
-    expect(holdSideHint('right')).toBe('Now the right side.');
     expect(HINT_LAST_POSITION).toBe(
       'Using your last position. Stand where you started for best results.',
     );
@@ -240,17 +281,16 @@ describe('intro card texts', () => {
   });
 
   it('has the exact gentler lines', () => {
-    const tail = 'Skip anytime; the sun still rises.';
     const lines: Record<MoveId, string> = {
-      'gaja-vadivu': `Do fewer: 3 instead of 5. ${tail}`,
-      'ashva-vadivu': `Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like. ${tail}`,
-      'kalari-leg-swing': `Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like. ${tail}`,
-      'side-dodge': `Do fewer: 1 each way instead of 2. ${tail}`,
-      pranamasana: `Hold for 5 seconds instead of 10. ${tail}`,
-      'hasta-uttanasana': `Hold for 5 seconds instead of 10. ${tail}`,
-      'standing-forward-bend': `Hold for 5 seconds instead of 10. ${tail}`,
-      'virabhadrasana-ii': `Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like. ${tail}`,
-      vrikshasana: `Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance. ${tail}`,
+      'gaja-vadivu': `Do fewer: 3 instead of 5.`,
+      'ashva-vadivu': `Do fewer: 1 on each side instead of 2. Rest a hand on a chair back for balance if you like.`,
+      'kalari-leg-swing': `Do fewer: 1 on each side instead of 2. Rest a hand on a wall or chair for balance if you like.`,
+      'side-dodge': `Do fewer: 1 each way instead of 2.`,
+      pranamasana: `Hold for 5 seconds instead of 10.`,
+      'hasta-uttanasana': `Hold for 5 seconds instead of 10.`,
+      'standing-forward-bend': `Hold for 5 seconds instead of 10.`,
+      'virabhadrasana-ii': `Hold for 5 seconds instead of 10. Use a chair or wall for balance if you like.`,
+      vrikshasana: `Rest your heel against your standing ankle with your toes on the floor. Hold for 5 seconds instead of 10, with a chair or wall for balance.`,
     };
     for (const id of MOVES) {
       expect(INTRO_TEXTS[id].gentler).toBe(lines[id]);
@@ -311,7 +351,9 @@ describe('intro card texts', () => {
   it('offers a gentler line for every Move', () => {
     for (const id of MOVES) {
       expect(INTRO_TEXTS[id].gentler.length).toBeGreaterThan(0);
-      expect(INTRO_TEXTS[id].gentler).toContain('Skip anytime; the sun still rises.');
+      // The skip tail moved to the notice (R9.11, R9.12, R2.4).
+      expect(INTRO_TEXTS[id].gentler).not.toContain('Skip anytime');
+      expect(INTRO_TEXTS[id].gentler).not.toContain('sun still rises');
     }
   });
 });
