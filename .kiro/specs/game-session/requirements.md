@@ -662,7 +662,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, f
 | 21 | Fixture replay pose source | 21.1 to 21.7 | — | — | — |
 | 22 | Production exclusion of dev code | 22.1, 22.3 | — | 22.2, 22.4, 22.5 | — |
 | 23 | Architecture boundaries | 23.1 to 23.4, 23.6, 23.8 | — | — | 23.5, 23.7 |
-| 24 | Readability | 24.1 to 24.4, 24.10 to 24.15, 24.17 to 24.19 (11 to 15 reworded: Compact_Band, Left_Panel, Right_Panel, Intro_Card_Region, 0.50 and 0.54 em; 17 to 19 new) | — | — | 24.5 to 24.9, 24.16 (24.1 to 24.3 also checked in the browser) |
+| 24 | Readability | 24.1 to 24.4, 24.10 to 24.15, 24.17 to 24.22 (11 to 15 reworded: Compact_Band, Left_Panel, Right_Panel, Intro_Card_Region, 0.50 and 0.54 em; 17 to 19 new; 20 to 22 new: 24.20 in `src/session/viewModel.test.ts` and `tests/layout/overflow.test.ts`, 24.21 in `src/session/offerHint.test.ts`, `src/session/renderState.test.ts`, `src/session/viewModel.test.ts` and `tests/layout/overflow.test.ts`, 24.22 in `tests/layout/overflow.test.ts` and `src/session/offerHint.test.ts`) | — | — | 24.5 to 24.9, 24.16, 24.23 (24.1 to 24.3 also checked in the browser) |
 | 25 | Dependencies and housekeeping | 25.1 to 25.4, 25.7 to 25.10 | — | — | 25.5, 25.6 |
 | 26 | Testing requirements | 26.2 to 26.4, 26.6 to 26.9, 26.11 to 26.16 | 26.1 | 26.5 | 26.10 |
 | 27 | Stop control | 27.1 to 27.9, 27.11, 27.12 | — | — | 27.10 |

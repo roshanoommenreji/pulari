@@ -251,7 +251,7 @@ Test file convention: each property test lives in its own file `tests/properties
     - Checked by hand after the task (Requirement 24, criterion 16): both window sizes in a real browser, with the sun and all three ghosts visible during every Move step and no clipped text.
     - _Requirements: 13.4, 24.1, 24.2, 24.3, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13, 24.14, 24.15, 24.16, 24.17, 24.18, 24.19, 24.20, 24.21, 24.22, 24.23, 2.4, 8.8, 8.16, 9.1, 9.11, 9.12, 9.15, 10.8, 4.12, 4.14, 7.5, 7.12, 12.1, 12.3, 12.5, 12.8, 12.9, 25.9, 25.10, 26.16_
 
-- [~] 11. Final checkpoint - Ensure all tests pass
+- [x] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise. Confirm `git diff --stat src/detector` is empty, `git status` shows no `fixtures/video/`, `.vitest/`, `dist/` or `.env`, and confirm that no decision is open (wording W and the Stop control were decided by the user).
 
 ## Notes

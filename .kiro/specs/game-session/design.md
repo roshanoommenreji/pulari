@@ -1141,7 +1141,7 @@ Analyze Requirements was done by hand against this design and the steering files
 
 **Needs the user:** nothing is pending in the spec. Both earlier open items were decided by the user and are recorded as D4 and D5. The one step that needs the user later is the real webcam check (task 9.7). The earlier list is kept below for the record.
 
-**Decided (were marked PENDING USER DECISION):**
+**Decided after review (earlier pending decisions):**
 
 1. **Wording W.** The title ("Pulari", "Begin"), camera setup ("Starting the camera..."), model-failure ("The camera could not start. You can still play with the keyboard."), camera-lost hint ("The camera stopped. You can keep going with the keyboard.") and breath texts ("Breathe", "Breathe in slowly as the lamp grows. Breathe out as it softens.") are player-facing and no rule covers them. The user kept the written defaults. Criteria: 1.10, 4.3, 4.8, 4.10, 17.7.
 2. **Stop control.** `safety.md` says "Stop if anything hurts". The user chose to add a Stop button and the Esc key (Requirement 27), replacing the default of criterion 13.7 (no control other than Skip). Nothing is stored if the tab is closed.
