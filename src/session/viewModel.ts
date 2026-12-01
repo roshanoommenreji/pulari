@@ -1,3 +1,4 @@
+import type { MoveId, Side } from '../detector';
 import type { MoveRender, RenderScreen, RenderState } from './renderState';
 import {
   BEGIN_LABEL,
@@ -108,6 +109,25 @@ export interface OverlayViewModel {
   readonly stopVisible: boolean;
   /** Always present: the Mute_Button is on every screen. */
   readonly mute: MuteButtonVm;
+  /**
+   * Which still figure to draw beside the text (haunted-ui-and-audio,
+   * Requirement 11). `calibration` on the calibrating screen and on a get-ready
+   * or recalibrating step while the get-ready line shows; nothing otherwise.
+   */
+  readonly figure: 'calibration' | undefined;
+  /**
+   * Which move figure to draw (haunted-ui-and-audio Requirements 10.2, 10.3):
+   * `full` in the Intro_Card, `compact` above the count of a playing, hinted
+   * or offer step. `side` is the prompted side from the RenderState. The
+   * overlay asks the figure source for the drawing; nothing is drawn here.
+   */
+  readonly moveFigure: MoveFigureVm | undefined;
+}
+
+export interface MoveFigureVm {
+  readonly moveId: MoveId;
+  readonly side: Side | undefined;
+  readonly size: 'full' | 'compact';
 }
 
 const clamp01 = (n: number): number => (!Number.isFinite(n) || n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -146,7 +166,17 @@ function sideLines(move: MoveRender): string[] {
   return [sidePromptLine(move.side, perSide === undefined ? undefined : { left: perSide.left, right: perSide.right })];
 }
 
-type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible' | 'mute'>;
+type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible' | 'mute' | 'figure' | 'moveFigure'>;
+
+/** The move figure of a Move step: full in the intro, compact beside a count, none otherwise. */
+function moveFigureFor(render: RenderState, hud: Body['hud']): MoveFigureVm | undefined {
+  const move = render.move;
+  if (render.screen !== 'move' || move === undefined) return undefined;
+  const base = { moveId: move.moveId, side: move.side };
+  if (move.subState === 'intro') return { ...base, size: 'full' };
+  const counted = move.subState === 'playing' || move.subState === 'hinted' || move.subState === 'offer';
+  return counted && hud !== undefined ? { ...base, size: 'compact' } : undefined;
+}
 
 function moveScreen(render: RenderState, move: MoveRender): Body {
   const hinted = render.hint !== undefined;
@@ -317,6 +347,8 @@ export function toViewModel(render: RenderState, muted = false): OverlayViewMode
     hint: hintAllowed ? render.hint?.text : undefined,
     skipVisible,
     stopVisible: render.stopVisible,
+    moveFigure: moveFigureFor(render, base.hud),
+    figure: base.lines.some((l) => l === CALIBRATING_LINE || l === GET_READY_LINE) ? 'calibration' : undefined,
     mute: { id: 'toggleMute', label: muted ? UNMUTE_LABEL : MUTE_LABEL, muted },
   };
 }

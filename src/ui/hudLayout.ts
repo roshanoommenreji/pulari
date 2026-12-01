@@ -43,6 +43,26 @@ export const BAND_PADDING_X_VH = 0;
 export const INTRO_CARD_REGION: FractionRect = Object.freeze({ x0: 0.02, x1: 0.98, y0: 0.18, y1: 0.98 });
 /** The right share of the Intro_Card's inner width kept free beside the instruction and the gentler line. */
 export const FIGURE_RESERVE = 0.26;
+/**
+ * The calibration figure's height, in vh (Requirement 11). It sits to the
+ * right of the text in the centred card, or alone in the Right_Panel of a
+ * get-ready step. It is shorter than the shortest card and than the band's
+ * inner height, so it never makes either taller. Its width is about 0.3 of
+ * its height. Below a square viewport it is hidden (`overlayStyles.ts`); the
+ * text never shrinks or moves for it.
+ */
+export const CALIBRATION_FIGURE_VH = 24;
+/**
+ * The small move figure above the count in the Right_Panel of a Compact_Step
+ * (task 3.3, cuttable). It is drawn only when the Right_Panel's estimated
+ * content leaves room for at least `COMPACT_FIGURE_MIN_VH` of figure plus one
+ * block gap inside the Compact_Band; otherwise it is left out and nothing
+ * else changes. At most `COMPACT_FIGURE_MAX_VH` tall.
+ */
+export const COMPACT_FIGURE_MAX_VH = 12;
+export const COMPACT_FIGURE_MIN_VH = 6;
+/** The gap between the text column and the calibration figure in the card, in vh. */
+export const FIGURE_GAP_VH = 2;
 
 /** The centred card of every screen that is not a Move step (Requirement 24, criterion 6). */
 export const CARD = Object.freeze({ maxWidthVw: 80, maxHeightVh: 96 });

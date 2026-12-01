@@ -122,23 +122,23 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
-- [ ] 3. Move figures
-  - [ ] 3.1 Implement the figure module
+- [x] 3. Move figures
+  - [x] 3.1 Implement the figure module
     - Add `src/game/figures.ts`: `FigureJoints`, `Figure`, `mirror`, `interpolateFigure`, and the nine authored `Figure`s with the joint angles from the design's "Specific pose notes"
     - If one Figure cannot meet the detector's thresholds after a fair try, leave that move without a Figure, add it to the explicit "no figure" list and say so in the commit message; never change a threshold
     - _Requirements: 10.1, 10.6, 10.7, 10.8, 10.9, 10.10, 10.12_
-  - [ ] 3.2 Figure threshold test (required)
+  - [x] 3.2 Figure threshold test (required)
     - Build a `PoseFrame` from each move's `target` (and its mirror) using the `bodyPose`-style mapping, run it through `measureFrame`/`getRepMove`/`HOLD_EVALUATORS`, and assert the move's own enter thresholds pass, and that each start pose passes the exit threshold, for all nine moves and both sides
     - Moves on the explicit "no figure" list are named in the test and skipped
     - _Requirements: 10.4, 10.5, 10.12_
-  - [ ] 3.3 Draw the Figure in the Intro_Card and, if it fits, the Compact_Step (cuttable: the compact-HUD figure)
+  - [x] 3.3 Draw the Figure in the Intro_Card and, if it fits, the Compact_Step (cuttable: the compact-HUD figure)
     - Draw the full-size animated Figure in the Figure_Reserve of the Intro_Card, mirrored every second cycle for a sided move, skipping the animation when `prefers-reduced-motion` is set
     - Add the small Compact_Step Figure behind a fit check reusing the Shadow-style box logic
     - _Requirements: 10.2, 10.3, 10.11_
-  - [ ] 3.4 Implement and draw the calibration figure
+  - [x] 3.4 Implement and draw the calibration figure
     - Author the static calibration `Figure` (arms relaxed) and draw it next to `CALIBRATING_LINE`
     - _Requirements: 11.1_
-  - [ ] 3.5 Calibration figure angle test (required)
+  - [x] 3.5 Calibration figure angle test (required)
     - Test the calibration figure's joint angles against `squat.straightDeg`, 30 degrees of shoulder abduction and `arm.straightDeg`
     - _Requirements: 11.2_
   - [ ]* 3.7 Unit test the figure shapes and the angle budget
@@ -147,7 +147,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
   - [ ]* 3.8 Extend the overflow estimate for the Figure blocks
     - Add the calibrating-card Figure block and the Intro_Card Figure_Reserve block to the existing overflow-estimate test at the eight Fit_Sizes
     - _Requirements: 10.3, 11.3_
-  - [ ] 3.6 Checkpoint - ensure all tests pass
+  - [x] 3.6 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 

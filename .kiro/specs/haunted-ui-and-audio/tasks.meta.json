@@ -317,6 +317,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526065
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796156390784
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796157524878
       }
     ],
     "3.2 Figure threshold test (required)": [
@@ -324,6 +334,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526134
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796157536199
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158030650
       }
     ],
     "3.3 Draw the Figure in the Intro_Card and, if it fits, the Compact_Step (cuttable: the compact-HUD figure)": [
@@ -331,6 +351,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526249
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158047579
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158696917
       }
     ],
     "3.4 Implement and draw the calibration figure": [
@@ -338,6 +368,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526350
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796157537016
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158030910
       }
     ],
     "3.5 Calibration figure angle test (required)": [
@@ -345,6 +385,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526419
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158048122
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158697119
       }
     ],
     "3.6 Checkpoint - ensure all tests pass": [
@@ -352,6 +402,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526490
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158697271
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158773602
       }
     ],
     "4.1 Add the title hook, Malayalam word and Captions to `texts.ts`": [
@@ -483,6 +543,13 @@
         "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796156272569
+      }
+    ],
+    "3. Move figures": [
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158773676
       }
     ]
   }

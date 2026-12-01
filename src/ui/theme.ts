@@ -27,6 +27,9 @@ export const COLORS = {
   fillTrack: '#2a2342',
   fillBar: '#ffd98a',
   focusRing: '#7fd1ff',
+  /** The still calibration figure and its glow. Drawing only, no text on it. */
+  figureLine: '#ffd98a',
+  figureGlow: '#ffb347',
 } as const;
 
 export interface TextPair {

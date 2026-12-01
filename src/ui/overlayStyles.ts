@@ -1,8 +1,10 @@
 import {
   BLOCK_GAP_VH,
   BUTTON_MIN_HEIGHT_EM,
+  CALIBRATION_FIGURE_VH,
   CARD,
   COMPACT_BAND,
+  FIGURE_GAP_VH,
   FIGURE_RESERVE,
   FILL_BAR_VH,
   INTRO_CARD_REGION,
@@ -37,6 +39,15 @@ export const CLS = {
   isCard: 'is-card',
   isCompact: 'is-compact',
   isIntro: 'is-intro',
+  col: 'pulari-col',
+  figure: 'pulari-figure',
+  hasFigure: 'has-figure',
+  figureOnly: 'has-figure-only',
+  introBody: 'pulari-intro-body',
+  introCol: 'pulari-intro-col',
+  figureSlot: 'pulari-figure-slot',
+  moveFigure: 'pulari-move-figure',
+  compactFigure: 'is-compact-figure',
 } as const;
 
 const PERCENT = 100;
@@ -275,6 +286,69 @@ export function overlayCss(): string {
   border-radius: 0;
   background: currentColor;
   transform: rotate(45deg);
+}
+.${CLS.col} {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: ${BLOCK_GAP_VH}vh;
+  min-width: 0;
+}
+.${CLS.root}.${CLS.isCard} .${CLS.zone}.${CLS.hasFigure} {
+  flex-direction: row;
+  align-items: center;
+  gap: ${FIGURE_GAP_VH}vh;
+}
+.${CLS.figure} {
+  flex: 0 0 auto;
+  align-self: center;
+  height: ${CALIBRATION_FIGURE_VH}vh;
+  width: auto;
+  stroke: ${COLORS.figureLine};
+  fill: ${COLORS.figureLine};
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.6vh ${COLORS.figureGlow});
+}
+.${CLS.introBody} {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.${CLS.introCol} {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  gap: ${BLOCK_GAP_VH}vh;
+  min-width: 0;
+}
+.${CLS.root}.${CLS.isIntro} .${CLS.introCol} .${CLS.lines} { max-width: none; }
+.${CLS.figureSlot} {
+  position: relative;
+  flex: 0 0 ${+(FIGURE_RESERVE * PERCENT).toFixed(4)}%;
+  min-width: 0;
+}
+.${CLS.figureSlot} > .${CLS.moveFigure} {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.${CLS.moveFigure} {
+  stroke: ${COLORS.figureLine};
+  fill: ${COLORS.figureLine};
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.6vh ${COLORS.figureGlow});
+}
+.${CLS.moveFigure}.${CLS.compactFigure} {
+  flex: 0 0 auto;
+  align-self: center;
+  width: auto;
+}
+@media (max-aspect-ratio: 1/1) {
+  .${CLS.moveFigure}.${CLS.compactFigure} { display: none; }
+  .${CLS.figure} { display: none; }
+  .${CLS.zone}.${CLS.figureOnly} { display: none; }
 }
 .${CLS.srOnly} {
   position: absolute;

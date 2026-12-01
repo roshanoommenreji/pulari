@@ -15,6 +15,7 @@ import { createDomReducedMotionHost } from './game/reducedMotionHost';
 import { loadDevReplayCamera, loadDevTools } from './game/sessionController';
 import type { CameraFactory } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
+import { calibrationFigureShape, moveFigureShape } from './game/figures';
 import { createStreakStore } from './game/streakStore';
 import { createDomVisibilityHost } from './game/visibilityHost';
 import { createOverlayController } from './ui/overlayController';
@@ -34,7 +35,8 @@ async function start(stage: HTMLElement): Promise<void> {
   const visibility = createDomVisibilityHost();
   // The effects level: read the reduced-motion setting now and on change, pause on a hidden tab.
   const governor = new EffectsGovernor();
-  connectEffects(governor, createDomReducedMotionHost(), visibility);
+  const reducedMotionHost = createDomReducedMotionHost();
+  connectEffects(governor, reducedMotionHost, visibility);
   const scene = new PulariScene(() => ref.app?.controller.update(), governor);
   createPulariGame(stage, scene);
   ref.app = bootPulari({
@@ -44,7 +46,13 @@ async function start(stage: HTMLElement): Promise<void> {
     keyboardHost: createDomKeyboardHost(),
     visibility,
     scene,
-    createOverlay: (onAction) => createOverlayController(document.body, onAction),
+    createOverlay: (onAction) =>
+      createOverlayController(
+        document.body,
+        onAction,
+        { calibrationFigure: calibrationFigureShape(), moveFigure: moveFigureShape },
+        { now: () => performance.now(), reducedMotion: () => reducedMotionHost.matches() },
+      ),
     camera,
     audio: new AudioEngine(createBrowserAudioContext, () => performance.now()),
     gestureHost: createDomGestureHost(),

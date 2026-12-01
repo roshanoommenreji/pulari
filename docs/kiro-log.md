@@ -542,3 +542,19 @@ Task 2.5, Implement the voice specs and sound content. Added src/game/audio/voic
 ## Entry 135: haunted-ui slice 2 sound
 
 Task 2.7 added the icon-only Mute button at the top right on every screen and the M key (src/session/texts.ts labels, viewModel.ts, the overlay, keyboardLogic.ts, boot.ts); mute is an overlay flag passed into the view model, never session state, never stored, and never guarded. Task 2.9, slice 2 checkpoint: npm test passed with 94 files, 1489 passed and 23 skipped; typecheck, lint and build passed; src/detector unchanged. Slice 2 is committed as one commit: cue function, shared flash limiter, slow firefly glow, audio engine with limiter, synthesised voices and ambience, calm yoga and breath, and mute. Not yet heard in a browser.
+
+## Entry 136: haunted-ui task 3.1 move figures
+
+Task 3.1, Implement the figure module. Added src/game/figures.ts (3D joints for all nine moves, start and target poses, a 5 s ease cycle, mirrored for sides; a view per move) and figures.test.ts. The first version drew everything from the front, so the leg swing went out sideways and the lunge looked like a side lunge, against their instruction lines; spec first (design A20), the leg swing and lunge are now three-quarter views, Gaja vadivu and the forward bend side views, the rest front. Checked through measureFrame with world landmarks, every target meets its enter threshold with 10 to 20 degrees of margin on both sides. The swing reaches 42 degrees of hip flexion, below about knee height, to stay within the 15-degree no-push cap. npm test passed with 95 files, 1503 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 137: haunted-ui task 3.2 figure threshold test
+
+Task 3.2, Figure threshold test (required). Added tests/unit/figureThresholds.test.ts with 33 tests: each figure's target pose, on both sides, is built into a frame with world and image landmarks and run through the detector's own measureFrame, rep move samples and hold evaluators at the entry tolerance; start poses rest or are invalid; Gaja vadivu's arms are straight and clasped at shoulder height; Vrikshasana's foot is on the calf, outside the knee band. All nine figures pass with margin, so no move is drawn without a figure. npm test passed with 96 files, 1538 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 138: haunted-ui task 3.4 calibration figure
+
+Task 3.4, Implement and draw the calibration figure. Added CALIBRATION_FIGURE and calibrationFigureShape to src/game/figures.ts (standing, arms relaxed at the sides, still), src/ui/figureSvg.ts (an inline SVG in the overlay; the shape is passed in from main.ts so src/ui still imports only src/session), a figure field in the view model, placement beside the calibrating line and alone in the right panel on get-ready, and calibrationFigure.test.ts. Text sizes never change; the figure hides when a hint replaces the get-ready line or the window is taller than wide. npm test passed with 97 files, 1541 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 139: haunted-ui slice 3 move figures
+
+Task 3.3 drew the animated move figure in the intro card's right 26 percent beside the instruction, and small above the count on playing, hinted and offer steps when it fits (it fits at all eight sizes, so it was kept); the figure data reaches src/ui through a function passed from main.ts. Task 3.5 added tests/unit/calibrationFigureAngles.test.ts: the calibration figure has straight knees and elbows, arms relaxed at the sides, and a real MoveDetector calibration on it completes. Task 3.6, slice 3 checkpoint: npm test passed with 101 files, 1563 passed and 23 skipped; typecheck, lint and build passed; src/detector unchanged. All nine figures meet the detector thresholds, so no move is drawn without one.

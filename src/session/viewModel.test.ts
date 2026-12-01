@@ -585,3 +585,24 @@ describe('purity and one screen', () => {
     for (const s of screens) expect(toViewModel(render(s)).screen).toBe(s);
   });
 });
+
+describe('calibration figure (haunted-ui-and-audio Requirement 11)', () => {
+  it('is on the calibrating screen and on the get-ready and recalibrating steps', () => {
+    expect(toViewModel(render('calibrating', { mode: 'camera' })).figure).toBe('calibration');
+    expect(moveScreen('side-dodge', 'getReady', {}, { mode: 'camera' }).figure).toBe('calibration');
+    expect(moveScreen('side-dodge', 'recalibrating', {}, { mode: 'camera' }).figure).toBe('calibration');
+  });
+
+  it('is gone when a hint replaces the get-ready line, and on every other screen', () => {
+    const hinted = moveScreen('side-dodge', 'getReady', {}, {
+      mode: 'camera',
+      hint: { kind: 'too-close', text: HINT_TEXTS['too-close'] },
+    });
+    expect(hinted.figure).toBeUndefined();
+    expect(moveScreen('side-dodge', 'intro').figure).toBeUndefined();
+    expect(moveScreen('side-dodge', 'playing').figure).toBeUndefined();
+    for (const screen of ['title', 'notice', 'modeChoice', 'cameraSetup', 'framing', 'breath', 'dawn'] as const) {
+      expect(toViewModel(render(screen)).figure).toBeUndefined();
+    }
+  });
+});

@@ -20,6 +20,8 @@ export function structureKey(vm: OverlayViewModel): string {
     vm.lines,
     vm.buttons.map((b) => [b.id, b.label, b.pressed, b.emphasised]),
     vm.hud !== undefined,
+    vm.figure,
+    vm.moveFigure,
     vm.mute.label,
   ]);
 }
