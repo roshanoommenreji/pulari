@@ -16,6 +16,8 @@ import {
   GET_READY_LINE,
   INTRO_TEXTS,
   MODE_CHOICE_HEADLINE,
+  MUTE_LABEL,
+  UNMUTE_LABEL,
   NOTICE_BUTTON,
   NOTICE_HEADLINE,
   NOTICE_LINES,
@@ -59,7 +61,17 @@ export type UiAction =
   | 'toggleSupportAid'
   | 'continue'
   | 'stop'
-  | 'begin';
+  | 'begin'
+  /** The Mute_Button. Presentation only: the controller never maps it to a session input. */
+  | 'toggleMute';
+
+/** The icon-only Mute_Button, shown on every screen. Its state is passed in, not read from the session. */
+export interface MuteButtonVm {
+  readonly id: 'toggleMute';
+  /** The accessible name: "Mute sound" while sound is on, "Unmute sound" while muted. */
+  readonly label: string;
+  readonly muted: boolean;
+}
 
 export interface ButtonVm {
   /** Also the action the button dispatches. */
@@ -94,6 +106,8 @@ export interface OverlayViewModel {
   readonly skipVisible: boolean;
   /** True on every Stop_Screen; the Stop button is in `buttons`. */
   readonly stopVisible: boolean;
+  /** Always present: the Mute_Button is on every screen. */
+  readonly mute: MuteButtonVm;
 }
 
 const clamp01 = (n: number): number => (!Number.isFinite(n) || n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -132,7 +146,7 @@ function sideLines(move: MoveRender): string[] {
   return [sidePromptLine(move.side, perSide === undefined ? undefined : { left: perSide.left, right: perSide.right })];
 }
 
-type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible'>;
+type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible' | 'mute'>;
 
 function moveScreen(render: RenderState, move: MoveRender): Body {
   const hinted = render.hint !== undefined;
@@ -279,8 +293,11 @@ function body(render: RenderState): Body {
   }
 }
 
-/** Pure: exactly one visible screen per RenderState. */
-export function toViewModel(render: RenderState): OverlayViewModel {
+/**
+ * Pure: exactly one visible screen per RenderState. `muted` is not session
+ * state: the caller (the overlay) passes the sound's mute flag, default off.
+ */
+export function toViewModel(render: RenderState, muted = false): OverlayViewModel {
   const base = body(render);
   const skipVisible = render.screen === 'move' || render.screen === 'breath';
   // Hints show on framing, calibrating and Move screens only (R5.2, R4.13).
@@ -300,5 +317,6 @@ export function toViewModel(render: RenderState): OverlayViewModel {
     hint: hintAllowed ? render.hint?.text : undefined,
     skipVisible,
     stopVisible: render.stopVisible,
+    mute: { id: 'toggleMute', label: muted ? UNMUTE_LABEL : MUTE_LABEL, muted },
   };
 }

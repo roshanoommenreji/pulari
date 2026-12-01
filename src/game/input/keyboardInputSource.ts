@@ -17,6 +17,8 @@ export interface KeyboardInputSourceOptions {
   readonly clock: MsClock;
   /** The latest render state, so the source knows the screen, Move and prompted side. */
   readonly getRenderState: () => RenderState;
+  /** Called once per M key press (not on repeat). Mute is not a session input. */
+  readonly onToggleMute?: () => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export class KeyboardInputSource implements InputSource {
       options.host.onKeyDown((e) => {
         const step = keyDown(this.state, e, this.render(), this.now());
         this.apply(step);
+        if (step.toggleMute === true) this.options.onToggleMute?.();
         if (step.handled) e.preventDefault();
       }),
       options.host.onKeyUp((e) => this.apply(keyUp(this.state, e, this.render(), this.now()))),

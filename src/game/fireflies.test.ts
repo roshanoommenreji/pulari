@@ -5,13 +5,17 @@ import { EFFECTS_LEVELS, particleCap } from './effectsLevel';
 import {
   FIREFLIES,
   FIREFLIES_MAX,
+  FIREFLY_GLOW_MAX_HZ,
+  FIREFLY_GLOW_MIN_HZ,
   fireflyBudget,
   fireflyDraws,
   fireflyFade,
+  fireflyMaxStepChangePct,
   mistDraws,
   mistFade,
   nightParticleCount,
 } from './fireflies';
+import { FLASH_CHANGE_PCT, FLASH_EFFECTS, flashRate, isFlash } from './flashBudget';
 
 const SUN_SWEEP = Array.from({ length: 21 }, (_, i) => i / 20);
 const TIMES = [0, 1234, 5000, 20000, 90000];
@@ -34,6 +38,44 @@ describe('firefly and mist counts', () => {
       expect(fireflyDraws(t, 0, 'minimal')).toHaveLength(0);
       expect(fireflyDraws(t, 0, 'still')).toHaveLength(0);
     }
+  });
+});
+
+describe('firefly glow is a gentle fade, not a flash (design A19)', () => {
+  it('no firefly changes by more than 10% of full brightness in one update, and the table row agrees', () => {
+    for (const stepMs of [16, 34, 100]) {
+      for (let t = 0; t < 120000; t += 250) {
+        const now = fireflyDraws(t, 0, 'full');
+        const next = fireflyDraws(t + stepMs, 0, 'full');
+        expect(next).toHaveLength(now.length);
+        now.forEach((d, i) => {
+          expect(Math.abs((next[i]?.alpha ?? Number.NaN) - d.alpha) * 100, `step ${stepMs} at ${t}`).toBeLessThanOrEqual(
+            fireflyMaxStepChangePct(stepMs) + 1e-9,
+          );
+        });
+      }
+    }
+    expect(fireflyMaxStepChangePct(100)).toBeLessThanOrEqual(FLASH_CHANGE_PCT);
+    const row = FLASH_EFFECTS.find((e) => e.id === 'fireflyGlow');
+    expect(row).toBeDefined();
+    if (!row) return;
+    expect(row.maxChangePct).toBeGreaterThanOrEqual(fireflyMaxStepChangePct(100));
+    expect(isFlash(row)).toBe(false);
+    for (const level of EFFECTS_LEVELS) expect(flashRate(row, level)).toBe(0);
+  });
+
+  it('is slow and desynchronised, so the fireflies still read as fireflies', () => {
+    for (const f of FIREFLIES) {
+      expect(f.hz).toBeGreaterThanOrEqual(FIREFLY_GLOW_MIN_HZ);
+      expect(f.hz).toBeLessThanOrEqual(FIREFLY_GLOW_MAX_HZ);
+    }
+    expect(new Set(FIREFLIES.map((f) => f.phase.toFixed(3))).size).toBe(FIREFLIES.length);
+    const alphas = (t: number): number[] => fireflyDraws(t, 0, 'full').map((d) => d.alpha);
+    const range = (xs: number[]): number => Math.max(...xs) - Math.min(...xs);
+    expect(range(alphas(0))).toBeGreaterThan(0.05);
+    const seen = new Set<number>();
+    for (let t = 0; t < 60000; t += 500) seen.add(Math.round(range(alphas(t)) * 20));
+    expect(seen.size).toBeGreaterThan(2);
   });
 });
 

@@ -1,5 +1,7 @@
 // Game entry. Keyboard mode and camera mode (the real camera, or a fixture replay in DEV).
 import { MoveDetector } from './detector';
+import { AudioEngine, createBrowserAudioContext } from './game/audio/audioEngine';
+import { createDomGestureHost } from './game/audio/gestureHost';
 import { bootPulari } from './game/boot';
 import type { PulariApp } from './game/boot';
 import { createDateClock, createMsClock } from './game/clock';
@@ -44,6 +46,8 @@ async function start(stage: HTMLElement): Promise<void> {
     scene,
     createOverlay: (onAction) => createOverlayController(document.body, onAction),
     camera,
+    audio: new AudioEngine(createBrowserAudioContext, () => performance.now()),
+    gestureHost: createDomGestureHost(),
   });
   // Dev only: a no-op in a production build.
   void loadDevTools(ref.app.controller);

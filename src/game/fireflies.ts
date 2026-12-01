@@ -34,11 +34,23 @@ export const FIREFLY_YARDS = Object.freeze({
   y0: 330,
   y1: 530,
 });
-/** Slowest and fastest glow pulse, per second. The flash table row `fireflyGlow` uses the fastest. */
-export const FIREFLY_GLOW_MIN_HZ = 0.2;
-export const FIREFLY_GLOW_MAX_HZ = 0.5;
+/**
+ * Slowest and fastest glow fade, per second. The glow is a gentle fade, not a
+ * flash (design, decision A19): each firefly has its own frequency and phase.
+ */
+export const FIREFLY_GLOW_MIN_HZ = 0.05;
+export const FIREFLY_GLOW_MAX_HZ = 0.15;
 /** Dimmest glow as a share of the firefly's brightness. */
-export const FIREFLY_GLOW_FLOOR = 0.25;
+export const FIREFLY_GLOW_FLOOR = 0.4;
+
+/**
+ * The largest brightness change of any firefly's glow within `stepMs`, in
+ * percent of full brightness (the sine's steepest slope times the step).
+ */
+export function fireflyMaxStepChangePct(stepMs: number): number {
+  const slopePerSecond = 0.5 * (1 - FIREFLY_GLOW_FLOOR) * 2 * Math.PI * FIREFLY_GLOW_MAX_HZ;
+  return slopePerSecond * (Math.max(0, stepMs) / 1000) * 100;
+}
 
 export interface Firefly {
   readonly homeX: number;

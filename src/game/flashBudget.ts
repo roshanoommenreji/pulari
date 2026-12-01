@@ -28,7 +28,9 @@ const FLINCH_GAP_MS = 350;
 const CAPTION_STAGGER_MS = 700;
 const LAMP_FLICKER_HZ = 4;
 const STAR_TWINKLE_HZ = 1;
-const FIREFLY_GLOW_HZ = 0.5;
+const FIREFLY_GLOW_HZ = 0.15;
+/** Largest firefly glow change in 100 ms, rounded up (fireflies.test.ts checks it against the real curve). */
+const FIREFLY_GLOW_STEP_PCT = 3;
 
 /** Fastest repeat of one effect: one start per `gapMs`. */
 const perSecond = (gapMs: number): number => MS_PER_SECOND / gapMs;
@@ -54,9 +56,9 @@ export const FLASH_EFFECTS: readonly FlashEffect[] = [
   },
   {
     id: 'fireflyGlow',
-    maxChangePct: 75,
+    maxChangePct: FIREFLY_GLOW_STEP_PCT,
     ratePerSecond: { full: FIREFLY_GLOW_HZ, reduced: FIREFLY_GLOW_HZ, minimal: 0, still: 0 },
-    note: 'Each firefly pulses between 25% and 100% of its brightness, at most 0.5 Hz. Counted as a flash, well inside 3 per second.',
+    note: 'A slow, desynchronised fade (0.05 to 0.15 Hz, 40% to 100%): at most 3% per 100 ms, so not a flash and the fireflies add no flash starts.',
   },
   {
     id: 'captionAppear',

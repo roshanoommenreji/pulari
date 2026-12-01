@@ -18,6 +18,10 @@ export const BEGIN_LABEL = 'Begin';
 export const REST_WELL = "Rest well. Come back when you're ready.";
 /** Verbatim, requirement 27.1. The label of the Stop control. */
 export const STOP_LABEL = 'Stop';
+/** Verbatim, haunted-ui-and-audio requirement 8.3. The accessible name of the icon-only Mute_Button while sound is on. */
+export const MUTE_LABEL = 'Mute sound';
+/** Verbatim, haunted-ui-and-audio requirement 8.3. The accessible name of the Mute_Button while sound is muted. */
+export const UNMUTE_LABEL = 'Unmute sound';
 
 // --------------------------------------------------------------- Notice
 

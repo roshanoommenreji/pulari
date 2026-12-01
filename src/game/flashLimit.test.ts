@@ -1,11 +1,19 @@
 /**
  * Flash limit (haunted-ui-and-audio, Requirements 16.3 and 16.4).
- * The combined check over the Cue vocabulary needs `cues()` from task 2.1 and is
- * left as a todo below.
+ * The combined check feeds the Cue vocabulary through `cues()` and the shared
+ * flash limiter (task 2.1).
  */
 import { describe, expect, it } from 'vitest';
+import { BREATH_MS } from '../session/constants';
+import type { RenderState, StoryState } from '../session/renderState';
+import { cueFlashes } from './cueFlashes';
+import { CUE_KINDS, cues } from './cues';
+import type { Cue, CueKind } from './cues';
+import { moveRender, state } from './cues.testSupport';
 import { EFFECTS_LEVELS, particleCap } from './effectsLevel';
+import { fireflyBudget } from './fireflies';
 import { FLASH_CHANGE_PCT, FLASH_EFFECTS, MAX_FLASHES_PER_SECOND, flashRate, isFlash } from './flashBudget';
+import { createFlashLimiter } from './flashLimiter';
 
 /** The most events inside any window of `windowMs` (start inclusive, end exclusive). */
 function maxInWindow(timesMs: readonly number[], windowMs: number): number {
@@ -70,6 +78,19 @@ describe('flash limit, per effect (16.3)', () => {
   });
 });
 
+describe('flash limit, fireflies together (16.3, design A19)', () => {
+  it('the fireflies add no flash starts at any level, so the shared budget is untouched', () => {
+    const row = FLASH_EFFECTS.find((e) => e.id === 'fireflyGlow');
+    expect(row).toBeDefined();
+    if (!row) return;
+    expect(isFlash(row)).toBe(false);
+    for (const level of EFFECTS_LEVELS) {
+      const together = fireflyBudget(level) * flashRate(row, level);
+      expect(together, level).toBe(0);
+    }
+  });
+});
+
 describe('flash limit, still level and Reduced_Motion (16.2)', () => {
   it('the still level has no shaking, flickering or twinkling, and no particles', () => {
     for (const id of ['ghostFlinch', 'lampFlicker', 'starTwinkle']) {
@@ -110,9 +131,184 @@ describe('flash limit, window helper', () => {
   });
 });
 
+interface Step {
+  readonly t: number;
+  readonly state: RenderState;
+}
+
+interface Outcome {
+  readonly seen: Set<CueKind>;
+  readonly requested: number[];
+  readonly granted: number[];
+  readonly gentle: number;
+}
+
+/** Feed a timeline through cues(), map each Cue to flash effects, and ask a shared limiter. */
+function simulate(steps: readonly Step[]): Outcome {
+  const limiter = createFlashLimiter();
+  const seen = new Set<CueKind>();
+  const requested: number[] = [];
+  const granted: number[] = [];
+  let gentle = 0;
+  for (let i = 1; i < steps.length; i++) {
+    const prev = steps[i - 1];
+    const next = steps[i];
+    if (!prev || !next) continue;
+    const present = next.state.story.ghosts.filter((g) => g.presence > 0).length;
+    for (const cue of cues(prev.state, next.state)) {
+      seen.add(cue.kind);
+      for (const id of cueFlashes(cue, present)) {
+        const effect = FLASH_EFFECTS.find((e) => e.id === id);
+        expect(effect, id).toBeDefined();
+        if (!effect || !isFlash(effect)) continue;
+        requested.push(next.t);
+        if (limiter.request(next.t)) granted.push(next.t);
+        else gentle++;
+      }
+    }
+  }
+  return { seen, requested, granted, gentle };
+}
+
+const GHOST_IDS = ['yakshi', 'odiyan', 'chathan'] as const;
+const presenceOf = (p: readonly number[]): StoryState['ghosts'] =>
+  GHOST_IDS.map((id, i) => ({ id, presence: p[i] ?? 0 }));
+
+/** Reps every 400 ms (the detector minimum); each rep lowers the next ghost by `drop`. */
+function repTimeline(reps: number, drop: number, startAt: number): Step[] {
+  const p = [1, 1, 1];
+  const out: Step[] = [];
+  for (let n = 0; n <= reps; n++) {
+    const i = (n - 1) % 3;
+    if (n > 0) p[i] = Math.max(0, (p[i] ?? 0) - drop);
+    out.push({
+      t: startAt + n * 400,
+      state: state({
+        move: moveRender({ reps: { done: n, target: reps } }),
+        story: { sunHeight: 0, ghosts: presenceOf(p), phase: 'kalari' },
+      }),
+    });
+  }
+  return out;
+}
+
+/** A hold: one tick per second, three ghosts present. */
+function holdTimeline(seconds: number, startAt: number, phase: StoryState['phase'] = 'yoga'): Step[] {
+  const out: Step[] = [];
+  for (let s = 0; s <= seconds; s++) {
+    out.push({
+      t: startAt + s * 1000,
+      state: state({
+        move: moveRender({ moveId: 'vrikshasana', reps: undefined, side: 'left', hold: { heldMs: s * 1000, targetMs: 99000 } }),
+        story: { sunHeight: 0.3, ghosts: presenceOf([0.9, 0.9, 0.9]), phase },
+      }),
+    });
+  }
+  return out;
+}
+
 describe('flash limit, combined over the Cue vocabulary (16.4)', () => {
-  // Pending task 2.1: `cues(prev, next)` in src/game/cues.ts. Feed every Cue kind through it
-  // at the fastest cadence the session machine can produce (400 ms rep minimum, hold ticks),
-  // map each Cue to the flashBudget effect it triggers, and assert maxInWindow(...) <= 3.
-  it.todo('no 1 s window holds more than 3 qualifying flashes system-wide, for any Cue sequence');
+  // Reps at the 400 ms minimum, small drops so all three ghosts stay present and flinch.
+  const slowDrop = repTimeline(40, 0.01, 0);
+  // Reps with big drops so ghosts leave at once: a flee (dissolve + Caption) lands on a rep.
+  const fastFlee = repTimeline(9, 0.34, 0);
+  // Reps followed straight by hold ticks, then dawn with three ghosts still present.
+  const mixed: Step[] = [
+    ...repTimeline(10, 0.01, 0),
+    ...holdTimeline(10, 4400, 'yoga').slice(1),
+    {
+      t: 14400,
+      state: state({
+        screen: 'dawn',
+        move: undefined,
+        story: { sunHeight: 1, ghosts: presenceOf([0, 0, 0]), phase: 'dawn' },
+      }),
+    },
+  ];
+
+  it('without a shared limiter the per-effect cadence can exceed 3 in a second (why the limiter exists)', () => {
+    const worst = Math.max(...[slowDrop, fastFlee, mixed].map((s) => maxInWindow(simulate(s).requested, 1000)));
+    expect(worst).toBeGreaterThan(MAX_FLASHES_PER_SECOND);
+  });
+
+  it('with the shared limiter, no 1 s window holds more than 3 flash starts system-wide', () => {
+    for (const steps of [slowDrop, fastFlee, mixed]) {
+      const out = simulate(steps);
+      expect(maxInWindow(out.granted, 1000)).toBeLessThanOrEqual(MAX_FLASHES_PER_SECOND);
+      expect(out.granted.length + out.gentle).toBe(out.requested.length);
+    }
+    expect(simulate(mixed).gentle).toBeGreaterThan(0);
+  });
+
+  it('three ghosts leaving at dawn ask for 7 flashes at one instant and get 3', () => {
+    const before = state({
+      screen: 'breath',
+      move: undefined,
+      breath: { remainingS: 1, progressFraction: 0.99 },
+      story: { sunHeight: 0.9, ghosts: presenceOf([0.2, 0.2, 0.2]), phase: 'breath' },
+    });
+    const dawn = state({
+      screen: 'dawn',
+      move: undefined,
+      story: { sunHeight: 1, ghosts: presenceOf([0, 0, 0]), phase: 'dawn' },
+    });
+    const out = simulate([
+      { t: 0, state: before },
+      { t: 100, state: dawn },
+    ]);
+    expect(out.requested).toHaveLength(7);
+    expect(out.granted).toHaveLength(3);
+  });
+
+  it('every Cue kind is fed through the check, and only four kinds ask for flashes', () => {
+    const breathAt = (ms: number): RenderState =>
+      state({
+        screen: 'breath',
+        move: undefined,
+        breath: { remainingS: 1, progressFraction: ms / BREATH_MS },
+        story: { sunHeight: 0.9, ghosts: presenceOf([0, 0, 0]), phase: 'breath' },
+      });
+    const sided = (index: number, side: 'left' | 'right'): RenderState =>
+      state({
+        move: moveRender({ moveId: 'vrikshasana', position: { index, of: 9 }, reps: undefined, side, hold: { heldMs: 0, targetMs: 99000 } }),
+        story: { sunHeight: 0.3, ghosts: presenceOf([1, 1, 1]), phase: 'yoga' },
+      });
+    const title = state({ screen: 'title', move: undefined, story: { sunHeight: 0, ghosts: presenceOf([1, 1, 1]), phase: 'kalari' } });
+    const timeline: Step[] = [
+      ...fastFlee,
+      { t: 5000, state: sided(3, 'left') },
+      { t: 5100, state: sided(3, 'right') },
+      { t: 5200, state: sided(4, 'right') },
+      ...holdTimeline(2, 5300),
+      { t: 8000, state: breathAt(0) },
+      { t: 12000, state: breathAt(4000) },
+      { t: 22000, state: breathAt(10000) },
+      ...mixed.slice(-1).map((s) => ({ t: 30000, state: s.state })),
+      { t: 31000, state: title },
+    ];
+    const out = simulate(timeline);
+    expect([...out.seen].sort()).toEqual([...CUE_KINDS].sort());
+    expect(maxInWindow(out.granted, 1000)).toBeLessThanOrEqual(MAX_FLASHES_PER_SECOND);
+    for (const kind of ['sessionReset', 'sideChange', 'moveComplete', 'phaseChange', 'breathIn', 'breathOut'] as const) {
+      expect(cueFlashes({ kind } as Cue, 3), kind).toEqual([]);
+    }
+  });
+});
+
+describe('flash limiter', () => {
+  it('grants 3 starts, refuses the 4th, and grants again once the first is 1 s old', () => {
+    const limiter = createFlashLimiter();
+    expect([0, 100, 200, 300].map((t) => limiter.request(t))).toEqual([true, true, true, false]);
+    expect(limiter.request(999)).toBe(false);
+    expect(limiter.request(1000)).toBe(true);
+  });
+
+  it('a refused request is not counted', () => {
+    const limiter = createFlashLimiter();
+    for (const t of [0, 0, 0, 10, 20]) limiter.request(t);
+    expect(limiter.request(1000)).toBe(true);
+    expect(limiter.request(1010)).toBe(true);
+    expect(limiter.request(1020)).toBe(true);
+    expect(limiter.request(1030)).toBe(false);
+  });
 });

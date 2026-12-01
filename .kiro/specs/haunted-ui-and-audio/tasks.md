@@ -81,16 +81,16 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
-- [ ] 2. Sound
-  - [ ] 2.1 Implement the cue function
+- [x] 2. Sound
+  - [x] 2.1 Implement the cue function
     - Add `src/game/cues.ts` with the `Cue` type and `cues(prev, next)` per the design pseudocode, covering every Cue kind and the fixed output order
     - Pending from task 1.10: replace the `it.todo` in `src/game/flashLimit.test.ts` ("combined over the Cue vocabulary") with the real test. Feed every Cue kind through `cues()` at the fastest cadence the session machine can produce (400 ms rep minimum, hold ticks), map each Cue to its `flashBudget.ts` effect, and assert no 1 s window holds more than 3 qualifying flashes system-wide (Requirement 16.4). The per-effect table sums above 3 if every effect peaks together, and three ghosts can each flinch every 350 ms, so the scene needs a system-wide limiter or the mapping must show the cadence prevents it
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11_
-  - [ ] 2.2 Property test: no cue from an unchanged state (required)
+  - [x] 2.2 Property test: no cue from an unchanged state (required)
     - **Property 1: No cue from an unchanged state**
     - **Validates: Requirements 7.2**
     - _Requirements: 7.2_
-  - [ ] 2.3 Implement the audio engine lifecycle and the limiter
+  - [x] 2.3 Implement the audio engine lifecycle and the limiter
     - Add `src/game/audio/audioEngine.ts` (lazy context creation on first gesture, mute, suspend/resume, silent-on-failure, master gain plus `DynamicsCompressorNode` limiter)
     - Add `src/game/audio/mix.ts` (Voice_Budget ledger, phase gain table, ambience crossfade curve)
     - Wire the first-gesture listener in `boot.ts`/`main.ts` and a `toggleMute` UI action handled outside `SessionMachine`
@@ -100,7 +100,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - **Validates: Requirements 8.9**
     - Unit tests: no context before the first gesture; mute zeroes gain and is never persisted; suspend/resume on visibility change; silent mode on a thrown error; repeat Cue of the same kind while sounding is dropped
     - _Requirements: 8.2, 8.4, 8.5, 8.6, 8.8, 8.10_
-  - [ ] 2.5 Implement the voice specs and sound content
+  - [x] 2.5 Implement the voice specs and sound content
     - Add `src/game/audio/voices.ts` with the `VoiceSpec` table for every Cue kind and both ambiences, per the design's sound-shape table, and `voiceFor(cue, phase)`: for `ghostFlee` the whoosh plus the comic wobble in the Kalari phase, and the soft whoosh alone in the yoga, breath and dawn phases (a ghost may flinch there with no sound of its own)
     - Wire `AudioEngine.onCue`/`onAmbience` to look up and schedule these specs
     - _Requirements: 9.1, 9.2, 9.4, 9.6, 9.7_
@@ -108,7 +108,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Table test: every Cue kind has a `VoiceSpec` with the right oscillator/noise shape, duration and peak gain; `heldSecond` pitch rises with held seconds and is capped; bird chirps capped at 2 concurrent; no Cue kind is mapped to a "miss" sound because no such mapping exists
     - `voiceFor('ghostFlee', 'kalari')` has the wobble layer, and `voiceFor('ghostFlee', phase)` for `yoga`, `breath` and `dawn` has none and the same soft whoosh; no other cue has a comic voice outside the Kalari phase
     - _Requirements: 9.1, 9.2, 9.4, 9.6, 9.7_
-  - [ ] 2.7 Wire the Mute button and the `M` key into the overlay
+  - [x] 2.7 Wire the Mute button and the `M` key into the overlay
     - Add the icon-only `toggleMute` button (a speaker drawn in CSS, no text, no emoji) in the top right corner of every screen, with the accessible names "Mute sound" and "Unmute sound" (two constants this task adds to `texts.ts`), and the `M` key to the existing keyboard input path, ignoring key repeat
     - _Requirements: 8.3_
   - [ ]* 2.8 Unit test the Mute control
@@ -118,7 +118,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Example tests for each Cue kind (one transition per kind, Requirements 7.3 to 7.11) and for `sessionReset` being exclusive of every other Cue in the same call
     - Test a missed rep, a broken hold, a hint, a Skip_Offer and an auto-skip return no Cue beyond what the state change itself implies (Requirement 6.9)
     - _Requirements: 6.9, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11_
-  - [ ] 2.9 Checkpoint - ensure all tests pass
+  - [x] 2.9 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 

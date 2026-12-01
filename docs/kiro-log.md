@@ -518,3 +518,27 @@ Task 1.7, Unit test ghost motion and the ghost boxes (required). Added tests/lay
 ## Entry 129: haunted-ui slice 1 art, scene, sun and ghosts
 
 Task 1.13 drew fireflies and mist (src/game/fireflies.ts with tests): fireflies fade out between sun height 0.2 and 0.7 and stay off the sun path and below the ghosts, and mist sits below the roofline; at the reduced level only 2 fireflies fit under the 50-particle cap with the stars and smoke, within the at-most-6 rule. Task 1.8, slice 1 checkpoint: npm test passed with 86 files, 1407 passed, 23 skipped and 1 todo; typecheck, lint and build passed; src/detector unchanged. Slice 1 is committed as one commit with the art, the cover transform, scene layers, sun, stars, ghost motion, lamp, effects levels and the flash table. Not yet seen in a browser.
+
+## Entry 130: haunted-ui task 2.1 cue function and flash limiter
+
+Task 2.1, Implement the cue function. Added src/game/cues.ts (cues(prev, next) for rep, held second, side change, move complete, ghost flee, breath in and out, dawn and phase change; isCalmPhase for yoga, breath and dawn; breath edges from breath progress, no new timer), cueFlashes.ts, flashLimiter.ts (a shared budget of at most 3 flash starts per rolling second), cues.test.ts and its support file, and the combined check in flashLimit.test.ts. Without the limiter a rep every 400 ms with three ghosts, or three ghosts leaving at dawn, exceeded 3 flashes in a second; with it, none does (design updated first). RenderState needed no new field. npm test passed with 87 files, 1426 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 131: haunted-ui task 2.2 property: no cue from an unchanged state
+
+Task 2.2, Property test: no cue from an unchanged state (required). Added tests/properties/p01-no-cue-from-unchanged-state.test.ts: over render states from real session runs (plus valid field variations), cues(s, s) and cues(s, copy) are empty and cues is pure and does not mutate its inputs, 100 to 200 runs each. No counterexample. npm test passed with 88 files, 1429 passed and 23 skipped.
+
+## Entry 132: haunted-ui task 2.3 audio engine and limiter
+
+Task 2.3, Implement the audio engine lifecycle and the limiter. Added src/game/audio/audioEngine.ts (no context until the first gesture, master gain into a compressor limiter, mute in memory only, suspend when hidden, silent if Web Audio is missing or fails), mix.ts (at most 6 voices, a shared peak budget, kalari 1.0, yoga 0.6, breath and dawn 0.45), gestureHost.ts and audioEngine.test.ts (no storage touched by mute), and wired it in boot.ts and main.ts. Voice content and the mute button come in 2.5 and 2.7. npm test passed with 89 files, 1447 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 133: haunted-ui firefly glow kept below the flash threshold
+
+Follow-up to the flash limiter. Fourteen fireflies pulsing at up to 0.5 Hz with a 75 percent glow change could have added about 7 flash starts a second together. Spec first (design A19): each firefly now fades slowly (0.05 to 0.15 Hz between 40 and 100 percent, own phase), changing under 1 percent per frame, so under the design's 10-percent-per-update definition it is never a flash and needs no limiter. Changed fireflies.ts, the fireflyGlow row in flashBudget.ts and the tests. npm test passed with 89 files, 1450 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 134: haunted-ui task 2.5 voices and sound content
+
+Task 2.5, Implement the voice specs and sound content. Added src/game/audio/voices.ts (pure voice data for every cue and both ambiences; in yoga, breath and dawn the ghost flee is the soft whoosh with no wobble, and no comic sound plays), synth.ts (oscillators, code-generated noise, filters and envelopes only), a shared fake audio context, and tests; audioEngine.ts gained onCue and onAmbience, and boot.ts feeds cues(prev, next) and the sun height each update. sessionReset and phaseChange make no sound; held-second ticks rise in pitch over consecutive seconds; three ghosts fleeing at once give one whoosh. npm test passed with 92 files, 1477 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 135: haunted-ui slice 2 sound
+
+Task 2.7 added the icon-only Mute button at the top right on every screen and the M key (src/session/texts.ts labels, viewModel.ts, the overlay, keyboardLogic.ts, boot.ts); mute is an overlay flag passed into the view model, never session state, never stored, and never guarded. Task 2.9, slice 2 checkpoint: npm test passed with 94 files, 1489 passed and 23 skipped; typecheck, lint and build passed; src/detector unchanged. Slice 2 is committed as one commit: cue function, shared flash limiter, slow firefly glow, audio engine with limiter, synthesised voices and ambience, calm yoga and breath, and mute. Not yet heard in a browser.

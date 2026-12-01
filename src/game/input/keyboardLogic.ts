@@ -51,6 +51,11 @@ export interface KeyboardStep {
   readonly inputs: ReadonlyArray<SessionInput>;
   /** True when the key means something here, so the caller calls `preventDefault`. */
   readonly handled: boolean;
+  /**
+   * True when M was pressed (not a repeat). Mute is presentation, not session
+   * state, so it is not a `SessionInput`; the listener forwards it.
+   */
+  readonly toggleMute?: true;
 }
 
 function contextKeyOf(r: RenderState): string {
@@ -191,6 +196,12 @@ export function keyDown(state: KeyboardLogicState, e: KeyLike, r: RenderState, n
   const inputs: SessionInput[] = [...advanced.inputs];
   if (e.ctrlKey === true || e.metaKey === true || e.altKey === true) {
     return { state: s, inputs, handled: false };
+  }
+
+  // M mutes on every screen, in both modes, with no guard (like Stop). A repeat is
+  // handled (no page action) but never toggles.
+  if (e.key === 'm' || e.key === 'M') {
+    return e.repeat ? { state: s, inputs, handled: true } : { state: s, inputs, handled: true, toggleMute: true };
   }
 
   if (isSpace(e)) {

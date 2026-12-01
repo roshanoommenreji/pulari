@@ -31,6 +31,9 @@ export const CLS = {
   emphasised: 'is-emphasised',
   pressed: 'is-pressed',
   srOnly: 'pulari-sr-only',
+  mute: 'pulari-mute',
+  muteIcon: 'pulari-mute-icon',
+  isMuted: 'is-muted',
   isCard: 'is-card',
   isCompact: 'is-compact',
   isIntro: 'is-intro',
@@ -212,6 +215,67 @@ export function overlayCss(): string {
 .${CLS.button}.${CLS.emphasised} { color: ${COLORS.emphasisedText}; background: ${COLORS.emphasisedBg}; }
 .${CLS.button}.${CLS.pressed} { color: ${COLORS.pressedText}; background: ${COLORS.pressedBg}; }
 .${CLS.button}:focus-visible { outline: 0.15em solid ${COLORS.focusRing}; outline-offset: 0.12em; }
+.${CLS.mute} {
+  position: fixed;
+  top: 2vh;
+  right: 2vh;
+  z-index: 11;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: ${BUTTON_MIN_HEIGHT_EM}em;
+  height: ${BUTTON_MIN_HEIGHT_EM}em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: ${button};
+  color: ${COLORS.buttonText};
+  background: ${COLORS.buttonBg};
+  border: 0.1em solid ${COLORS.buttonBorder};
+  border-radius: 0.4em;
+  cursor: pointer;
+}
+.${CLS.mute}:focus-visible { outline: 0.15em solid ${COLORS.focusRing}; outline-offset: 0.12em; }
+.${CLS.muteIcon} {
+  position: relative;
+  display: block;
+  width: 1em;
+  height: 1em;
+  pointer-events: none;
+}
+.${CLS.muteIcon}::before {
+  content: "";
+  position: absolute;
+  left: 0.12em;
+  top: 0.2em;
+  width: 0.5em;
+  height: 0.6em;
+  background: currentColor;
+  clip-path: polygon(0 28%, 38% 28%, 100% 0, 100% 100%, 38% 72%, 0 72%);
+}
+.${CLS.muteIcon}::after {
+  content: "";
+  position: absolute;
+  left: 0.55em;
+  top: 0.28em;
+  width: 0.24em;
+  height: 0.44em;
+  box-sizing: border-box;
+  border: 0.09em solid currentColor;
+  border-left: 0;
+  border-radius: 0 100% 100% 0;
+}
+.${CLS.muteIcon}.${CLS.isMuted}::after {
+  left: 0.46em;
+  top: 0.04em;
+  width: 0.09em;
+  height: 0.92em;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  transform: rotate(45deg);
+}
 .${CLS.srOnly} {
   position: absolute;
   width: 1px;

@@ -17,6 +17,8 @@ import { fillWidth, isToggleAction, structureKey } from './overlayLogic';
  */
 export interface OverlayController {
   render(state: RenderState): void;
+  /** Sets the Mute_Button's state (it is not part of the RenderState). */
+  setMuted(muted: boolean): void;
   destroy(): void;
 }
 
@@ -93,10 +95,25 @@ export function createOverlayController(
     buttons,
   };
 
-  root.append(...REGIONS.map((r) => zones.get(r) as HTMLElement), hudSr);
+  // The Mute_Button: one element for the whole session, never rebuilt, so it keeps focus.
+  // The icon is drawn by CSS (no text, no emoji, no image); the name is the aria-label.
+  const muteButton = doc.createElement('button');
+  muteButton.type = 'button';
+  muteButton.className = CLS.mute;
+  muteButton.dataset['action'] = 'toggleMute';
+  const muteIcon = doc.createElement('span');
+  muteIcon.className = CLS.muteIcon;
+  muteIcon.setAttribute('aria-hidden', 'true');
+  muteButton.append(muteIcon);
+  muteButton.addEventListener('click', () => onAction('toggleMute'));
+
+  root.append(...REGIONS.map((r) => zones.get(r) as HTMLElement), hudSr, muteButton);
   host.append(style, root);
 
   let lastKey: string | undefined;
+  let lastState: RenderState | undefined;
+  /** The sound's mute flag, set by the caller. Not session state. */
+  let muted = false;
 
   buttons.addEventListener('click', (event) => {
     const target = event.target;
@@ -183,8 +200,16 @@ export function createOverlayController(
   }
 
   return {
+    setMuted(next: boolean): void {
+      if (next === muted) return;
+      muted = next;
+      if (lastState !== undefined) this.render(lastState);
+    },
     render(state: RenderState): void {
-      const vm = toViewModel(state);
+      lastState = state;
+      const vm = toViewModel(state, muted);
+      muteButton.setAttribute('aria-label', vm.mute.label);
+      muteIcon.classList.toggle(CLS.isMuted, vm.mute.muted);
       const key = structureKey(vm);
       if (key !== lastKey) {
         rebuild(vm);

@@ -24,6 +24,8 @@ type Unsubscribe = () => void;
 
 export interface RenderTarget {
   render(state: RenderState): void;
+  /** The Mute_Button's state. Optional: only the real overlay draws a button. */
+  setMuted?(muted: boolean): void;
 }
 
 export interface SceneTarget {

@@ -43,6 +43,13 @@ describe('overlayCss', () => {
     expect(css).toContain('box-sizing: border-box;');
   });
 
+  it('draws the Mute_Button top right, 1.9 em square, with its icon in CSS only', () => {
+    expect(css).toMatch(/\.pulari-mute \{[^}]*position: fixed;\s*top: 2vh;\s*right: 2vh;/);
+    expect(css).toMatch(/\.pulari-mute \{[^}]*width: 1\.9em;\s*height: 1\.9em;[^}]*font-size: clamp\(32px, 3\.5vh, 54px\);/);
+    expect(css).toContain('.pulari-mute-icon::before');
+    expect(css).toContain('.pulari-mute-icon.is-muted::after');
+  });
+
   it('loads nothing from the network', () => {
     expect(css).not.toMatch(/url\(|@import|@font-face|https?:/i);
   });
