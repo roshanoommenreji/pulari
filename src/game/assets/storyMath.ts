@@ -6,8 +6,14 @@
 export const LOGICAL_WIDTH = 1920;
 export const LOGICAL_HEIGHT = 1080;
 
-/** Sun centre y when sunHeight is 0 (below the horizon) and 1 (high). */
-export const SUN_Y_HIDDEN = 525;
+/**
+ * Sun centre y when sunHeight is 0 (below the horizon) and 1 (high). At 0 the
+ * disc spans y 565 to 785, entirely below the roofline, so the house hides it
+ * (haunted-ui-and-audio, Requirement 3.3). 675 is the value in the window 672
+ * to 676.9 closest to the brief's "about 680": the smallest game credit
+ * (0.4 of 26) then shows at least 2 px (design decision A18).
+ */
+export const SUN_Y_HIDDEN = 675;
 export const SUN_Y_HIGH = 230;
 
 /** Sun column x. */
@@ -15,13 +21,27 @@ export const SUN_X = 960;
 /** Sun disc radius. The sun has no text label (D73). */
 export const SUN_RADIUS = 110;
 
+/** The roofline of the house art in logical y (0.52 of 1080). Only the sun above it counts as progress. */
+export const ROOFLINE_Y = 562;
+
 export type GhostName = 'yakshi' | 'odiyan' | 'chathan';
 
-/** Ghost centres in logical pixels. Moved up to free the bottom band for the compact HUD (D66, D73). The ghosts have no text label. */
+/**
+ * Ghost centres in logical pixels. The x values place the three scaled ghost
+ * images (haunted-ui-and-audio, Requirement 5.1); y is the placeholder's
+ * centre, used until the art is drawn. The ghosts have no text label.
+ */
 export const GHOST_CENTRES: Readonly<Record<GhostName, { readonly x: number; readonly y: number }>> = Object.freeze({
-  yakshi: Object.freeze({ x: 420, y: 300 }),
-  odiyan: Object.freeze({ x: 960, y: 260 }),
-  chathan: Object.freeze({ x: 1500, y: 300 }),
+  yakshi: Object.freeze({ x: 330, y: 300 }),
+  odiyan: Object.freeze({ x: 640, y: 260 }),
+  chathan: Object.freeze({ x: 1450, y: 300 }),
+});
+
+/** Logical height each ghost image is scaled to, keeping its proportions. */
+export const GHOST_HEIGHTS: Readonly<Record<GhostName, number>> = Object.freeze({
+  yakshi: 440,
+  odiyan: 430,
+  chathan: 370,
 });
 
 export interface Box {
@@ -32,41 +52,145 @@ export interface Box {
 }
 
 /**
- * Everything the sun disc sweeps through from sun height 0 to 1: radius 110
- * around centre y 525 (lowest) to 230 (highest) gives y 120 to 635. No label
- * (D73). The house art of the haunted-ui-and-audio spec covers the lower half
- * of the screen, so the sun never needs the lower part of the middle column.
+ * Everything of the sun disc that shows above the roofline, from sun height 0
+ * to 1: radius 110 around centre y 675 (lowest) to 230 (highest). Only the
+ * part above the roofline (y 562) is visible progress (Requirement 3.5).
+ * No label (D73).
  */
-export const SUN_PATH_BOX: Box = Object.freeze({ x0: 850, y0: 120, x1: 1070, y1: 635 });
+export const SUN_PATH_BOX: Box = Object.freeze({ x0: 850, y0: 120, x1: 1070, y1: ROOFLINE_Y });
 
-/** Each ghost placeholder shape only, derived from the centres and placeholders.ts. No label. */
-export const GHOST_BOXES: Readonly<Record<GhostName, Box>> = Object.freeze({
-  yakshi: Object.freeze({ x0: 345, y0: 180, x1: 495, y1: 490 }),
-  odiyan: Object.freeze({ x0: 847, y0: 147, x1: 1073, y1: 373 }),
-  chathan: Object.freeze({ x0: 1445, y0: 170, x1: 1555, y1: 430 }),
+/** Scaled image width in logical px: file width times height over file height, rounded up (design table). */
+const GHOST_WIDTHS: Readonly<Record<GhostName, number>> = Object.freeze({
+  yakshi: Math.ceil((472 * 440) / 971),
+  odiyan: Math.ceil((573 * 430) / 957),
+  chathan: Math.ceil((672 * 370) / 902),
 });
 
-export interface EnvelopeTransform {
+/** Bottom anchor y of each ghost image (the image's bottom centre sits here). */
+export const GHOST_ANCHOR_Y: Readonly<Record<GhostName, number>> = Object.freeze({
+  yakshi: 590,
+  odiyan: 590,
+  chathan: 570,
+});
+
+/** Largest motion beyond the resting image, per side (design: Ghost size and boxes). */
+export const GHOST_MOTION: Readonly<Record<GhostName, { readonly left: number; readonly right: number; readonly up: number; readonly down: number }>> =
+  Object.freeze({
+    yakshi: Object.freeze({ left: 18, right: 18, up: 6, down: 6 }),
+    odiyan: Object.freeze({ left: 40, right: 40, up: 10, down: 20 }),
+    chathan: Object.freeze({ left: 40, right: 40, up: 40, down: 40 }),
+  });
+
+function ghostBox(name: GhostName): Box {
+  const cx = GHOST_CENTRES[name].x;
+  const halfW = GHOST_WIDTHS[name] / 2;
+  const anchor = GHOST_ANCHOR_Y[name];
+  const m = GHOST_MOTION[name];
+  return Object.freeze({
+    x0: Math.round(cx - halfW - m.left),
+    y0: anchor - GHOST_HEIGHTS[name] - m.up,
+    x1: Math.round(cx + halfW + m.right),
+    y1: anchor + m.down,
+  });
+}
+
+/** Each ghost's scaled image plus its largest motion. No label. */
+export const GHOST_BOXES: Readonly<Record<GhostName, Box>> = Object.freeze({
+  yakshi: ghostBox('yakshi'),
+  odiyan: ghostBox('odiyan'),
+  chathan: ghostBox('chathan'),
+});
+
+/** The breath lamp: centre x, bottom y and height of the image, and its width (359 by 935 scaled to 560 high). */
+export const LAMP = Object.freeze({
+  centreX: 1640,
+  bottomY: 1020,
+  height: 560,
+  width: 215,
+  /** Largest flame glow radius. */
+  glowRadius: 140,
+  box: Object.freeze({ x0: 1532, y0: 460, x1: 1748, y1: 1020 }) as Box,
+});
+
+/** Anything that maps a logical point to the viewport as `x * scale + offsetX`. */
+export interface LogicalTransform {
   readonly scale: number;
   readonly offsetX: number;
   readonly offsetY: number;
 }
 
+/** The result of `coverTransform`: the mapping plus what is cropped or left empty, in logical px. */
+export interface CoverTransform extends LogicalTransform {
+  /** Logical px cut from the top of the scene (0 to TOP_CROP_MAX while the window is wider than the house-fit). */
+  readonly cropTop: number;
+  /** Logical px cut from the bottom of the scene. */
+  readonly cropBottom: number;
+  /** Viewport px above the scene that the Sky_Fill shows (aspect below MIN_ASPECT). */
+  readonly gapTop: number;
+}
+
+/** Narrow end of the supported aspect range: the house is shown whole from here up. */
+export const MIN_ASPECT = 1.53;
+/** Wide end of the supported aspect range (not a clamp: the transform keeps its rule beyond it). */
+export const MAX_ASPECT = 2.25;
+/** Most the scene may be cropped from the top, in logical px (the sun's highest point is y 120). */
+export const TOP_CROP_MAX = 120;
+/** Visible logical width at the narrow end of the range. */
+export const HOUSE_VIEW_W = LOGICAL_HEIGHT * MIN_ASPECT;
+
 /**
- * Phaser `Scale.ENVELOP`: the logical canvas is scaled by max(W/1920, H/1080)
- * and centred, so it covers the window and the overflow is cropped (D68).
+ * Bottom-anchored cover transform. At aspect MIN_ASPECT and wider the canvas
+ * is scaled by max(W/1920, H/1080), centred horizontally, and the excess
+ * height is cropped from the top first (at most 120 logical px) and then from
+ * the bottom. Below MIN_ASPECT the house-fit scale W/1652.4 shows the house
+ * whole and the gap above the scene is left to the Sky_Fill. Continuous at
+ * MIN_ASPECT. Replaces `envelopeTransform` (haunted-ui-and-audio design).
  */
-export function envelopeTransform(viewportW: number, viewportH: number): EnvelopeTransform {
-  const scale = Math.max(viewportW / LOGICAL_WIDTH, viewportH / LOGICAL_HEIGHT);
+export function coverTransform(viewportW: number, viewportH: number): CoverTransform {
+  if (!(viewportW > 0) || !(viewportH > 0) || !Number.isFinite(viewportW) || !Number.isFinite(viewportH)) {
+    return { scale: 1, offsetX: 0, offsetY: 0, cropTop: 0, cropBottom: 0, gapTop: 0 };
+  }
+  const aspect = viewportW / viewportH;
+  const scale =
+    aspect >= MIN_ASPECT
+      ? Math.max(viewportW / LOGICAL_WIDTH, viewportH / LOGICAL_HEIGHT)
+      : viewportW / HOUSE_VIEW_W;
+  const offsetX = (viewportW - LOGICAL_WIDTH * scale) / 2;
+  const excess = LOGICAL_HEIGHT * scale - viewportH;
+  if (excess >= 0) {
+    const cropTopPx = Math.min(TOP_CROP_MAX * scale, excess);
+    return {
+      scale,
+      offsetX,
+      offsetY: 0 - cropTopPx,
+      cropTop: cropTopPx / scale,
+      cropBottom: (excess - cropTopPx) / scale,
+      gapTop: 0,
+    };
+  }
+  return { scale, offsetX, offsetY: viewportH - LOGICAL_HEIGHT * scale, cropTop: 0, cropBottom: 0, gapTop: -excess };
+}
+
+/** The canvas element's CSS position and size in px. */
+export interface CanvasCss {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** CSS left, top, width and height for the canvas from a cover transform (Phaser runs with `Scale.NONE`). */
+export function canvasCss(t: LogicalTransform): CanvasCss {
   return {
-    scale,
-    offsetX: (viewportW - LOGICAL_WIDTH * scale) / 2,
-    offsetY: (viewportH - LOGICAL_HEIGHT * scale) / 2,
+    left: t.offsetX,
+    top: t.offsetY,
+    width: LOGICAL_WIDTH * t.scale,
+    height: LOGICAL_HEIGHT * t.scale,
   };
 }
 
-/** Maps a logical rectangle to viewport pixels with an envelope transform. */
-export function logicalToViewport(box: Box, t: EnvelopeTransform): Box {
+/** Maps a logical rectangle to viewport pixels with a cover transform. */
+export function logicalToViewport(box: Box, t: LogicalTransform): Box {
   return {
     x0: box.x0 * t.scale + t.offsetX,
     y0: box.y0 * t.scale + t.offsetY,
@@ -110,6 +234,28 @@ export function skyColor(sunHeight: number): number {
     return Math.round(a + (b - a) * t);
   };
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/**
+ * Sky_Fill: the top-row colours of the Full_Layers composited in order with
+ * the layers' own opacities. The first colour is the base layer (night, always
+ * opacity 1), so its alpha is ignored. Missing alphas count as 1, an empty
+ * list gives SKY_NIGHT.
+ */
+export function blendSky(colours: readonly number[], alphas: readonly number[]): number {
+  if (colours.length === 0) return SKY_NIGHT;
+  let out = colours[0] as number;
+  for (let i = 1; i < colours.length; i++) {
+    const a = clamp01(alphas[i] ?? 1);
+    const c = colours[i] as number;
+    const ch = (shift: number): number => {
+      const base = (out >> shift) & 0xff;
+      const top = (c >> shift) & 0xff;
+      return Math.round(base + (top - base) * a);
+    };
+    out = (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+  return out;
 }
 
 function smoothstep(t: number): number {

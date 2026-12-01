@@ -1,0 +1,94 @@
+/**
+ * The flash table (haunted-ui-and-audio, Requirements 16.3 and 16.4).
+ * One row for every effect whose brightness or alpha can change by a visible
+ * amount, with the fastest rate it can repeat at each Effects_Level.
+ * Pure: no Phaser, no DOM global, no storage.
+ *
+ * An effect "flashes" when it changes brightness by more than 10% of full
+ * brightness. A flash is limited to 3 per second, per effect and system-wide.
+ */
+import type { EffectsLevel } from './effectsLevel';
+
+/** A change of more than this share of full brightness counts as a flash. */
+export const FLASH_CHANGE_PCT = 10;
+/** The most flashes in any second. */
+export const MAX_FLASHES_PER_SECOND = 3;
+
+export interface FlashEffect {
+  readonly id: string;
+  /** The largest brightness change of one step, in percent of full brightness. */
+  readonly maxChangePct: number;
+  /** The fastest rate of that change, per second, at each Effects_Level. */
+  readonly ratePerSecond: Readonly<Record<EffectsLevel, number>>;
+  readonly note: string;
+}
+
+const MS_PER_SECOND = 1000;
+const FLINCH_GAP_MS = 350;
+const CAPTION_STAGGER_MS = 700;
+const LAMP_FLICKER_HZ = 4;
+const STAR_TWINKLE_HZ = 1;
+const FIREFLY_GLOW_HZ = 0.5;
+
+/** Fastest repeat of one effect: one start per `gapMs`. */
+const perSecond = (gapMs: number): number => MS_PER_SECOND / gapMs;
+
+export const FLASH_EFFECTS: readonly FlashEffect[] = [
+  {
+    id: 'ghostFlinch',
+    maxChangePct: 100,
+    ratePerSecond: { full: perSecond(FLINCH_GAP_MS), reduced: perSecond(FLINCH_GAP_MS), minimal: perSecond(FLINCH_GAP_MS), still: 0 },
+    note: 'A flinch starts at most once per 350 ms. Counted as a full-brightness change to be safe.',
+  },
+  {
+    id: 'lampFlicker',
+    maxChangePct: 8,
+    ratePerSecond: { full: LAMP_FLICKER_HZ, reduced: LAMP_FLICKER_HZ, minimal: LAMP_FLICKER_HZ, still: 0 },
+    note: 'Flicker on the glow alpha only, at most 8%.',
+  },
+  {
+    id: 'starTwinkle',
+    maxChangePct: 10,
+    ratePerSecond: { full: STAR_TWINKLE_HZ, reduced: STAR_TWINKLE_HZ, minimal: STAR_TWINKLE_HZ, still: 0 },
+    note: 'Twinkle of at most 10% per star.',
+  },
+  {
+    id: 'fireflyGlow',
+    maxChangePct: 75,
+    ratePerSecond: { full: FIREFLY_GLOW_HZ, reduced: FIREFLY_GLOW_HZ, minimal: 0, still: 0 },
+    note: 'Each firefly pulses between 25% and 100% of its brightness, at most 0.5 Hz. Counted as a flash, well inside 3 per second.',
+  },
+  {
+    id: 'captionAppear',
+    maxChangePct: 100,
+    ratePerSecond: {
+      full: perSecond(CAPTION_STAGGER_MS),
+      reduced: perSecond(CAPTION_STAGGER_MS),
+      minimal: perSecond(CAPTION_STAGGER_MS),
+      still: perSecond(CAPTION_STAGGER_MS),
+    },
+    note: 'One plaque fades in at a time; queued Captions start at least 700 ms apart.',
+  },
+  {
+    id: 'ghostDissolve',
+    maxChangePct: 100,
+    ratePerSecond: { full: 1, reduced: 1, minimal: 1, still: 1 },
+    note: 'Each banish is one slow fade over 1.6 s, and a ghost leaves once.',
+  },
+  {
+    id: 'dawnGlowSwell',
+    maxChangePct: 100,
+    ratePerSecond: { full: 1, reduced: 1, minimal: 1, still: 1 },
+    note: 'One 3 s swell at dawn.',
+  },
+];
+
+/** True when one step of the effect is a flash by the 10% rule. */
+export function isFlash(effect: FlashEffect): boolean {
+  return effect.maxChangePct > FLASH_CHANGE_PCT;
+}
+
+/** The flashes per second the effect can make at `level`; 0 when it does not qualify. */
+export function flashRate(effect: FlashEffect, level: EffectsLevel): number {
+  return isFlash(effect) ? effect.ratePerSecond[level] : 0;
+}

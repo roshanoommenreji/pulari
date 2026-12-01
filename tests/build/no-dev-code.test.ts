@@ -8,8 +8,9 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
+import { build, resolveConfig } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ART_ASSETS } from '../../src/game/assets/manifest';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TMP_PARENT = join(ROOT, '.vitest');
@@ -127,6 +128,34 @@ describe('production build (requirement 22)', () => {
     expect(paths).toContain('index.html');
     expect(paths.some((p) => p.endsWith('.js'))).toBe(true);
     expect(paths.some((p) => p.includes('mediapipe'))).toBe(false);
+  });
+
+  // Requirement 1.3. This build has copyPublicDir false, so art/*.webp is not in prodDir.
+  // What is checked instead: Vite's publicDir is public/ (its own copy step puts public/art
+  // at art/ in dist/ in `npm run build`), public/art holds the ten files, and the built
+  // bundle names every file and builds each URL as base-relative "./art/<file>".
+  it('serves public/art through Vite publicDir, which holds the ten art files', async () => {
+    const config = await resolveConfig({ root: ROOT, configFile: join(ROOT, 'vite.config.ts') }, 'build');
+    expect(config.publicDir.replaceAll('\\', '/')).toBe(join(ROOT, 'public').replaceAll('\\', '/'));
+    expect(config.base).toBe('./');
+    const onDisk = readdirSync(join(ROOT, 'public', 'art')).sort();
+    expect(onDisk).toEqual(ART_ASSETS.map((a) => a.file).sort());
+    for (const name of onDisk) expect(statSync(join(ROOT, 'public', 'art', name)).size).toBeGreaterThan(0);
+  });
+
+  it('names every art file and builds its URL base-relative, with no host', () => {
+    const js = prod.filter((f) => f.path.endsWith('.js'));
+    const all = js.map((f) => f.text).join('\n');
+    for (const art of ART_ASSETS) expect(all, art.file).toMatch(new RegExp(`["'\`]${art.file}["'\`]`));
+    // The artUrl template, minified: `./art/${e}`, quoted and directly followed by the file.
+    expect(all).toMatch(/[`"']\.\/art\/(\$\{\w+\}|[`"'])/);
+    // No art path with a leading slash (site-absolute) or a scheme and host in front.
+    expect(all).not.toMatch(/[`"']\/art\//);
+    expect(all).not.toMatch(/https?:\/\/[^\s'"`]*\/art\//);
+    expect(all).not.toMatch(/\/\/[^\s'"`/]+\/art\//);
+    for (const file of prod.filter((f) => !f.path.endsWith('.js'))) {
+      expect(file.text, file.path).not.toMatch(/\bart\/[\w-]+\.webp/);
+    }
   });
 
   it('contains no dev marker and no src/dev identifier', () => {

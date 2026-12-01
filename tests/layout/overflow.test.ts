@@ -2,8 +2,8 @@
 // Builds the real view models for every screen and Compact_Step, estimates the height and the
 // widest line of each region with the assumptions of src/ui/layoutEstimate.ts (0.50 em regular and
 // 0.54 em bold glyph width, 1.2 em line height) and compares them with the Left_Panel and the
-// Right_Panel (Compact_Band, 0.37 of the height), the Intro_Card (0.80) and the centred cards (96vh).
-// There is no text-fit check at 4:3 (1024 by 768); the cropping check in hud-region.test.ts still runs there.
+// Right_Panel (Compact_Band, 0.38 of the height), the Intro_Card (0.80) and the centred cards (96vh).
+// The eight Fit_Sizes are checked; the geometry checks are in hud-region.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { GuidanceKind, MoveId } from '../../src/detector';
 import type { HintKind, MoveRender, MoveRenderSubState, RenderHint, RenderState } from '../../src/session/renderState';
@@ -16,12 +16,16 @@ import { planRegions } from '../../src/ui/hudLayout';
 import type { RegionPlan } from '../../src/ui/hudLayout';
 import { estimateRegion, estimateText, wrapLines } from '../../src/ui/layoutEstimate';
 
-/** The four fit sizes (R24.15). 1024 by 768 has no text-fit check. */
+/** The eight fit sizes (R24.15). The band is 0.38 of the height (y0 0.60). */
 const FIT_SIZES: ReadonlyArray<readonly [number, number]> = [
   [1366, 768],
   [1920, 1080],
   [1280, 800],
   [1600, 800],
+  [1366, 650],
+  [1536, 730],
+  [1920, 945],
+  [1280, 670],
 ];
 
 const SUB_STATES: ReadonlyArray<MoveRenderSubState> = [
@@ -237,7 +241,7 @@ describe('the overflow estimate (R24.15, R24.19)', () => {
     const bad: Case = { label: 'made-up', state: { ...BASE, screen: 'notice', stopVisible: true } };
     const vm = toViewModel(bad.state);
     expect(vm.layout).toBe('card');
-    // The same helper the real checks use, on a case that cannot fit at 1024 by 768 when the check runs there.
+    // The same helper the real checks use, on a case that cannot fit in a 200 by 200 viewport.
     const report = overflowsOf([{ label: `made-up ${long.slice(0, 5)}`, state: bad.state }], [[200, 200]]);
     expect(report.length).toBeGreaterThan(0);
     expect(report[0]?.where).toContain('200x200');
@@ -245,20 +249,20 @@ describe('the overflow estimate (R24.15, R24.19)', () => {
     expect(report[0]?.where).toContain('Not medical advice. Stop if anything hurts.');
   });
 
-  it('every non-Move screen fits its centred card at the four fit sizes', () => {
+  it('every non-Move screen fits its centred card at the eight fit sizes', () => {
     expect(overflowsOf(nonMoveCases()).map((o) => o.where)).toEqual([]);
   });
 
-  it('every Compact_Step without a hint fits the Left_Panel and the Right_Panel at the four fit sizes', () => {
+  it('every Compact_Step without a hint fits the Left_Panel and the Right_Panel at the eight fit sizes', () => {
     expect(overflowsOf(moveCases('compact', 'none')).map((o) => o.where)).toEqual([]);
   });
 
-  it('every playing and hinted step with a hint (the hint replaces the name and the side line) fits at the four fit sizes', () => {
+  it('every playing and hinted step with a hint (the hint replaces the name and the side line) fits at the eight fit sizes', () => {
     const steps: ReadonlyArray<MoveRenderSubState> = ['playing', 'hinted'];
     expect(overflowsOf(moveCases('compact', 'hinted', steps)).map((o) => o.where)).toEqual([]);
   });
 
-  it('every Intro_Card without a hint fits the Intro_Card_Region at the four fit sizes', () => {
+  it('every Intro_Card without a hint fits the Intro_Card_Region at the eight fit sizes', () => {
     expect(overflowsOf(moveCases('intro', 'none')).map((o) => o.where)).toEqual([]);
   });
 });
@@ -266,18 +270,18 @@ describe('the overflow estimate (R24.15, R24.19)', () => {
 // Hint placement on the get-ready, recalibrating, offer and Intro_Card steps: Requirement 24,
 // criteria 20 to 22 (design D77). The hint replaces the text it competes with.
 describe('hints on the get-ready, recalibrating, offer and Intro_Card steps (R24.20 to R24.22)', () => {
-  it('get-ready and recalibrating with a hint fit the Left_Panel at the four fit sizes', () => {
+  it('get-ready and recalibrating with a hint fit the Left_Panel at the eight fit sizes', () => {
     const steps: ReadonlyArray<MoveRenderSubState> = ['getReady', 'recalibrating'];
     expect(overflowsOf(moveCases('compact', 'hinted', steps)).map((o) => o.where)).toEqual([]);
   });
 
-  it('the skip offer with each of the three allowed hints fits the Left_Panel at the four fit sizes', () => {
+  it('the skip offer with each of the three allowed hints fits the Left_Panel at the eight fit sizes', () => {
     const cases = moveCases('compact', 'hinted', ['offer']);
     expect(cases.length).toBeGreaterThan(0);
     expect(overflowsOf(cases).map((o) => o.where)).toEqual([]);
   });
 
-  it('the offer in Vrikshasana with the foot on the knee fits at the four fit sizes (R24.22)', () => {
+  it('the offer in Vrikshasana with the foot on the knee fits at the eight fit sizes (R24.22)', () => {
     const hint: RenderHint = { kind: 'foot-near-knee', text: HINT_TEXTS['foot-near-knee'] };
     const cases = [false, true].map((gentler) => ({
       label: `vrikshasana offer gentler=${gentler} hint=foot-near-knee`,
@@ -292,7 +296,7 @@ describe('hints on the get-ready, recalibrating, offer and Intro_Card steps (R24
     expect(overflowsOf(cases).map((o) => o.where)).toEqual([]);
   });
 
-  it('the Intro_Card with a hint fits the Intro_Card_Region at the four fit sizes', () => {
+  it('the Intro_Card with a hint fits the Intro_Card_Region at the eight fit sizes', () => {
     expect(overflowsOf(moveCases('intro', 'hinted')).map((o) => o.where)).toEqual([]);
   });
 });

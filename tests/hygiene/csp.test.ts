@@ -31,6 +31,11 @@ describe('Content-Security-Policy (requirement 25.8)', () => {
     expectStrictPolicy(readFileSync('index.html', 'utf8'));
   });
 
+  it("index.html policy is exactly \"connect-src 'self'\", with no other directive (haunted-ui 1.4)", () => {
+    // Phaser 3.90 loads images by XHR, which connect-src 'self' covers for same-origin art.
+    expect(cspOf(readFileSync('index.html', 'utf8'))).toBe("connect-src 'self'");
+  });
+
   it('dev/recorder.html carries connect-src limited to self', () => {
     expectStrictPolicy(readFileSync('dev/recorder.html', 'utf8'));
   });

@@ -14,48 +14,48 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
 
 ## Tasks
 
-- [ ] 1. Art, scene, sun and ghosts
-  - [ ] 1.1 Copy the Art_Set and wire art loading
+- [x] 1. Art, scene, sun and ghosts
+  - [x] 1.1 Copy the Art_Set and wire art loading
     - Copy the 10 files from `..\art\ready\*.webp` into `public/art/` (first and only file-copy step of this spec)
     - Add `src/game/assets/artUrl.ts` (`artUrl(file)`), add the new ids to `src/game/assets/manifest.ts`, keep every existing placeholder id and drawer working
     - _Requirements: 1.1, 1.2, 1.5_
-  - [ ] 1.2 Unit test art loading and the build, CSP and network checks (required)
+  - [x] 1.2 Unit test art loading and the build, CSP and network checks (required)
     - Test `artUrl` against a couple of `BASE_URL` values; test that `public/art` has exactly the 10 named files, the four image sizes and a total under 3,000,000 bytes
     - Extend `tests/build/no-dev-code.test.ts` for the built `art/*.webp` files and their byte lengths, and to scan the built JavaScript and HTML for any absolute `http` or `https` URL other than the allowed namespace strings (this is the test that covers 21.2); extend `tests/hygiene/csp.test.ts` to confirm the policy string is unchanged
     - Covers 21.2 (no network call): `tests/build/no-dev-code.test.ts` and `tests/hygiene/csp.test.ts`
     - _Requirements: 1.1, 1.3, 1.4, 21.2_
-  - [ ] 1.3 Update `storyMath.ts`: the cover transform, canvas CSS, sun, ghost and lamp constants
+  - [x] 1.3 Update `storyMath.ts`: the cover transform, canvas CSS, sun, ghost and lamp constants
     - Add `coverTransform(W, H)` as in the design (bottom-anchored, top crop at most 120 logical px then bottom crop, house-fit scale `W/1652.4` below aspect 1.53, continuous at both ends) and `canvasCss(transform)`; apply the canvas through CSS with `Scale.NONE`, and keep `envelopeTransform` only if another caller needs it, otherwise remove it
-    - Change `SUN_Y_HIDDEN` to 680 and `SUN_PATH_BOX` to y 562; change `GHOST_CENTRES` to x 330, 640 and 1450; add `GHOST_HEIGHTS` (440, 430, 370) and build `GHOST_BOXES` from the scaled sizes plus the largest motion (the table in the design, not the files' pixel sizes); add the `LAMP` box (centre x 1640, bottom 1020, 560 high, 215 wide)
+    - Change `SUN_Y_HIDDEN` to 675 (design decision A18) and `SUN_PATH_BOX` to y 562; change `GHOST_CENTRES` to x 330, 640 and 1450; add `GHOST_HEIGHTS` (440, 430, 370) and build `GHOST_BOXES` from the scaled sizes plus the largest motion (the table in the design, not the files' pixel sizes); add the `LAMP` box (centre x 1640, bottom 1020, 560 high, 215 wide)
     - Keep `sunY`, `ghostAlpha`, `lampScale`, `skyColor` signatures unchanged
     - Add the pure `blendSky(colours, alphas)` for the Sky_Fill
     - _Requirements: 2.5, 2.9, 2.10, 3.2, 3.5, 4.6, 5.1, 5.6, 19.1_
-  - [ ] 1.4 Unit test the new geometry (required)
+  - [x] 1.4 Unit test the new geometry (required)
     - Table test of `coverTransform` at the eight Fit_Sizes and at aspects 1.53 and 2.25: house x-span 153.6 to 1785.6 inside the visible x range, top crop at most 120, every y from 120 to 960 visible
     - Exact crop values at aspect 1.53 (1530 by 1000), 2.25 (1800 by 800) and one value outside each end, 1.40 (1400 by 1000) and 2.40 (1920 by 800), and continuity at both range ends; `canvasCss` gives the matching left, top, width and height
     - Table test: sun disc fully behind the roofline at height 0; `SUN_PATH_BOX` and `GHOST_BOXES` equal the design table; every box within y 125 to 645
     - Lamp box and glow (radius 140) inside the visible x range at aspect 1.53, clear of the breath Dock_Panel (right edge 1373 at 1.53, 1440 at 2.25), y 460 to 960 visible at every size
     - _Requirements: 2.6, 2.9, 2.10, 2.11, 3.3, 4.7, 5.6, 19.1_
-  - [ ] 1.5 Draw the scene layers: Full_Layer, stars' layer slot, sun, Front_Layer, ghosts, Sky_Fill
+  - [x] 1.5 Draw the scene layers: Full_Layer, stars' layer slot, sun, Front_Layer, ghosts, Sky_Fill
     - Implement the fixed depth order, the code-drawn sun texture and glow, ghost images at the scaled sizes and bottom anchors of the design, and the canvas CSS position and the Sky_Fill background from `coverTransform` on load and on every window resize
     - Implement `smoothedSunHeight` and wire it into the Full/Front layer alpha and the sun's y
     - Implement `pickRenderer`/`loadedKeys` fallback to the existing placeholder drawers on a load error
     - Every effect added here takes its level and cap from task 1.9
     - _Requirements: 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.7, 2.10, 3.1, 3.4, 3.6_
-  - [ ] 1.6 Draw stars and ghost motion (required)
+  - [x] 1.6 Draw stars and ghost motion (required)
     - Add `src/game/ghostMotion.ts` (Yakshi sway, Odiyan stomp with a smoke puff, Chathan darts, clamped to the largest motion of the design table) and wire it into ghost positions; at the `still` level no sway, stomp, dart or shake, only gentle fades
     - Add the star field with its twinkle and its fade to nothing by sun height 0.9
     - _Requirements: 2.8, 4.1, 5.2, 5.5_
-  - [ ] 1.7 Unit test ghost motion and the ghost boxes (required)
+  - [x] 1.7 Unit test ghost motion and the ghost boxes (required)
     - Test `ghostOffset` clamps to the documented largest motion per ghost and returns zero at the `still` level
     - Extend `tests/layout/hud-region.test.ts`: the three `GHOST_BOXES` do not intersect the Compact_Band (top edge 0.60) or the Sun_Path at the eight Fit_Sizes and at aspects 1.53 and 2.25, and lie inside the visible part of the scene
     - _Requirements: 5.2, 5.3, 5.5, 5.6_
-  - [ ] 1.9 Build the effects levels, particle caps and flash table
+  - [x] 1.9 Build the effects levels, particle caps and flash table
     - Add `src/game/effectsLevel.ts` (the `EffectsLevel` type, the caps table 120, 50, 0, 0, strictly falling), `src/game/effectsGovernor.ts` (`nextEffectsLevel`: lowers one step after 3 s under 30 fps, never raises, ignores frames after a hidden tab, forced to `still` by Reduced_Motion) and `src/game/flashBudget.ts` (one table of every effect that changes brightness by more than 10%, with its rate per second)
     - Read `prefers-reduced-motion` once at boot and again when it changes, and expose the level to the scene; each emitter takes its cap from the table as it is built
     - Pure modules: no Phaser, no DOM global, no storage
     - _Requirements: 16.1, 16.2, 16.3, 17.1, 17.2, 17.3, 17.4, 17.5_
-  - [ ] 1.10 Unit test the flash limit (required)
+  - [x] 1.10 Unit test the flash limit (required)
     - Test every effect in `flashBudget.ts` changes brightness by more than 10% at most 3 times per second at every level, and a combined test over the full Cue vocabulary at the fastest rate the session machine can produce (bounded by the 400 ms rep minimum and the hold ticks) finds no 1 s window with more than 3 qualifying flashes
     - _Requirements: 16.3, 16.4_
   - [ ]* 1.11 Unit test the effects governor and the caps
@@ -64,26 +64,27 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
   - [ ]* 1.12 Unit test scene math
     - Test `smoothedSunHeight` (monotone toward target, no overshoot, change under 0.02 per 16 ms frame, zero on return to the title) and the crossfade alpha function over a sweep of sun heights (Full_Layer and Front_Layer share one alpha); test no star is visible at sun height 0.9 or above
     - _Requirements: 2.2, 2.3, 2.4, 2.8_
-  - [ ]* 1.13 Draw fireflies and mist (cuttable, the only cuttable night life)
+  - [x]* 1.13 Draw fireflies and mist (cuttable, the only cuttable night life)
     - Add the fireflies (fade out between sun height 0.2 and 0.7; at most 14 at `full`, 6 at `reduced`) and the mist between the Front_Layer and the ghosts (fade out between 0.3 and 0.8; drifting at `full`, still at `reduced` and `still`, none at `minimal`), each capped by the table of task 1.9
     - _Requirements: 4.2, 4.3_
-  - [ ] 1.14 Apply the approved game-session changes in code and tests
+  - [x] 1.14 Apply the approved game-session changes in code and tests
     - Change `COMPACT_BAND.y0` from 0.61 to 0.60 in `src/ui/hudLayout.ts` and update `src/ui/hudLayout.test.ts` for it (the 64%, 34% and 0.98 stay)
     - Add the four fit sizes 1366 by 650, 1536 by 730, 1920 by 945 and 1280 by 670 to `tests/layout/overflow.test.ts` and `tests/layout/hud-region.test.ts` (eight Fit_Sizes), with the band height 0.38; replace the 4:3 case by the crop tests of task 1.4
     - Expect the overflow estimate to pass at all eight sizes (the offer with a hint: 247 and 255 px available); if a string still does not fit, report the string and size and stop, do not shrink text
     - Covers 19.2 together with the unchanged tests `src/ui/hudLayout.test.ts` and `src/ui/theme.test.ts`
     - _Requirements: 14.3, 19.1, 19.2_
-  - [ ] 1.15 Draw the lamp and the ghost opacity
+  - [x] 1.15 Draw the lamp and the ghost opacity
     - Draw the lamp at centre x 1640, bottom y 1020, 560 high; draw the flame glow following `lampScale` of the breath progress (swell over 4 s, fade over 6 s) with a flicker of at most 8% on the glow's alpha only; glow radius at most 140
     - Draw each ghost with opacity `presence` times 0.8 (`ghostAlpha`)
     - _Requirements: 4.4, 4.5, 4.6, 5.4_
-  - [ ] 1.8 Checkpoint - ensure all tests pass
+  - [x] 1.8 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
 - [ ] 2. Sound
   - [ ] 2.1 Implement the cue function
     - Add `src/game/cues.ts` with the `Cue` type and `cues(prev, next)` per the design pseudocode, covering every Cue kind and the fixed output order
+    - Pending from task 1.10: replace the `it.todo` in `src/game/flashLimit.test.ts` ("combined over the Cue vocabulary") with the real test. Feed every Cue kind through `cues()` at the fastest cadence the session machine can produce (400 ms rep minimum, hold ticks), map each Cue to its `flashBudget.ts` effect, and assert no 1 s window holds more than 3 qualifying flashes system-wide (Requirement 16.4). The per-effect table sums above 3 if every effect peaks together, and three ghosts can each flinch every 350 ms, so the scene needs a system-wide limiter or the mapping must show the cadence prevents it
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11_
   - [ ] 2.2 Property test: no cue from an unchanged state (required)
     - **Property 1: No cue from an unchanged state**

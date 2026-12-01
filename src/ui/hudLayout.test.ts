@@ -97,7 +97,7 @@ describe('type scale (R24.1, R24.2, R24.10, R24.17, R24.18)', () => {
 
 describe('regions (R24.6, R24.11, R24.12)', () => {
   it('has the Compact_Band of the requirement', () => {
-    expect(COMPACT_BAND).toEqual({ x0: 0.02, x1: 0.98, y0: 0.61, y1: 0.98 });
+    expect(COMPACT_BAND).toEqual({ x0: 0.02, x1: 0.98, y0: 0.6, y1: 0.98 });
     expect(LEFT_PANEL_MAX).toBe(0.64);
     expect(RIGHT_PANEL_MAX).toBe(0.34);
     expect(BAND_PADDING_X_VH).toBe(0);
@@ -119,7 +119,7 @@ describe('regions (R24.6, R24.11, R24.12)', () => {
     const band = compactBandRect(1920, 1080);
     expect(band.x0).toBeCloseTo(38.4, 6);
     expect(band.x1).toBeCloseTo(1881.6, 6);
-    expect(band.y0).toBeCloseTo(658.8, 6);
+    expect(band.y0).toBeCloseTo(648, 6);
     expect(band.y1).toBeCloseTo(1058.4, 6);
     const intro = introRegionRect(1920, 1080);
     expect(intro.y0).toBeCloseTo(194.4, 6);
@@ -138,8 +138,8 @@ describe('regions (R24.6, R24.11, R24.12)', () => {
 
   it('writes the panels and the intro card into the stylesheet from the same data', () => {
     const css = overlayCss();
-    expect(css).toMatch(/data-region="left"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*max-width: 61\.44vw;\s*max-height: 37vh;/);
-    expect(css).toMatch(/data-region="right"\] \{\s*right: 2vw;\s*bottom: 2vh;\s*max-width: 32\.64vw;\s*max-height: 37vh;/);
+    expect(css).toMatch(/data-region="left"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*max-width: 61\.44vw;\s*max-height: 38vh;/);
+    expect(css).toMatch(/data-region="right"\] \{\s*right: 2vw;\s*bottom: 2vh;\s*max-width: 32\.64vw;\s*max-height: 38vh;/);
     expect(css).toMatch(/data-region="intro"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*width: 96vw;\s*max-height: 80vh;/);
     expect(css).toContain('max-width: 74%;');
   });

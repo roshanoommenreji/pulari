@@ -3,11 +3,16 @@ import * as storyMath from './storyMath';
 import {
   GHOST_BOXES,
   GHOST_CENTRES,
+  GHOST_HEIGHTS,
   GHOST_MAX_ALPHA,
+  LAMP,
+  ROOFLINE_Y,
   SUN_PATH_BOX,
   SUN_RADIUS,
   SUN_X,
-  envelopeTransform,
+  blendSky,
+  canvasCss,
+  coverTransform,
   logicalToViewport,
   LAMP_SCALE_MAX,
   LAMP_SCALE_MIN,
@@ -62,103 +67,111 @@ describe('ghostAlpha', () => {
   });
 });
 
-describe('envelopeTransform (ENVELOP, D68)', () => {
+describe('coverTransform (haunted-ui-and-audio design, worked values)', () => {
+  const rows: ReadonlyArray<readonly [string, number, number, number, number, number, number]> = [
+    // window, W, H, scale, top crop, bottom crop, gap above (px)
+    ['1530 by 1000 (aspect 1.53)', 1530, 1000, 0.9259, 0, 0, 0],
+    ['1800 by 800 (aspect 2.25)', 1800, 800, 0.9375, 120, 106.7, 0],
+    ['1400 by 1000 (below range)', 1400, 1000, 0.8473, 0, 0, 85],
+    ['1920 by 800 (above range)', 1920, 800, 1.0, 120, 160, 0],
+    ['1366 by 650', 1366, 650, 0.7115, 120, 46.4, 0],
+    ['1536 by 730', 1536, 730, 0.8, 120, 47.5, 0],
+    ['1920 by 945', 1920, 945, 1.0, 120, 15, 0],
+    ['1280 by 670', 1280, 670, 0.6667, 75, 0, 0],
+    ['1600 by 800', 1600, 800, 0.8333, 120, 0, 0],
+  ];
+  it.each(rows)('%s', (_label, w, h, scale, top, bottom, gap) => {
+    const t = coverTransform(w, h);
+    expect(t.scale).toBeCloseTo(scale, 3);
+    expect(t.cropTop).toBeCloseTo(top, 1);
+    expect(t.cropBottom).toBeCloseTo(bottom, 1);
+    expect(t.gapTop).toBeCloseTo(gap, 0);
+  });
+
   it('is the identity at 1920 by 1080', () => {
-    expect(envelopeTransform(1920, 1080)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+    expect(coverTransform(1920, 1080)).toEqual({ scale: 1, offsetX: 0, offsetY: 0, cropTop: 0, cropBottom: 0, gapTop: 0 });
   });
 
-  it('at 1366 by 768 scales by 768/1080 and crops a little at the sides', () => {
-    const t = envelopeTransform(1366, 768);
-    expect(t.scale).toBeCloseTo(1366 / 1920, 10); // 0.7115 is larger than 768/1080 = 0.7111
-    expect(t.offsetX).toBeCloseTo(0, 6);
-    expect(t.offsetY).toBeCloseTo((768 - 1080 * t.scale) / 2, 6);
-    expect(t.offsetY).toBeLessThanOrEqual(0);
+  it('shows logical x 133.8 to 1786.2 at aspect 1.53 and the whole width at 2.25', () => {
+    const narrow = coverTransform(1530, 1000);
+    expect(-narrow.offsetX / narrow.scale).toBeCloseTo(133.8, 1);
+    expect((1530 - narrow.offsetX) / narrow.scale).toBeCloseTo(1786.2, 1);
+    const wide = coverTransform(1800, 800);
+    expect(-wide.offsetX / wide.scale).toBeCloseTo(0, 6);
   });
 
-  it('at 1024 by 768 (4:3) scales by height and offsets x by -170.7', () => {
-    const t = envelopeTransform(1024, 768);
-    expect(t.scale).toBeCloseTo(768 / 1080, 10);
-    expect(t.scale).toBeCloseTo(0.711, 3);
-    expect(t.offsetX).toBeCloseTo(-170.67, 1);
-    expect(t.offsetY).toBeCloseTo(0, 6);
+  it('is continuous across aspect 1.53', () => {
+    const a = coverTransform(1530 - 1e-6, 1000);
+    const b = coverTransform(1530 + 1e-6, 1000);
+    expect(a.scale).toBeCloseTo(b.scale, 5);
+    expect(a.offsetY).toBeCloseTo(b.offsetY, 3);
   });
 
-  it('at 1600 by 800 (2:1) scales by width and offsets y', () => {
-    const t = envelopeTransform(1600, 800);
-    expect(t.scale).toBeCloseTo(1600 / 1920, 10);
-    expect(t.offsetX).toBeCloseTo(0, 6);
-    expect(t.offsetY).toBeCloseTo((800 - 1080 * (1600 / 1920)) / 2, 6);
+  it('falls back to the identity for a zero or non-finite viewport', () => {
+    expect(coverTransform(0, 800).scale).toBe(1);
+    expect(coverTransform(Number.NaN, 800).scale).toBe(1);
   });
+});
 
-  it('always covers the window', () => {
-    for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768], [1280, 800], [1600, 800], [2560, 1080]] as const) {
-      const t = envelopeTransform(w, h);
-      expect(t.offsetX).toBeLessThanOrEqual(1e-9);
-      expect(t.offsetY).toBeLessThanOrEqual(1e-9);
-      expect(1920 * t.scale + 2 * t.offsetX).toBeCloseTo(w, 6);
-      expect(1080 * t.scale + 2 * t.offsetY).toBeCloseTo(h, 6);
-    }
+describe('canvasCss', () => {
+  it('gives the transform offsets and the scaled logical size', () => {
+    const t = coverTransform(1800, 800);
+    const css = canvasCss(t);
+    expect(css.left).toBeCloseTo(t.offsetX, 9);
+    expect(css.top).toBeCloseTo(-120 * t.scale, 6);
+    expect(css.width).toBeCloseTo(1920 * 0.9375, 6);
+    expect(css.height).toBeCloseTo(1080 * 0.9375, 6);
   });
 });
 
 describe('logicalToViewport', () => {
   it('maps a box with the scale and the offsets', () => {
-    const t = envelopeTransform(1024, 768);
-    const b = logicalToViewport({ x0: 960, y0: 0, x1: 1920, y1: 1080 }, t);
+    const t = coverTransform(1800, 800);
+    const b = logicalToViewport({ x0: 960, y0: 120, x1: 1920, y1: 1080 }, t);
     expect(b.x0).toBeCloseTo(960 * t.scale + t.offsetX, 6);
-    expect(b.x1).toBeCloseTo(1024 + 170.67, 1);
-    expect(b.y1).toBeCloseTo(768, 6);
+    expect(b.y0).toBeCloseTo(0, 6);
+    expect(b.x1).toBeCloseTo(1800, 6);
   });
   it('is the identity at 1920 by 1080', () => {
-    expect(logicalToViewport(SUN_PATH_BOX, envelopeTransform(1920, 1080))).toEqual(SUN_PATH_BOX);
+    expect(logicalToViewport(SUN_PATH_BOX, coverTransform(1920, 1080))).toEqual(SUN_PATH_BOX);
   });
 });
 
-describe('scene layout constants (D66, D73)', () => {
-  it('has the sun column and the moved ghost centres', () => {
+describe('scene layout constants', () => {
+  it('has the sun column and the ghost centres', () => {
     expect(SUN_X).toBe(960);
-    expect(GHOST_CENTRES.yakshi).toEqual({ x: 420, y: 300 });
-    expect(GHOST_CENTRES.odiyan).toEqual({ x: 960, y: 260 });
-    expect(GHOST_CENTRES.chathan).toEqual({ x: 1500, y: 300 });
+    expect(GHOST_CENTRES.yakshi.x).toBe(330);
+    expect(GHOST_CENTRES.odiyan.x).toBe(640);
+    expect(GHOST_CENTRES.chathan.x).toBe(1450);
+    expect(GHOST_HEIGHTS).toEqual({ yakshi: 440, odiyan: 430, chathan: 370 });
   });
 
-  it('runs the sun from 525 (lowest) to 230 (highest)', () => {
-    expect(sunY(0)).toBe(525);
+  it('runs the sun from 675 (lowest, behind the roofline) to 230 (highest)', () => {
+    expect(sunY(0)).toBe(675);
     expect(sunY(1)).toBe(230);
+    expect(sunY(0) - SUN_RADIUS).toBeGreaterThanOrEqual(ROOFLINE_Y);
   });
 
-  it('SUN_PATH_BOX is the disc swept over the sun y range, without a label', () => {
+  it('SUN_PATH_BOX is the disc above the roofline, without a label', () => {
     expect(SUN_PATH_BOX.x0).toBe(SUN_X - SUN_RADIUS);
     expect(SUN_PATH_BOX.x1).toBe(SUN_X + SUN_RADIUS);
     expect(SUN_PATH_BOX.y0).toBe(sunY(1) - SUN_RADIUS);
-    expect(SUN_PATH_BOX.y1).toBe(sunY(0) + SUN_RADIUS);
-  });
-
-  it('each Ghost_Box is the placeholder shape only', () => {
-    // Shape extents from placeholders.ts: wisp ellipse 150 by 240 with a tail to y + 190,
-    // ring radius 100 with a 26 stroke (113 outside), column 110 by 260. No label.
-    const extent = {
-      yakshi: { left: 75, right: 75, up: 120, down: 190 },
-      odiyan: { left: 113, right: 113, up: 113, down: 113 },
-      chathan: { left: 55, right: 55, up: 130, down: 130 },
-    } as const;
-    for (const name of ['yakshi', 'odiyan', 'chathan'] as const) {
-      const c = GHOST_CENTRES[name];
-      const e = extent[name];
-      expect(GHOST_BOXES[name]).toEqual({
-        x0: c.x - e.left,
-        y0: c.y - e.up,
-        x1: c.x + e.right,
-        y1: c.y + e.down,
-      });
-    }
+    expect(SUN_PATH_BOX.y1).toBe(ROOFLINE_Y);
   });
 
   it('has the box extents of the design table', () => {
-    expect(SUN_PATH_BOX).toEqual({ x0: 850, y0: 120, x1: 1070, y1: 635 });
-    expect(GHOST_BOXES.yakshi).toEqual({ x0: 345, y0: 180, x1: 495, y1: 490 });
-    expect(GHOST_BOXES.odiyan).toEqual({ x0: 847, y0: 147, x1: 1073, y1: 373 });
-    expect(GHOST_BOXES.chathan).toEqual({ x0: 1445, y0: 170, x1: 1555, y1: 430 });
+    expect(SUN_PATH_BOX).toEqual({ x0: 850, y0: 120, x1: 1070, y1: 562 });
+    expect(GHOST_BOXES.yakshi).toEqual({ x0: 205, y0: 144, x1: 455, y1: 596 });
+    expect(GHOST_BOXES.odiyan).toEqual({ x0: 471, y0: 150, x1: 809, y1: 610 });
+    expect(GHOST_BOXES.chathan).toEqual({ x0: 1272, y0: 160, x1: 1628, y1: 610 });
+  });
+
+  it('has the lamp of the design', () => {
+    expect(LAMP.centreX).toBe(1640);
+    expect(LAMP.bottomY).toBe(1020);
+    expect(LAMP.height).toBe(560);
+    expect(LAMP.box).toEqual({ x0: 1532, y0: 460, x1: 1748, y1: 1020 });
+    expect(LAMP.glowRadius).toBe(140);
   });
 
   it('has no label constants (the sun and the ghosts draw no text)', () => {
@@ -166,6 +179,16 @@ describe('scene layout constants (D66, D73)', () => {
     expect(names.filter((n) => /LABEL/i.test(n))).toEqual([]);
   });
 });
+
+describe('blendSky', () => {
+  it('returns the base colour alone, night for an empty list, and mixes by alpha', () => {
+    expect(blendSky([], [])).toBe(SKY_NIGHT);
+    expect(blendSky([0x102030], [1])).toBe(0x102030);
+    expect(blendSky([0x000000, 0xfefefe], [1, 0.5])).toBe(0x7f7f7f);
+    expect(blendSky([0x000000, 0xffffff], [1, 0])).toBe(0x000000);
+  });
+});
+
 describe('lampScale', () => {
   it('starts at the minimum, peaks at 4 s and is back at the minimum at 10 s', () => {
     expect(lampScale(0)).toBeCloseTo(LAMP_SCALE_MIN, 10);

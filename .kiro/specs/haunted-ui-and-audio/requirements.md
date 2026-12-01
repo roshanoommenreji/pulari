@@ -90,7 +90,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 #### Acceptance Criteria
 
 1. THE Pulari_Scene SHALL draw the sun in code as a disc with a soft glow, from a texture the scene generates itself, and the Art_Set SHALL hold no sun image. [unit]
-2. THE sun's centre y SHALL run linearly from 680 at sun height 0 to 230 at sun height 1, and its x SHALL stay 960. [unit]
+2. THE sun's centre y SHALL run linearly from 675 at sun height 0 to 230 at sun height 1, and its x SHALL stay 960. At 1080 logical height, nothing of the disc SHALL show above the Roofline at sun height 0, and after the smallest credit the game gives (one Gaja vadivu rep, 0.4 of 26) at least 2 logical pixels of it SHALL show. [unit]
 3. WHILE the sun height is 0, THE sun disc SHALL lie entirely at or below the Roofline, so that it is hidden behind the house. [unit]
 4. THE Pulari_Scene SHALL draw the sun behind the Front_Layer, so that the house and the trees always hide the part of the sun that is below the Roofline. [unit]
 5. THE Sun_Path SHALL be the box x 850 to 1070, y 120 to 562, defined as the part of the sun's travel above the Roofline. [unit]

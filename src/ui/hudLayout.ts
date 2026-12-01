@@ -25,7 +25,7 @@ export interface Rect {
 }
 
 /** Where a Compact_Step draws (Requirement 24, criterion 11). */
-export const COMPACT_BAND: FractionRect = Object.freeze({ x0: 0.02, x1: 0.98, y0: 0.61, y1: 0.98 });
+export const COMPACT_BAND: FractionRect = Object.freeze({ x0: 0.02, x1: 0.98, y0: 0.6, y1: 0.98 });
 /** The Left_Panel's largest share of the Compact_Band's inner width. */
 export const LEFT_PANEL_MAX = 0.64;
 /** The Right_Panel's largest share of the Compact_Band's inner width. */

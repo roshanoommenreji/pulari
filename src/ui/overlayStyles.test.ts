@@ -26,8 +26,8 @@ describe('overlayCss', () => {
   });
 
   it('anchors the two panels and the Intro_Card to the bottom from the layout data', () => {
-    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="left"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*max-width: 61\.44vw;\s*max-height: 37vh;/);
-    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="right"\] \{\s*right: 2vw;\s*bottom: 2vh;\s*max-width: 32\.64vw;\s*max-height: 37vh;/);
+    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="left"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*max-width: 61\.44vw;\s*max-height: 38vh;/);
+    expect(css).toMatch(/\.is-compact \.pulari-zone\[data-region="right"\] \{\s*right: 2vw;\s*bottom: 2vh;\s*max-width: 32\.64vw;\s*max-height: 38vh;/);
     expect(css).toMatch(/\.is-intro \.pulari-zone\[data-region="intro"\] \{\s*left: 2vw;\s*bottom: 2vh;\s*width: 96vw;\s*max-height: 80vh;/);
   });
 

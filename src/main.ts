@@ -6,7 +6,10 @@ import { createDateClock, createMsClock } from './game/clock';
 import { createCameraPoseSource } from './game/cameraPoseSource';
 import { DetectorBridge } from './game/detectorBridge';
 import { createDomKeyboardHost } from './game/input/keyboardHost';
+import { EffectsGovernor } from './game/effectsGovernor';
 import { createPulariGame } from './game/pulariGame';
+import { connectEffects } from './game/reducedMotion';
+import { createDomReducedMotionHost } from './game/reducedMotionHost';
 import { loadDevReplayCamera, loadDevTools } from './game/sessionController';
 import type { CameraFactory } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
@@ -26,14 +29,18 @@ async function start(stage: HTMLElement): Promise<void> {
   const camera = (await loadDevReplayCamera(window.location.search, clock)) ?? realCamera;
   const ref: { app?: PulariApp } = {};
   // One update per Phaser frame; the controller reads its own clock (D25).
-  const scene = new PulariScene(() => ref.app?.controller.update());
+  const visibility = createDomVisibilityHost();
+  // The effects level: read the reduced-motion setting now and on change, pause on a hidden tab.
+  const governor = new EffectsGovernor();
+  connectEffects(governor, createDomReducedMotionHost(), visibility);
+  const scene = new PulariScene(() => ref.app?.controller.update(), governor);
   createPulariGame(stage, scene);
   ref.app = bootPulari({
     clock,
     dateClock: createDateClock(),
     store: createStreakStore(),
     keyboardHost: createDomKeyboardHost(),
-    visibility: createDomVisibilityHost(),
+    visibility,
     scene,
     createOverlay: (onAction) => createOverlayController(document.body, onAction),
     camera,

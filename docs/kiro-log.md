@@ -470,3 +470,51 @@ Spec 3, haunted-ui-and-audio, Requirements-First, from the user's kickoff file. 
 ## Entry 117: haunted-ui-and-audio spec approved with changes
 
 The user approved spec 3 after these changes, now in the three spec files and in game-session where spec 3 owns the change: supported window range 1.53 to 2.25 with at most 120 logical px cropped from the top and the rest from the bottom, below 1.53 the whole house width with sky colour above; eight fit sizes and the compact band top moved from 0.61 to 0.60; ghosts scaled to 440, 430 and 370 px high inside y 144 to 610; the lamp standing at x 1640 on the courtyard; the three ghost captions, the title hook and an icon-only top-right mute button, all verbatim; calm yoga and breath sound; the shadow as a separate argument; untasked criteria given tasks; geometry, contrast, flash-limit, figure and property tests made required; effects levels moved to slice 1. No code yet. Tests unchanged (75 files, 1161 passed, 23 skipped).
+
+## Entry 118: haunted-ui task 1.1 art set and loading
+
+Task 1.1, Copy the Art_Set and wire art loading. Copied the 10 webp files into public/art (binary copy, hashes match), added src/game/assets/artUrl.ts (base-relative URLs for the GitHub Pages sub-path), ART_ASSETS in manifest.ts with a placeholder fallback per image, a preload in pulariScene.ts that records failed loads, and artUrl.test.ts. Phaser 3.90 loads images by XHR, which falls under connect-src self rather than img-src as the design says; same-origin, so the CSP still holds; the design sentence needs correcting. npm test passed with 77 files, 1175 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 119: haunted-ui task 1.9 effects levels, caps and flash table
+
+Task 1.9, Build the effects levels, particle caps and flash table. Added src/game/effectsLevel.ts (caps 120, 50, 0, 0), effectsGovernor.ts (steps down once after 3 s under 30 fps, never back up, hidden-tab frames ignored, reduced motion forces still), flashBudget.ts (every effect and its rate, at most 3 flashes per second), reducedMotion.ts and its thin matchMedia adapter, and effects.test.ts with 11 tests. The ghost flinch is counted as a full flash at about 2.86 per second, a conservative count. npm test passed with 76 files, 1172 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 120: haunted-ui task 1.2 art, build and CSP tests
+
+Task 1.2, Unit test art loading and the build, CSP and network checks. Added src/game/assets/artFallback.ts with tests (a failed image keeps its placeholder), tests/hygiene/art-files.test.ts (exactly 10 files, image sizes, at most 3 MB), and new checks in the build and CSP tests (base-relative art URLs, connect-src self exactly). design.md now says Phaser loads images by XHR under connect-src self. The build test does not copy public/, so dist/art is proven only by the real build. Its own tests passed; the full suite failed at that moment only because task 1.3 was mid-edit.
+
+## Entry 121: haunted-ui task 1.10 flash-limit test
+
+Task 1.10, Unit test the flash limit (required). Added src/game/flashLimit.test.ts: every flashing effect stays at or below 3 per second at every level, and nothing counts more than 3 starts in any 1 s window. The combined check over every cue is left as a todo for task 2.1. Two open points: the per-effect rates can add up to about 6.3 per second if every effect peaks together, so task 2.1 needs a system-wide limit; and at the still level the gentle fades (caption, dissolve, dawn glow) remain, as Requirement 16.2 allows.
+
+## Entry 122: haunted-ui task 1.3 cover transform and scene geometry
+
+Task 1.3, Update storyMath.ts, finished after a cancelled first attempt. storyMath.ts has coverTransform (bottom-anchored, top crop capped at 120 logical px), canvasCss, the sun at 680 to 230 with the visible path above the roofline, the scaled ghost boxes and the lamp; pulariGame.ts uses Scale.NONE with that CSS. storyMath.test.ts and tests/layout/hud-region.test.ts were moved to the new geometry from the design table without loosening any check; 1024 by 768 gave way to 1.53 and 2.25 windows. npm test passed with 80 files, 1215 passed, 23 skipped and 1 todo; typecheck, lint and build passed.
+
+## Entry 123: haunted-ui task 1.4 geometry tests and sun low point
+
+Task 1.4, Unit test the new geometry (required). Added tests/layout/geometry.test.ts with 90 tests: house, lamp, ghost boxes and the sun path at the eight fit sizes and at aspects 1.53 and 2.25, crop values outside the range, and the sun rising on every step. It found that one Gaja vadivu rep (0.4 of 26 weight) moved the sun without any of it showing; spec first (Requirement 3.2, design A18), the lowest centre is now y 675 instead of 680, so height 0 is still hidden and the smallest credit shows about 3.85 px. Beyond aspect 2.25 the bottom of the house is cropped, as the design accepts. npm test passed with 82 files, 1358 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 124: haunted-ui task 1.5 scene layers
+
+Task 1.5, Draw the scene layers. Added src/game/assets/sceneMath.ts (sun height smoothing, night to pre-dawn to sunrise crossfade weights with full and front layers together, draw order, sun position and glow, ghost scale, sky colours) with tests, rewrote src/game/pulariScene.ts to draw the six house layers, the sun in code, the scaled ghosts and the sky fill sampled from each layer's top row, with a placeholder for any failed image, and wired the effects governor at boot in src/main.ts. Not yet looked at in a browser. npm test passed with 83 files, 1370 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 125: haunted-ui task 1.14 band 0.60 and eight fit sizes
+
+Task 1.14, Apply the approved game-session changes. src/ui/hudLayout.ts has the compact band top at 0.60, and the overflow and hud-region tests cover the eight fit sizes; hudLayout.test.ts and overlayStyles.test.ts moved to the new band numbers. The text-fit check passes at all eight sizes with no text change; the tightest margin is 4.2 px, the offer with a hint at 1366 by 650 (242.8 of 247 px). npm test passed with 82 files, 1357 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 126: haunted-ui task 1.6 stars and ghost motion
+
+Task 1.6, Draw stars and ghost motion (required). Added src/game/ghostMotion.ts (Yakshi sways, Odiyan stomps with a smoke puff on each landing, Chathan darts; offsets clamped to each box's motion budget and zero at the still level), src/game/stars.ts (40 seeded stars, twinkle at most 10 percent at 1 Hz so never a flash, fading out between sun height 0.3 and 0.9), src/game/hash.ts and ghostMotion.test.ts; pulariScene.ts draws them. The stomp period is 1.8 s so the smoke matches the landing (design updated); at the minimal and still levels the stars stay as fixed sprites that do not count against the particle cap. npm test passed with 83 files, 1375 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 127: haunted-ui task 1.15 lamp and ghost opacity
+
+Task 1.15, Draw the lamp and the ghost opacity. Added src/game/lampMath.ts and lampMath.test.ts: the lamp image stands at x 1640 on the courtyard during Breath, with a gold glow up to radius 140 at the flame that swells and fades with the breath guide and a flicker of at most 8 percent, steady at the still level. Ghosts with presence 0 are now hidden. The flame height was read off the image (y 613). npm test passed with 85 files, 1401 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 128: haunted-ui task 1.7 ghost motion box tests
+
+Task 1.7, Unit test ghost motion and the ghost boxes (required). Added tests/layout/ghost-motion-box.test.ts: a 10-minute sweep at 16 ms for every ghost and effects level keeps each moved ghost inside its box, inside y 125 to 645 and clear of the sun path; the still level does not move; over 120 s no ghost touches the compact band at any of the 10 window sizes, and a control ghost placed too low does. No bug found. npm test passed with 84 files, 1392 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 129: haunted-ui slice 1 art, scene, sun and ghosts
+
+Task 1.13 drew fireflies and mist (src/game/fireflies.ts with tests): fireflies fade out between sun height 0.2 and 0.7 and stay off the sun path and below the ghosts, and mist sits below the roofline; at the reduced level only 2 fireflies fit under the 50-particle cap with the stars and smoke, within the at-most-6 rule. Task 1.8, slice 1 checkpoint: npm test passed with 86 files, 1407 passed, 23 skipped and 1 todo; typecheck, lint and build passed; src/detector unchanged. Slice 1 is committed as one commit with the art, the cover transform, scene layers, sun, stars, ghost motion, lamp, effects levels and the flash table. Not yet seen in a browser.
