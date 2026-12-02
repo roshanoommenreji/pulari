@@ -1,5 +1,7 @@
 # Pulari
 
+[Play](https://roshanoommenreji.github.io/pulari/)
+
 Pulari (Malayalam: dawn) is a browser morning-exercise game that uses the webcam to track your moves, for the Kiroween 2026 hackathon.
 
 ## How AI tools were used

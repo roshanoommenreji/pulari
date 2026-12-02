@@ -678,3 +678,28 @@ npm test: 111 files, 1956 passed, 23 skipped. Typecheck, lint and build pass.
 Task 7.6 ran the four checks on the whole polish pass: npm test 111 files, 1956 passed, 23 skipped; typecheck, lint and build pass (only the usual chunk-size warning).
 The pass is spec first: the user's decisions (the Intro_Card exception in 20.1, the sun's tree edge as A22, the three ghosts in culture.md) and A24 to A28 are in the spec before the code.
 No BOMs, no ignored paths staged, src/detector unchanged, no threshold, target or timer changed. The mist stayed, since no edge shows; the compact figure is cut as planned.
+
+## Entry 161: Spec 4 task 1.1, subpath build test
+
+Pages-deploy task 1.1 added tests/build/subpath.test.ts: it builds with the public folder into .vitest/, serves the result with node:http under /pulari/ on 127.0.0.1, and requires a 200 for index.html's assets, every MediaPipe file (HEAD for the .task model) and the 10 art files read from public/art/.
+It also checks that the built JS and CSS hold no root /mediapipe or /art path and that vite.config.ts keeps base './'. If the WASM files are missing it copies them with the prebuild script, and fails with a clear message if they are still absent, so CI's test step works before the build.
+A network error cut off the first run after the file was written; the resumed run verified it unchanged. The test takes about 8 s.
+npm test: 112 files, 1959 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 162: Spec 4 task 1.2, README Play link
+
+Pages-deploy task 1.2 added a Play link to https://roshanoommenreji.github.io/pulari/ under the title of README.md and the new tests/hygiene/readme.test.ts, which checks the link sits before the second heading with exactly that target. Nothing else in the README changed.
+The user approved the GitHub username in this URL; the private-details scan in tests/hygiene/files.test.ts does not flag it, so no exception was needed.
+npm test: 113 files, 1961 passed, 23 skipped. Typecheck, lint and build pass after one type error in the new test was fixed.
+
+## Entry 163: Spec 4 task 2, deploy job in ci.yml
+
+Pages-deploy task 2 added a deploy job to .github/workflows/ci.yml: it needs verify, runs only on push to main, uses the github-pages environment and a pages concurrency group, and holds pages: write and id-token: write at job level only.
+It rebuilds with npm ci and npm run build, then runs configure-pages@v6, upload-pages-artifact@v5 with dist and deploy-pages@v5; gh api confirmed v6.0.0, v5.0.0 and v5.0.1 as the latest releases. The verify job is unchanged.
+npm test: 113 files, 1961 passed, 23 skipped. Typecheck, lint and build pass. Not pushed yet: Pages must be enabled first.
+
+## Entry 164: Spec 4 task 3, Pages enabled with approval
+
+Pages-deploy task 3 found no Pages site for the repo (HTTP 404), showed the user the command gh api --method POST repos/roshanoommenreji/pulari/pages -f build_type=workflow, and ran it only after the user approved.
+A follow-up GET confirmed build_type workflow, HTTPS enforced and no custom domain, with the site at https://roshanoommenreji.github.io/pulari/.
+No files changed and no tests run; nothing is published until the deploy job runs.
