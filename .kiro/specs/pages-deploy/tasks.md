@@ -36,7 +36,7 @@ Tests and README first, so the repo stays green. Then the deploy job is written 
   - Do this before the push in task 4, so the first deploy run succeeds.
   - _Requirements: 3.1, 3.2, 3.3_
 
-- [-] 4. Checkpoint: four checks, commit, push, watch CI
+- [x] 4. Checkpoint: four checks, commit, push, watch CI
   - Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Commit only if all four pass.
   - Run `git status`. Stage only the files of Requirement 6.1 that exist at this time: `ci.yml`, `tests/build/subpath.test.ts`, `tests/hygiene/readme.test.ts`, `README.md` and the spec files. The kiro-log entry is committed in 5.2. Do not stage `dist/`, `.vitest/` or `node_modules/`.
   - Confirm no new dependency: `git diff` of `package.json` and `package-lock.json` is empty, and `tests/hygiene/deps.test.ts` passes.
@@ -48,8 +48,8 @@ Tests and README first, so the repo stays green. Then the deploy job is written 
   - Report what changed, test results, CI status, risks and any decision needed.
   - _Requirements: 1.2, 1.4, 2.7, 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 5. Live check and log entry
-  - [~] 5.1 Run the Live_Check with headless Chrome against `https://roshanoommenreji.github.io/pulari/`
+- [x] 5. Live check and log entry
+  - [x] 5.1 Run the Live_Check with headless Chrome against `https://roshanoommenreji.github.io/pulari/`
     - Confirm the page loads and the CSP meta tag is in the served DOM.
     - Confirm the 10 art files and every file under `mediapipe/` return 200 (HEAD for the `.task` model).
     - Run Chrome with `--log-net-log` for the page load and a keyboard-mode run. List the requested URLs and confirm every one is on `roshanoommenreji.github.io`.
@@ -59,7 +59,7 @@ Tests and README first, so the repo stays green. Then the deploy job is written 
     - Commit nothing, unless a fix is needed. In that case: write the change into the spec first, run the four checks, commit with test counts, push, and watch CI. Then re-run the full Live_Check to confirm the fix and that no new issue appeared, before moving on.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 6.2_
 
-  - [~] 5.2 Add the `docs/kiro-log.md` entry for this feature
+  - [x] 5.2 Add the `docs/kiro-log.md` entry for this feature
     - Record the deploy job, the subpath test, the approved Pages command and the Live_Check result.
     - Commit it with the four checks, test counts, push and CI watch, following the workflow rules.
     - _Requirements: 6.1, 6.3_

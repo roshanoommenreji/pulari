@@ -703,3 +703,23 @@ npm test: 113 files, 1961 passed, 23 skipped. Typecheck, lint and build pass. No
 Pages-deploy task 3 found no Pages site for the repo (HTTP 404), showed the user the command gh api --method POST repos/roshanoommenreji/pulari/pages -f build_type=workflow, and ran it only after the user approved.
 A follow-up GET confirmed build_type workflow, HTTPS enforced and no custom domain, with the site at https://roshanoommenreji.github.io/pulari/.
 No files changed and no tests run; nothing is published until the deploy job runs.
+
+## Entry 165: Spec 4 task 4, deploy checkpoint and first deploy
+
+Pages-deploy task 4 ran the four checks (npm test 113 files, 1961 passed, 23 skipped; typecheck, lint and build pass) and confirmed index.html, package.json, package-lock.json, vite.config.ts and src are unchanged and no committed file has a BOM.
+Commit 54ae63e holds the workflow, the subpath test, the README Play link and its test, the spec and the log. It was pushed to origin main.
+The CI run finished green for both jobs, verify and deploy, so the first deploy succeeded without a re-run.
+
+## Entry 166: Spec 4 task 5.1, live check of the deployed site
+
+Pages-deploy task 5.1 checked https://roshanoommenreji.github.io/pulari/ with headless Chrome and passed all five checks. The page returns 200; the 10 art files, the 4 MediaPipe WASM files and the .task model return 200; the CSP meta matches index.html.
+Chrome's net log shows every page-initiated request on the github.io origin. Chrome's own background requests (time sync, sign-in check, optimization-guide models) carry no page origin and were set aside.
+A throwaway DevTools Protocol script under the git-ignored .vitest/ passed the safety and privacy notice, chose keyboard mode and reached the Gaja vadivu intro card.
+On a cold headless load the art took 3 to 6 s to appear over the night colour. No files changed, no tests run, nothing committed.
+
+## Entry 167: Spec 4 task 5.2, Pulari is live on GitHub Pages
+
+Pages-deploy task 5.2 closes spec 4. Pulari is live at https://roshanoommenreji.github.io/pulari/, deployed by the deploy job in ci.yml on every push to main after verify passes.
+Kiro wrote the Quick Spec (requirements, design, tasks), ran Analyze Requirements, checked the action versions against their GitHub releases and Context7, and ran the gh api Pages command only after the user approved it.
+No analytics, no custom domain, no new dependency; the CSP, index.html and src are unchanged.
+This entry and the task status are committed after the four checks pass.
