@@ -30,6 +30,7 @@ import {
   SUN_RADIUS,
   blendSky,
   captionBox,
+  coverTransform,
   ghostAlpha,
   lampScale,
   skyColor,
@@ -47,7 +48,12 @@ import { fireflyDraws, mistDraws } from './fireflies';
 import { ghostOffset, smokePuff } from './ghostMotion';
 import { GhostReactions } from './ghostReactions';
 import { GLOW_CENTRE_Y, lampGlow } from './lampMath';
+import { planShadow } from './shadowDraw';
+import { shadowGapRect } from './shadowLayout';
+import type { ShadowJoints } from './shadowLayout';
 import { STARS, starAlpha } from './stars';
+import { toViewModel } from '../session/viewModel';
+import type { Rect } from '../ui/hudLayout';
 
 /**
  * The single Phaser scene. It only draws the story from the latest
@@ -82,6 +88,10 @@ const GHOST_KEY: Readonly<Record<GhostName, ArtKey>> = {
   odiyan: 'art-ghost-odiyan',
   chathan: 'art-ghost-chathan',
 };
+
+/** The Shadow's pale lavender, and the period of its glow pulse. */
+const SHADOW_COLOUR = 0xd8d3e6;
+const SHADOW_PULSE_MS = 500;
 
 const SUN_DISC_KEY = 'sun-disc';
 const SUN_GLOW_KEY = 'sun-glow';
@@ -122,6 +132,10 @@ export class PulariScene extends Phaser.Scene {
   private readonly ghostBaseScale = new Map<GhostName, number>();
   private captionText: Phaser.GameObjects.Text | undefined;
   private latest: RenderState | undefined;
+  private latestShadow: ShadowJoints | undefined;
+  private shadowGfx: Phaser.GameObjects.Graphics | undefined;
+  private shadowGap: Rect | undefined;
+  private shadowGapKey: { readonly state: RenderState; readonly w: number; readonly h: number } | undefined;
   private created = false;
   private readonly onUpdate: (() => void) | undefined;
   private readonly governor: EffectsGovernor | undefined;
@@ -214,6 +228,7 @@ export class PulariScene extends Phaser.Scene {
     this.dawnGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects);
     this.captionGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects + 0.05);
     this.lightGfx = this.add.graphics().setDepth(SCENE_DEPTH.ghosts + 0.2);
+    this.shadowGfx = this.add.graphics().setDepth(SCENE_DEPTH.ghosts + 0.3);
     this.captionText = this.add
       .text(0, 0, '', {
         fontFamily: SYSTEM_FONT,
@@ -260,14 +275,16 @@ export class PulariScene extends Phaser.Scene {
       this.drawLampGlow();
       this.drawDawn();
       this.drawCaption();
+      this.drawShadow();
     }
     this.onUpdate?.();
   }
 
   /** Copy the latest RenderState into the shapes. Safe to call before `create`. */
-  applyRenderState(state: RenderState): void {
+  applyRenderState(state: RenderState, shadow?: ShadowJoints): void {
     const prev = this.latest;
     this.latest = state;
+    this.latestShadow = shadow;
     if (prev !== undefined && prev !== state) this.onTransition(prev, state);
     if (!this.created) return;
 
@@ -372,6 +389,54 @@ export class PulariScene extends Phaser.Scene {
       .setPosition((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
       .setAlpha(alpha)
       .setVisible(true);
+  }
+
+  /**
+   * The player Shadow: mirrored joints and bones only, no video, in the Shadow_Gap of a
+   * Compact_Step when it fits. Dimmed to 30% while tracking is lost. The soft glow
+   * pulses only when the effects level allows motion (not at `still`).
+   */
+  private drawShadow(): void {
+    const g = this.shadowGfx;
+    if (!g) return;
+    g.clear();
+    const state = this.latest;
+    const shadow = this.latestShadow;
+    if (state === undefined || shadow === undefined || state.mode !== 'camera' || typeof window === 'undefined') return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (this.shadowGapKey?.state !== state || this.shadowGapKey.w !== w || this.shadowGapKey.h !== h) {
+      this.shadowGapKey = { state, w, h };
+      this.shadowGap = shadowGapRect(toViewModel(state), w, h);
+    }
+    const plan = planShadow(shadow, this.shadowGap, w);
+    if (!plan) return;
+    const t = coverTransform(w, h);
+    const px = (p: { x: number; y: number }): { x: number; y: number } => ({
+      x: (p.x - t.offsetX) / t.scale,
+      y: (p.y - t.offsetY) / t.scale,
+    });
+    const pts = plan.joints.map(px);
+    const pulse = this.effectsLevel === 'still' ? 1 : 0.75 + 0.25 * Math.sin(this.elapsedMs / SHADOW_PULSE_MS);
+    const boneW = 6 / t.scale;
+    g.lineStyle(boneW * 3, SHADOW_COLOUR, 0.18 * pulse * plan.brightness);
+    for (const [a, b] of plan.bones) this.shadowLine(g, pts[a], pts[b]);
+    g.lineStyle(boneW, SHADOW_COLOUR, 0.9 * plan.brightness);
+    for (const [a, b] of plan.bones) this.shadowLine(g, pts[a], pts[b]);
+    g.fillStyle(SHADOW_COLOUR, plan.brightness);
+    for (const p of pts) g.fillCircle(p.x, p.y, boneW * 1.2);
+  }
+
+  private shadowLine(
+    g: Phaser.GameObjects.Graphics,
+    a: { x: number; y: number } | undefined,
+    b: { x: number; y: number } | undefined,
+  ): void {
+    if (!a || !b) return;
+    g.beginPath();
+    g.moveTo(a.x, a.y);
+    g.lineTo(b.x, b.y);
+    g.strokePath();
   }
 
   /** The part of the logical scene the window shows. */

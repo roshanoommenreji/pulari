@@ -590,3 +590,23 @@ Task 4.10, Draw the ghost reactions and the Caption plaques. Added src/game/ghos
 ## Entry 147: haunted-ui slice 4 title, overlay style and dawn
 
 Task 4.9, slice 4 checkpoint. npm test passed with 108 files, 1836 passed and 23 skipped; typecheck, lint and build passed (bundle 1,502 kB, 412 kB gzip). A first headless-Chrome smoke run of the production build at 1366 by 768, 1366 by 650 and 1920 by 1080 showed the night scene filling the window with no bars, the three ghosts above the band, the bottom-centred title dock with Pulari, the Malayalam word as real glyphs and the hook, and the mute button top right; no visual bug. The console capture was too garbled to confirm the absence of 404s or CSP errors. Slice 4 is committed as one commit: texts, carved-wood panels and dock, title, mute bounds, dawn, ghost reactions and captions, and the two required tests and property.
+
+## Entry 148: Spec 3 task 5.1, shadow layout and scene-target signature
+
+Task 5.1 added src/game/shadowLayout.ts (ShadowJoints, shadowFromPoseFrame, shadowGapRect, shadowFits, shadowBrightness) and its unit test, and widened SceneTarget.applyRenderState to take the shadow as a separate optional argument in src/game/sessionController.ts.
+The controller keeps the latest PoseFrame per camera session and builds the shadow from it; RenderState, toRenderState, src/session and src/detector are unchanged.
+npm test: 109 files, 1847 passed, 23 skipped. Typecheck and build pass. ESLint is clean on the source; plain npm run lint tripped on a leftover headless-browser profile in the git-ignored .vitest/prof/.
+The head point is synthesised 0.7 shoulder-widths above the shoulder midpoint, a value the spec did not give.
+
+## Entry 149: Spec 3 task 5.3, draw the player shadow
+
+Task 5.3 added src/game/shadowDraw.ts (bone list, a 0.6 aspect box centred in the gap with a 4% margin, joint mapping) and its test, and made src/game/pulariScene.ts draw the mirrored joints and bones on their own layer, dimmed to 30% when tracking is lost.
+The glow pulse stops at the still effects level, which reduced motion forces; the shadow is hidden in keyboard mode and when the gap is under 15% of the width.
+eslint.config.js now ignores .vitest/**, the git-ignored scratch folder that held a headless-browser profile.
+npm test: 110 files, 1858 passed, 23 skipped, plus one more shadowDraw test (12 of 12 passing). Typecheck, lint and build passed; the slice 5 checkpoint re-runs all four.
+
+## Entry 150: Spec 3 task 5.5, slice 5 checkpoint
+
+Task 5.5 re-ran the four checks for the player shadow slice with no code changes: npm test 110 files, 1859 passed, 23 skipped; typecheck, lint and build pass (only the usual chunk-size warning).
+The shadow fits at all eight Fit_Sizes; the free gap between the bottom panels is 58% to 68% of the width, well above the 15% cutoff.
+git status holds no ignored paths and the new files have no BOM. Nothing from the cut order was cut.

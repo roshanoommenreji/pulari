@@ -10,6 +10,8 @@ import type { MsClock } from './clock';
 import type { DetectorBridge } from './detectorBridge';
 import type { InputSource } from './input/inputSource';
 import type { PoseSource, PoseSourceError } from './poseSource';
+import { shadowFromPoseFrame } from './shadowLayout';
+import type { ShadowJoints } from './shadowLayout';
 import type { VisibilityHost } from './visibilityHost';
 
 /**
@@ -29,7 +31,12 @@ export interface RenderTarget {
 }
 
 export interface SceneTarget {
-  applyRenderState(state: RenderState): void;
+  /**
+   * `shadow` is the player's tracked joints in camera mode, passed beside the
+   * RenderState so `src/session` never carries pose data (haunted-ui-and-audio
+   * Requirement 12.1). Undefined in keyboard mode and when no frame has come.
+   */
+  applyRenderState(state: RenderState, shadow?: ShadowJoints): void;
 }
 
 /** The part of the DetectorBridge the controller calls. */
@@ -56,6 +63,9 @@ export type CameraFactory = (emit: (input: SessionInput) => void) => CameraParts
 interface CameraSession {
   readonly parts: CameraParts | undefined;
   readonly offs: Array<() => void>;
+  /** The latest frame and when it arrived, for the player Shadow. */
+  latestFrame?: PoseFrame;
+  latestFrameAtMs?: number;
 }
 
 export interface SessionControllerOptions {
@@ -381,6 +391,8 @@ export class SessionController {
     offs.push(
       parts.source.onFrame((frame) => {
         if (this.session !== session) return;
+        session.latestFrame = frame;
+        session.latestFrameAtMs = this.options.clock.nowMs();
         this.capture?.frame(frame);
         parts.bridge.processFrame(frame);
       }),
@@ -414,9 +426,17 @@ export class SessionController {
     session.parts?.bridge.reset();
   }
 
+  /** The Shadow for this publish: camera mode only, from the latest frame (Requirement 12.1). */
+  private buildShadow(): ShadowJoints | undefined {
+    const session = this.session;
+    if (this.render.mode !== 'camera' || session?.latestFrame === undefined) return undefined;
+    const ageMs = this.options.clock.nowMs() - (session.latestFrameAtMs ?? 0);
+    return shadowFromPoseFrame(session.latestFrame, ageMs);
+  }
+
   private publish(): void {
     this.options.overlay.render(this.render);
-    this.options.scene.applyRenderState(this.render);
+    this.options.scene.applyRenderState(this.render, this.buildShadow());
     for (const callback of [...this.subscribers]) callback(this.render);
   }
 }

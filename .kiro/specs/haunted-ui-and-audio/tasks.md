@@ -197,21 +197,21 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
-- [ ] 5. Player shadow (cuttable first if time is short)
-  - [ ] 5.1 Implement `shadowLayout.ts` and widen the scene-target signature
+- [x] 5. Player shadow (cuttable first if time is short)
+  - [x] 5.1 Implement `shadowLayout.ts` and widen the scene-target signature
     - Add `shadowFromPoseFrame`, `shadowGapRect`, `shadowFits`, and the `ShadowJoints` type
     - Widen `SceneTarget.applyRenderState` to `applyRenderState(state, shadow)` with `shadow` as a separate, optional argument; have `SessionController` build and pass it without adding any field to `RenderState` or changing `toRenderState`
     - _Requirements: 12.1, 12.6_
   - [ ]* 5.2 Unit test shadow layout and tracking-lost detection
     - Test `shadowGapRect`/`shadowFits` against the Left_Panel/Right_Panel at the eight Fit_Sizes; test the 600 ms/0.5-visibility tracking-lost rule; test that `RenderState` has no `shadow` field
     - _Requirements: 12.1, 12.4, 12.6_
-  - [ ] 5.3 Draw the Shadow in the scene
+  - [x] 5.3 Draw the Shadow in the scene
     - Draw mirrored joints and bones only (no video) in the Shadow_Gap when it fits, dimmed to 30% while tracking is lost, skipping added glow pulsing under `prefers-reduced-motion`
     - _Requirements: 12.2, 12.3, 12.7, 12.8_
   - [ ]* 5.4 Unit test the Shadow's box against every other region
     - Test the Shadow box never intersects the Left_Panel, Right_Panel, Sun_Path, Ghost_Boxes, Mute_Button or the three Caption_Plaque boxes at the eight Fit_Sizes
     - _Requirements: 12.5_
-  - [ ] 5.5 Checkpoint - ensure all tests pass
+  - [x] 5.5 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 

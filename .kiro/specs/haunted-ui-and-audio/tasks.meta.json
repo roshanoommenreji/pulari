@@ -555,6 +555,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527412
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796171921994
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796172880667
       }
     ],
     "5.3 Draw the Shadow in the scene": [
@@ -562,6 +572,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527481
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796172889878
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796173112059
       }
     ],
     "5.5 Checkpoint - ensure all tests pass": [
@@ -569,6 +589,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527583
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796173121531
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796173263014
       }
     ],
     "6.1 Add the Kiro hook and the README disclosure": [
@@ -637,6 +667,13 @@
         "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796171721226
+      }
+    ],
+    "5. Player shadow (cuttable first if time is short)": [
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796173263085
       }
     ]
   }

@@ -39,6 +39,7 @@ export default defineConfig([
     "public/",
     "fixtures/video/",
     ".kiro/",
+    ".vitest/**",
   ]),
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,cts}"],
