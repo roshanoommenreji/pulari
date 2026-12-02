@@ -630,3 +630,10 @@ npm test: 110 files, 1932 passed, 23 skipped. Typecheck, lint and build pass.
 Task 6.6 checked git diff 0c5c145 for src/session: only texts.ts (new strings) and viewModel.ts (the mute, figure and moveFigure presentation fields and the muted argument) plus tests changed; the session machine, toRenderState, RenderState, timers, targets and thresholds did not.
 The final-check wording for Requirement 19.3 in requirements.md, tasks.md 6.5 and design.md was aligned to the design that added those view-model fields; the intent of the requirement is unchanged.
 npm test: 110 files, 1932 passed, 23 skipped. Typecheck, lint and build pass. No ignored paths, BOMs or private details in the changed files.
+
+## Entry 154: Spec 3 task 6.7, readability pass and screenshots
+
+Task 6.7 added the dev-only state page src/dev/shots.html with src/dev/shots.ts and src/dev/shotStates.ts (hand-built keyboard-mode states on the real scene and overlay), and extended tests/build/no-dev-code.test.ts to prove the page is absent from dist; index.html stays the only build input.
+Headless Chrome took 18 screenshots plus three skip-offer extras into the git-ignored .vitest/shots/; none are staged.
+The readability pass found no layout fault. The hint and skip offer show a purple pill, no red, no shake. The Intro_Card covers the lower part of the ghosts and the house as designed, the dawn Captions were not caught in the capture window, and 1.7 was checked from the CSS, not a throttled network.
+npm test: 110 files, 1933 passed, 23 skipped. Typecheck, lint and build pass.

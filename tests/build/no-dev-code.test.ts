@@ -22,6 +22,9 @@ const DEV_IDENTIFIERS = [
   'FixtureReplayPoseSource',
   'replayCamera',
   'fixtures/poses',
+  // The dev state page (task 6.7, requirement 20.4): its script and its state table.
+  'shotSequence',
+  'isShotState',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr', 'unpkg', 'storage.googleapis'];
 
@@ -172,6 +175,19 @@ describe('production build (requirement 22)', () => {
     const paths = listPaths(prodDir);
     expect(paths.filter((p) => /recorder/i.test(p))).toEqual([]);
     for (const file of prod) expect(file.text).not.toMatch(/dev\/recorder/);
+  });
+
+  // Requirement 20.4. index.html is the only build input, so the dev state page is served by
+  // `npm run dev` and never built. Checked three ways: the configured input, the output
+  // paths, and the output text.
+  it('keeps the dev state page (src/dev/shots.html and its script) out of the build', async () => {
+    const config = await resolveConfig({ root: ROOT, configFile: join(ROOT, 'vite.config.ts') }, 'build');
+    const input = config.build.rollupOptions.input;
+    expect(typeof input === 'string' ? [input] : input).toEqual([join(ROOT, 'index.html')]);
+    expect(listPaths(prodDir).filter((p) => /shots/i.test(p))).toEqual([]);
+    for (const file of prod) {
+      expect(file.text, file.path).not.toMatch(/dev\/shots|shots\.html|shotStates/);
+    }
   });
 
   it("carries the connect-src 'self' CSP in the built index.html", () => {

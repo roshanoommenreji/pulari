@@ -215,7 +215,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
-- [ ] 6. Hook, README, readability pass
+- [x] 6. Hook, README, readability pass
   - [x] 6.1 Add the Kiro hook and the README disclosure
     - Add `.kiro/hooks/review-texts.json` with the file tools (UTF-8, no BOM), in the shape of the existing `.kiro/hooks/log-spec-task.json`: trigger `PostFileSave`, matcher `(^|[\\/])src[\\/]session[\\/]texts\.ts$`, an agent action that reviews `src/session/texts.ts` against `culture.md` and `safety.md`
     - After adding it, save `src/session/texts.ts` once and confirm that the hook fires. If `PostFileSave` is not a trigger this Kiro version accepts, use the one it does (check the hook tooling and the existing `.kiro/hooks/*.json` files, for example `fileEdited`), record the name that worked, and update the trigger in Requirement 18.2 before the commit
@@ -232,7 +232,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
   - [x] 6.6 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
-  - [ ] 6.7 Readability pass and screenshots
+  - [x] 6.7 Readability pass and screenshots
     - Add the dev-only state page in `src/dev/` behind `import.meta.env.DEV` and extend `tests/build/no-dev-code.test.ts` to prove it is absent from `dist` (covers 20.4)
     - With the installed headless Chrome or Edge from the command line (for example `--headless --screenshot=<file> --window-size=<w>,<h>`), no new dependency, take the title, an Intro_Card, a playing step, a hinted step, the breath screen and the dawn screen at 1366 by 768, 1366 by 650 and 1920 by 1080 (18 images) into `.vitest/shots/`, which is git-ignored. Decision: the screenshots stay out of the repository (they are large, the repository is public, and `.vitest/` is already ignored); no `docs/screenshots/` folder is created unless the user designates one. Never stage `.playwright-mcp/` or any image
     - If no headless browser is available, report that and list the 18 states for the user to capture by hand
