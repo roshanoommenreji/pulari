@@ -722,6 +722,120 @@
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796177718036
       }
+    ],
+    "7.1 Sun dawn look: halo, colour by height, visible swell": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182114462
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182155207
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796183297444
+      }
+    ],
+    "7.2 Intro figure size and style": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182114749
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182155789
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796184349973
+      }
+    ],
+    "7.3 Remove the compact move figure": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182115025
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796184535012
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796230521056
+      }
+    ],
+    "7.4 Mist feathering": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182115334
+      },
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796184536042
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796230577969
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796230728458
+      }
+    ],
+    "7.5 Screenshots and visual check": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182115676
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796230763898
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796233666933
+      }
+    ],
+    "7.6 Checkpoint - polish pass": [
+      {
+        "executionId": "49ea864e-6a75-492b-a9ee-a1f30a8fbf2f",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796182116153
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796233777378
+      },
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796233930678
+      }
+    ],
+    "7. Polish pass": [
+      {
+        "executionId": "9204643d-0749-4d32-baa4-25a59741e2d9",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796233930898
+      }
     ]
   }
 }

@@ -34,6 +34,7 @@ const sessionRestrictedGlobals = RESTRICTED_GLOBAL_NAMES.map((name) => ({
 // Kept in step with PURE_RENDER_MODULES in tests/lint/boundaries.test.ts.
 const PURE_RENDER_MODULES = [
   "src/game/assets/storyMath.ts",
+  "src/game/assets/sunLook.ts",
   "src/game/assets/sceneMath.ts",
   "src/game/assets/artUrl.ts",
   "src/game/effectsLevel.ts",
@@ -59,7 +60,6 @@ const PURE_RENDER_MODULES = [
   "src/ui/hudLayout.ts",
   "src/ui/layoutEstimate.ts",
   "src/ui/overlayLogic.ts",
-  "src/ui/compactFigure.ts",
   "src/ui/theme.ts",
 ];
 

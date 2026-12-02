@@ -239,6 +239,43 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Final checks that cover criteria without a test of their own: 1.7 (open the production build with the network throttled and see the night colour, never white), 2.7 (the bottom of the house at the bottom edge at 1366 by 650 and 1920 by 1080, no bar), 16.5 (a missed rep, a hint and the skip offer show no red, no shake and no negative text), 20.1
     - _Requirements: 1.7, 2.7, 16.5, 20.1, 20.2, 20.3, 20.4, 20.5_
 
+- [x] 7. Polish pass
+  - [x] 7.1 Sun dawn look: halo, colour by height, visible swell
+    - Add the pure `sunColour(sunHeight)` (deep orange `#D9480F` at 0 to warm yellow `#FFD65C` at 1, clamped, linear in sRGB, integer channels, monotone), `sunExtent(swell)` and `haloAlphaAt(distance, swell)` beside `storyMath.ts`; import nothing from Phaser or the DOM
+    - In `src/game/pulariScene.ts` generate the Sun_Halo texture once (radial gradient to 2.5 times `SUN_RADIUS`, alpha 0 at its edge), tint halo and disc with `sunColour(displayedSunHeight)` each frame, and make the existing 1.6 times, 3 s dawn tween scale the disc and the halo together
+    - Add the rows `sunColour`, `sunHalo` and `sunSwell` to `flashBudget.ts`, each with a recorded change of at most 3% per update
+    - Do not change `sunY`, `SUN_Y_HIDDEN` (675), the Sun_Path, any target or timer
+    - Unit tests (required): `sunColour(0)` and `sunColour(1)` are the two colours, clamping outside 0 to 1, each channel monotone and changing by at most 3% of full scale per 0.02 of height; `haloAlphaAt(350, 1)` is 0 and `haloAlphaAt(350, 1.6)` is at least 0.05; `sunExtent(1.6)` gives 176 and 440; the three flash rows are not flashes
+    - _Requirements: 3.8, 3.9, 3.10, 3.11, 3.12, 16.6_
+  - [x] 7.2 Intro figure size and style
+    - Check design decision A20 against the user's list of views (it already matches: front for Pranamasana, Hasta Uttanasana, the side dodge, Virabhadrasana II and Vrikshasana; side or three-quarter only for Gaja vadivu, Ashva vadivu, the leg swing and the standing forward bend). Change no view and no joint data
+    - Add the pure `introFigureBox(slotW, slotH, frameAspect)` in `src/game/figures.ts` (height 0.80 of the slot, narrowed only if the width would not fit) and use it in `src/ui/figureSvg.ts` and `src/ui/overlayController.ts`; stretch the Figure_Reserve slot to the card's inner height in `src/ui/overlayStyles.ts` so the figure never makes the card taller
+    - Draw limbs 1.2 vh thick with a non-scaling stroke, a filled head, and a soft static glow (no pulsing); keep Reduced_Motion behaviour
+    - Add the layout test (required): for all nine moves and both sides at the eight Fit_Sizes, the drawn height is 75% to 85% of the Figure_Reserve height and the box lies inside the Figure_Reserve. If one wide move cannot reach 75%, report it to the user and do not lower the floor
+    - Re-run `tests/unit/figureThresholds.test.ts` and `tests/unit/calibrationFigureAngles.test.ts` unchanged, and the overflow test at the eight Fit_Sizes. No threshold changes
+    - _Requirements: 10.13, 10.14, 10.15, 10.16, 10.4, 10.5_
+  - [x] 7.3 Remove the compact move figure
+    - Delete `compactFigureHeightPx`, the `compact` size of `moveFigure` in the view model and the compact draw path in the overlay; keep `moveFigure` for the Intro_Card (`full`), and keep the calibration figure, including the one at the get-ready and recalibrating steps
+    - Update every test that expected a compact figure (view model, overlay, overflow and layout tests); do not skip or delete a test without replacing its intent. Add a test that no Compact_Step view model carries a move figure
+    - Replace the fit-check wording for the compact figure in the code comments
+    - _Requirements: 10.3, 10.2, 11.1_
+  - [x] 7.4 Mist feathering
+    - Add the pure `mistAlpha(u)` = `MIST_PEAK × (1 − u²)²` for `u` below 1 and 0 otherwise (`MIST_PEAK` at most 0.18) to `src/game/fireflies.ts`; generate the mist texture from it, at least twice as wide as before and low, and lower the opacity, in `src/game/pulariScene.ts`; add a `mist` row to `flashBudget.ts`
+    - Unit test (required): `mistAlpha(1) === 0`, 0 for every `u` above 1, values between 0 and `MIST_PEAK`, non-increasing, and continuous (the jump between two values 0.001 apart is under 0.01 over a fine grid including the boundary)
+    - Fallback: if the screenshot of task 7.5 still shows a visible edge at either size, remove the mist (layer, texture, test), keep the fireflies, mark Requirement 4.3 as cut for the mist, and say so in the commit message and the checkpoint report. This is allowed, the mist is on the cut list
+    - _Requirements: 4.3, 4.8, 4.9, 4.10, 16.6_
+  - [x] 7.5 Screenshots and visual check
+    - With the existing dev page `src/dev/shots.html` and the installed headless Chrome from the command line, take the Intro_Card, a playing step and the breath screen at 1366 by 650 and at 1920 by 1080 (6 images) into `.vitest/shots/` (git-ignored). Never stage or commit a screenshot or `.playwright-mcp/`
+    - Check by eye: the low sun reads as a sunrise (orange with a halo), not the moon; the Intro_Card figure fills about 80% of its reserve with a filled head and a glow; no small figure in the compact right panel; no visible mist edge (else run the fallback of 7.4 and take the images again); the sun's ragged left edge at low heights is the trees of the Front_Layer and is correct (A22), do not fix it; the Intro_Card may cover the lower ghosts and house (A23)
+    - Also look at the swollen sun at dawn at 1366 by 650 and report whether its cut top (see "Known effect, accepted" in the design) looks wrong; do not change the sun maths without a user decision
+    - If headless Chrome is not available, report that and list the six states for the user to capture by hand
+    - _Requirements: 20.1, 20.2, 20.3, 20.5, 20.6, 20.7, 3.8, 4.10, 10.14_
+  - [x] 7.6 Checkpoint - polish pass
+    - Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`; all four must pass, with the test counts in the commit message
+    - One commit for the pass, stage only intended files (check `git status`; no screenshots, `.vitest/`, `.playwright-mcp/`, `dist/`), push to `origin main`, and check CI with `gh run watch`; fix a red CI run before anything else
+    - Report what changed, the test results, CI status, risks (the cut top of the swollen sun, a wide figure not reaching 75%, whether the mist was removed) and any decision needed
+    - _Requirements: 21.6, 19.3, 21.1_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster pass. The required tests and the two required properties are listed in the Overview and carry no `*`. Property 3 (task 2.4) stays optional.
@@ -246,6 +283,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
 - Numbering is stable. Tasks appended by this revision (1.9 to 1.15, 2.10, 3.7, 3.8, 4.10 to 4.12) take the next free number and are listed before the slice's checkpoint, so the checkpoint is not always the highest number. The execution order is the Task Dependency Graph below.
 - The former tasks 6.3 and 6.4 (effects governor, flash budget and their tests) moved to slice 1 as tasks 1.9, 1.10 and 1.11; the ids 6.3 and 6.4 are not used.
 - Task 1.6 was split: stars and ghost motion stay in 1.6 (required) and only fireflies and mist moved to 1.13 (cuttable).
+- Task group 7 (polish pass) was added after slices 1 to 6 were accepted. It has no `*` tasks. It takes the new number 7 and the sub-tasks 7.1 to 7.6; no existing number changes. Tasks 7.1 and 7.4 both touch `src/game/pulariScene.ts` and `flashBudget.ts`, so they are in separate waves.
 - Task 1.1 is the only file-copy step in this plan; every other task writes code, tests, data or documentation.
 - The requirements document's table "Coverage of criteria that have no test task of their own" names the test or final check for 1.7, 2.7, 16.5, 19.2, 19.3, 20.4, 21.1, 21.2 and 21.6; the tasks above that verify them say so.
 
@@ -285,7 +323,11 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     { "id": 28, "tasks": ["6.1"] },
     { "id": 29, "tasks": ["6.2", "6.5"] },
     { "id": 30, "tasks": ["6.6"] },
-    { "id": 31, "tasks": ["6.7"] }
+    { "id": 31, "tasks": ["6.7"] },
+    { "id": 32, "tasks": ["7.1", "7.2"] },
+    { "id": 33, "tasks": ["7.3", "7.4"] },
+    { "id": 34, "tasks": ["7.5"] },
+    { "id": 35, "tasks": ["7.6"] }
   ]
 }
 ```

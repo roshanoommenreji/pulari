@@ -2,7 +2,7 @@
 // hand-built RenderState (?state=title|intro|playing|hinted|offer|breath|dawn).
 // Reached only through src/dev/shots.html, which Vite serves in `npm run dev` and never
 // builds (index.html is the only build input). The DEV check below is a second guard.
-import { calibrationFigureShape, moveFigureShape } from '../game/figures';
+import { calibrationFigureShape, introFigureBox, moveFigureShape } from '../game/figures';
 import { createPulariGame } from '../game/pulariGame';
 import { PulariScene } from '../game/pulariScene';
 import { createOverlayController } from '../ui/overlayController';
@@ -17,7 +17,7 @@ function start(): void {
   const overlay = createOverlayController(
     document.body,
     () => undefined,
-    { calibrationFigure: calibrationFigureShape(), moveFigure: moveFigureShape },
+    { calibrationFigure: calibrationFigureShape(), moveFigure: moveFigureShape, introBox: introFigureBox },
     { now: () => performance.now(), reducedMotion: () => false },
   );
   overlay.setMuted(false);

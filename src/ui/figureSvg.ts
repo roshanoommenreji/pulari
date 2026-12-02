@@ -22,17 +22,55 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export const BONE_WIDTH = 0.022;
 export const JOINT_RADIUS = 0.03;
 
+/** Limb thickness of the Intro_Card figure, in vh. A non-scaling stroke, so it does not follow the frame's size. */
+export const INTRO_LIMB_VH = 1.2;
+
+/**
+ * The size of the Intro_Card figure's box inside its slot. The composition
+ * root passes `introFigureBox` from `src/game/figures.ts` (this file imports
+ * nothing from `src/game`). It takes the slot's pixel size and the frame's
+ * width over height, and returns the box in pixels.
+ */
+export type IntroFigureBoxFn = (
+  slotW: number,
+  slotH: number,
+  frameAspect: number,
+) => { readonly width: number; readonly height: number };
+
+/**
+ * Sizes and centres a move figure SVG in its slot (absolute positioning, set
+ * by the stylesheet) with the box from `box`. Does nothing for a slot that has
+ * no size yet. Writes a style only when its value changes.
+ */
+export function sizeFigureSvg(
+  svg: SVGSVGElement,
+  slotW: number,
+  slotH: number,
+  shape: FigureShape,
+  box: IntroFigureBoxFn,
+): void {
+  if (!(slotW > 0) || !(slotH > 0) || !(shape.height > 0)) return;
+  const b = box(slotW, slotH, shape.width / shape.height);
+  const set = (name: 'left' | 'top' | 'width' | 'height', px: number): void => {
+    const value = `${+px.toFixed(2)}px`;
+    if (svg.style[name] !== value) svg.style[name] = value;
+  };
+  set('width', b.width);
+  set('height', b.height);
+  set('left', (slotW - b.width) / 2);
+  set('top', (slotH - b.height) / 2);
+}
+
 /**
  * The channel for move figures: a function the composition root (`main.ts`)
  * passes in, built from `moveFigureShape` in `src/game/figures.ts`. The
- * overlay calls it with the current move, the figure size, the prompted side,
+ * overlay calls it with the current move, the prompted side,
  * the milliseconds since the figure appeared (the overlay's own render-loop
  * time) and the reduced-motion flag; it returns plain numbers to draw, or
  * `undefined` when the move has no figure.
  */
 export type MoveFigureSource = (
   moveId: MoveRender['moveId'],
-  size: 'full' | 'compact',
   side: MoveRender['side'],
   elapsedMs: number,
   reducedMotion: boolean,

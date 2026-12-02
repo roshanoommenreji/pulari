@@ -56,12 +56,10 @@ describe('moveFigureShape: the drawn figure of a move', () => {
       expect(figure).toBeDefined();
       const frame = figureFrame(FIGURES[moveId]);
       for (const side of ['left', 'right'] as const) {
-        for (const size of ['full', 'compact'] as const) {
-          for (let ms = 0; ms <= 2 * FIGURE_CYCLE_MS; ms += 700) {
-            const shape = moveFigureShape(moveId, size, side, ms, false);
-            expect(shape?.width).toBeCloseTo(frame.width, 9);
-            expect(shape?.height).toBeCloseTo(frame.height, 9);
-          }
+        for (let ms = 0; ms <= 2 * FIGURE_CYCLE_MS; ms += 700) {
+          const shape = moveFigureShape(moveId, side, ms, false);
+          expect(shape?.width).toBeCloseTo(frame.width, 9);
+          expect(shape?.height).toBeCloseTo(frame.height, 9);
         }
       }
     }
@@ -70,7 +68,7 @@ describe('moveFigureShape: the drawn figure of a move', () => {
   it('keeps every bone inside the frame at every time', () => {
     for (const moveId of MOVES) {
       for (let ms = 0; ms < 2 * FIGURE_CYCLE_MS; ms += 250) {
-        const shape = moveFigureShape(moveId, 'full', 'left', ms, false);
+        const shape = moveFigureShape(moveId, 'left', ms, false);
         for (const b of shape?.bones ?? []) {
           for (const [x, y] of [[b.x1, b.y1], [b.x2, b.y2]] as const) {
             expect(x).toBeGreaterThanOrEqual(-1e-9);
@@ -85,12 +83,12 @@ describe('moveFigureShape: the drawn figure of a move', () => {
 
   it('with reduced motion shows the target pose, whatever the time', () => {
     for (const moveId of MOVES) {
-      const a = moveFigureShape(moveId, 'full', 'left', 0, true);
-      const b = moveFigureShape(moveId, 'full', 'left', 3 * FIGURE_CYCLE_MS + 1234, true);
+      const a = moveFigureShape(moveId, 'left', 0, true);
+      const b = moveFigureShape(moveId, 'left', 3 * FIGURE_CYCLE_MS + 1234, true);
       expect(a).toEqual(b);
       const frame = figureFrame(FIGURES[moveId]);
       expect(a).toEqual(projectFigureInFrame(FIGURES[moveId].target, FIGURES[moveId].view, frame));
-      const c = moveFigureShape(moveId, 'compact', 'left', 777, true);
+      const c = moveFigureShape(moveId, 'left', 777, true);
       expect(c).toEqual(a);
     }
   });
@@ -99,8 +97,8 @@ describe('moveFigureShape: the drawn figure of a move', () => {
     for (const moveId of MOVES) {
       const figure = FIGURES[moveId];
       const frame = figureFrame(figure);
-      const right = moveFigureShape(moveId, 'compact', 'right', 0, true);
-      const left = moveFigureShape(moveId, 'compact', 'left', 0, true);
+      const right = moveFigureShape(moveId, 'right', 0, true);
+      const left = moveFigureShape(moveId, 'left', 0, true);
       if (figure.sided) {
         expect(right).toEqual(projectFigureInFrame(mirror(figure.target), figure.view, frame));
         expect(right).not.toEqual(left);
@@ -110,24 +108,22 @@ describe('moveFigureShape: the drawn figure of a move', () => {
     }
   });
 
-  it('flips a sided figure every second cycle in the full size and keeps the prompted side in the compact size', () => {
+  it('flips a sided figure every second cycle', () => {
     const id: MoveId = 'ashva-vadivu';
     const figure = FIGURES[id];
     const frame = figureFrame(figure);
     const atTarget = 1000 + 1500; // inside the rest at the target of a cycle (2250 to 2750 ms)
-    const full0 = moveFigureShape(id, 'full', 'left', atTarget, false);
-    const full1 = moveFigureShape(id, 'full', 'left', FIGURE_CYCLE_MS + atTarget, false);
+    const full0 = moveFigureShape(id, 'left', atTarget, false);
+    const full1 = moveFigureShape(id, 'left', FIGURE_CYCLE_MS + atTarget, false);
     expect(full0).toEqual(projectFigureInFrame(figureAt(figure, atTarget), figure.view, frame));
     expect(full1).toEqual(projectFigureInFrame(mirror(figure.target), figure.view, frame));
-    const compact1 = moveFigureShape(id, 'compact', 'left', FIGURE_CYCLE_MS + atTarget, false);
-    expect(compact1).toEqual(full0);
   });
 
   it('starts the full animation on the right side when the prompted side is right', () => {
     const id: MoveId = 'side-dodge';
     const figure = FIGURES[id];
     const frame = figureFrame(figure);
-    const shape = moveFigureShape(id, 'full', 'right', 2500, false);
+    const shape = moveFigureShape(id, 'right', 2500, false);
     expect(shape).toEqual(projectFigureInFrame(mirror(figure.target), figure.view, frame));
   });
 });

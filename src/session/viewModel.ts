@@ -117,9 +117,9 @@ export interface OverlayViewModel {
   readonly figure: 'calibration' | undefined;
   /**
    * Which move figure to draw (haunted-ui-and-audio Requirements 10.2, 10.3):
-   * `full` in the Intro_Card, `compact` above the count of a playing, hinted
-   * or offer step. `side` is the prompted side from the RenderState. The
-   * overlay asks the figure source for the drawing; nothing is drawn here.
+   * `full` in the Intro_Card only; no Compact_Step carries a move figure.
+   * `side` is the prompted side from the RenderState. The overlay asks the
+   * figure source for the drawing; nothing is drawn here.
    */
   readonly moveFigure: MoveFigureVm | undefined;
 }
@@ -127,7 +127,7 @@ export interface OverlayViewModel {
 export interface MoveFigureVm {
   readonly moveId: MoveId;
   readonly side: Side | undefined;
-  readonly size: 'full' | 'compact';
+  readonly size: 'full';
 }
 
 const clamp01 = (n: number): number => (!Number.isFinite(n) || n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -168,14 +168,11 @@ function sideLines(move: MoveRender): string[] {
 
 type Body = Omit<OverlayViewModel, 'screen' | 'layout' | 'hint' | 'skipVisible' | 'stopVisible' | 'mute' | 'figure' | 'moveFigure'>;
 
-/** The move figure of a Move step: full in the intro, compact beside a count, none otherwise. */
-function moveFigureFor(render: RenderState, hud: Body['hud']): MoveFigureVm | undefined {
+/** The move figure of a Move step: full in the intro, none otherwise (no Compact_Step has one). */
+function moveFigureFor(render: RenderState): MoveFigureVm | undefined {
   const move = render.move;
-  if (render.screen !== 'move' || move === undefined) return undefined;
-  const base = { moveId: move.moveId, side: move.side };
-  if (move.subState === 'intro') return { ...base, size: 'full' };
-  const counted = move.subState === 'playing' || move.subState === 'hinted' || move.subState === 'offer';
-  return counted && hud !== undefined ? { ...base, size: 'compact' } : undefined;
+  if (render.screen !== 'move' || move === undefined || move.subState !== 'intro') return undefined;
+  return { moveId: move.moveId, side: move.side, size: 'full' };
 }
 
 function moveScreen(render: RenderState, move: MoveRender): Body {
@@ -347,7 +344,7 @@ export function toViewModel(render: RenderState, muted = false): OverlayViewMode
     hint: hintAllowed ? render.hint?.text : undefined,
     skipVisible,
     stopVisible: render.stopVisible,
-    moveFigure: moveFigureFor(render, base.hud),
+    moveFigure: moveFigureFor(render),
     figure: base.lines.some((l) => l === CALIBRATING_LINE || l === GET_READY_LINE) ? 'calibration' : undefined,
     mute: { id: 'toggleMute', label: muted ? UNMUTE_LABEL : MUTE_LABEL, muted },
   };

@@ -137,11 +137,30 @@ export function fireflyDraws(elapsedMs: number, sunHeight: number, level: Effect
 
 /** Largest sideways mist drift at `full`, in logical px. */
 export const MIST_DRIFT = 60;
-/** Brightest mist alpha. */
-export const MIST_ALPHA_MAX = 0.12;
+/** Brightest mist alpha at the centre of a blob (was a flat 0.12 before the feathering, task 7.4). */
+export const MIST_PEAK = 0.1;
+
+/**
+ * Mist alpha at the normalised elliptical distance `u` from the blob centre:
+ * `MIST_PEAK * (1 - u^2)^2` below 1, 0 from 1 on. The value and its slope are both 0
+ * at u = 1, so no edge shows (Requirement 4.9).
+ */
+export function mistAlpha(u: number): number {
+  if (!(u < 1)) return 0;
+  const v = Math.max(0, u);
+  const k = 1 - v * v;
+  return MIST_PEAK * k * k;
+}
+
+/**
+ * The mist texture, in px. The falloff ellipse (halfW by halfH) sits inside the canvas with
+ * transparent padding on every side, so the canvas never clips a non-zero alpha.
+ */
+export const MIST_TEXTURE = Object.freeze({ width: 1600, height: 256, halfW: 760, halfH: 112 });
 /** The mist band, below the roofline (y 562) so the Sun_Path stays clear. */
 export const MIST_BAND = Object.freeze({ y0: 620, y1: 780 });
-const MIST_BLOBS = 5;
+export const MIST_BLOB_COUNT = 5;
+const MIST_BLOBS = MIST_BLOB_COUNT;
 
 export interface MistDraw {
   readonly x: number;
@@ -163,9 +182,11 @@ export function mistDraws(elapsedMs: number, sunHeight: number, level: EffectsLe
     out.push({
       x: 240 + (i * 1440) / (MIST_BLOBS - 1) + drift,
       y: MIST_BAND.y0 + (MIST_BAND.y1 - MIST_BAND.y0) * h(2),
-      rx: 260 + 120 * h(3),
+      // Half-width at least twice the old 260 to 380; half-height unchanged (low).
+      rx: 520 + 240 * h(3),
       ry: 50 + 20 * h(0),
-      alpha: fade * MIST_ALPHA_MAX * (0.6 + 0.4 * h(1)),
+      // A share (at most 1) of the texture, which already carries MIST_PEAK.
+      alpha: fade * (0.6 + 0.4 * h(1)),
     });
   }
   return out;

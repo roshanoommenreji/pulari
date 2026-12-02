@@ -11,6 +11,9 @@ import {
   fireflyDraws,
   fireflyFade,
   fireflyMaxStepChangePct,
+  MIST_PEAK,
+  MIST_TEXTURE,
+  mistAlpha,
   mistDraws,
   mistFade,
   nightParticleCount,
@@ -98,6 +101,41 @@ describe('fade with sun height', () => {
     expect(mistDraws(1000, 0.8, 'full')).toHaveLength(0);
     expect(mistDraws(1000, 0, 'minimal')).toHaveLength(0);
     expect(mistDraws(1000, 0, 'full').length).toBeGreaterThan(0);
+  });
+});
+
+describe('mistAlpha feathering (Requirement 4.9)', () => {
+  const grid = Array.from({ length: 3001 }, (_, i) => i / 1000); // 0 to 3 in steps of 0.001
+
+  it('is 0 at u = 1 and for every u above 1', () => {
+    expect(mistAlpha(1)).toBe(0);
+    for (const u of grid) if (u >= 1) expect(mistAlpha(u)).toBe(0);
+    expect(mistAlpha(1e9)).toBe(0);
+  });
+
+  it('stays between 0 and MIST_PEAK, with MIST_PEAK at most 0.18, and never rises', () => {
+    expect(MIST_PEAK).toBeLessThanOrEqual(0.18);
+    expect(mistAlpha(0)).toBe(MIST_PEAK);
+    let prev = Infinity;
+    for (const u of grid) {
+      const a = mistAlpha(u);
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(a).toBeLessThanOrEqual(MIST_PEAK);
+      expect(a).toBeLessThanOrEqual(prev);
+      prev = a;
+    }
+  });
+
+  it('is continuous: two values 0.001 apart differ by under 0.01, including across the boundary', () => {
+    for (let u = 0; u <= 3; u += 0.0005) {
+      expect(Math.abs(mistAlpha(u + 0.001) - mistAlpha(u))).toBeLessThan(0.01);
+    }
+    expect(Math.abs(mistAlpha(1.0005) - mistAlpha(0.9995))).toBeLessThan(0.01);
+  });
+
+  it('has a texture with transparent padding around the falloff ellipse', () => {
+    expect(MIST_TEXTURE.halfW).toBeLessThan(MIST_TEXTURE.width / 2);
+    expect(MIST_TEXTURE.halfH).toBeLessThan(MIST_TEXTURE.height / 2);
   });
 });
 

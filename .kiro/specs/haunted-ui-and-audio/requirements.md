@@ -10,6 +10,8 @@ Every criterion ends with a tag naming how it is tested: `[unit]`, `[property]`,
 
 This spec owns the changes it makes to game-session constants and tests (the sun path, the ghost positions, the scene transform, the supported window range, the top edge of the Compact_Band, the fit sizes, the docked cards). Requirement 19 lists every game-session criterion and test it changes, and states that the game-session text sizes, the rest of the Compact_Band and the contrast rules stay.
 
+A polish pass was added after this spec was accepted (task group 7 in `tasks.md`). It changes the sun's look (Requirement 3, criteria 8 to 12), the mist (Requirement 4, criteria 8 to 10), the size and style of the Intro_Card figure (Requirement 10, criteria 13 to 16), removes the small figure from the Compact_Step (Requirement 10, criterion 3, replaced) and adds an exception and new screenshots to Requirement 20 (criteria 1, 6 and 7). No existing requirement number changes. Replaced text is marked "Replaced" and kept for history. The pass changes no sun height maths (`sunY`, `SUN_Y_HIDDEN` 675, the sun path), no target, no timer and no threshold.
+
 Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, any audio file, any image other than the ten files of Requirement 1, any new dependency, and any change to `src/detector/`, thresholds, targets or timers.
 
 ## Glossary
@@ -42,6 +44,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 - **Caption**: A short line of ghost humour, spoken by the ghost about itself, drawn in the scene where the ghost was when it is banished.
 - **Caption_Plaque**: The dark rectangle behind a Caption: at most 500 logical pixels wide and 148 high (two lines of 48 logical pixels), placed by the pure function `captionBox` (Requirement 6, criterion 5).
 - **Mute_Button**: The always-visible icon-only button in the top right corner that toggles sound, with the accessible names "Mute sound" and "Unmute sound". The M key does the same.
+- **Sun_Halo**: The warm radial gradient drawn behind the sun disc. Its radius is 2.5 times the disc radius (`SUN_RADIUS` 110, so 275 logical pixels before the dawn swell) and its alpha falls smoothly to 0 at that radius.
+- **Sun_Colour**: The pure function `sunColour(sunHeight)` that gives the disc colour: deep orange at sun height 0, warm yellow at sun height 1.
+- **Mist_Profile**: The pure function `mistAlpha(u)` that gives the mist's alpha at the normalised distance `u` from the mist's centre (0 at the centre, 1 at its boundary).
 
 ## Requirements
 
@@ -95,7 +100,12 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 4. THE Pulari_Scene SHALL draw the sun behind the Front_Layer, so that the house and the trees always hide the part of the sun that is below the Roofline. [unit]
 5. THE Sun_Path SHALL be the box x 850 to 1070, y 120 to 562, defined as the part of the sun's travel above the Roofline. [unit]
 6. WHEN the Session_Machine credits the smallest Weight of the Routine (2 of 26), THE sun's centre SHALL rise by at least 30 logical pixels. [unit]
-7. WHILE the Render_State is the dawn screen, THE sun's glow SHALL swell to 1.6 times its normal radius over 3 s and stay there. [unit]
+7. WHILE the Render_State is the dawn screen, THE sun's glow SHALL swell to 1.6 times its normal radius over 3 s and stay there. [unit] (Kept. Criterion 10 says what the swell scales and that it must be visible.)
+8. THE Pulari_Scene SHALL draw the Sun_Halo behind the sun disc as a radial gradient out to 2.5 times the disc radius, warm in colour, with its alpha falling smoothly to 0 at that radius (no visible edge), so that the low sun reads as a sunrise and not as the moon. [unit]
+9. THE Sun_Colour SHALL be a pure function of the sun height, clamped to 0 to 1, that returns deep orange at sun height 0 and warm yellow at sun height 1, with every colour channel changing monotonically between them and by at most 3% of full scale per 0.02 of sun height, and THE disc and the Sun_Halo SHALL use it. [unit]
+10. WHILE the Render_State is the dawn screen, THE Sun_Halo and the sun disc SHALL both scale by the swell factor of criterion 7 (1.6 over 3 s, a tween), and THE swell SHALL be visible in the drawn result: the halo alpha at 350 logical pixels from the sun's centre SHALL be 0 before the swell and at least 0.05 after it. [unit]
+11. THE change of the Sun_Colour with sun height, the Sun_Halo and the swell SHALL NOT change the brightness of any part of the sun by more than 10% of full brightness in one update, because the displayed sun height moves less than 0.02 per frame (criterion 2.3 of this document), the halo's peak alpha is constant, and the swell is a 3 s tween; THE flash table SHALL list these three rows and the flash tests of Requirement 16 SHALL cover them. [unit]
+12. THE sun height maths (`sunY`, `SUN_Y_HIDDEN` 675, the Sun_Path), the targets and the timers SHALL stay as they are. [unit]
 
 ### Requirement 4: Night life and the lamp
 
@@ -112,6 +122,9 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 5. WHILE the Render_State is the breath screen, THE flame glow SHALL flicker with a brightness change of at most 8%. [unit]
 6. THE lamp SHALL stand on the courtyard to the right of the breath Dock_Panel, centred on x 1640 with its bottom at y 1020 and 560 logical pixels high (215 wide, keeping the 359 by 935 proportions of `lamp.webp`), so that it does not sit in the sun's column or under the Dock_Panel. [unit]
 7. FOR ALL tested viewport sizes in the House_Safe_Range, THE lamp box (x 1532 to 1748, y 460 to 1020) and its flame glow, at most 140 logical pixels in radius, SHALL lie inside the visible x range at aspect 1.53 (133.8 to 1786.2), SHALL NOT intersect the breath Dock_Panel, and SHALL show every y from 460 to 960, so that at most the lowest 60 logical pixels of the lamp's base are cropped at the widest windows. [unit]
+8. WHERE the mist is drawn (criterion 3), THE Mist_Profile SHALL be fully feathered: its alpha SHALL reach 0 at the mist's boundary with a smooth falloff and no visible edge, its peak alpha SHALL be at most 0.18, and the mist SHALL be at least twice as wide as the mist before the polish pass, so that it reads as a low haze across the house and not as an oval. This replaces the hard-edged grey oval. [unit]
+9. FOR ALL `u` from 0 to 1, THE Mist_Profile `mistAlpha(u)` SHALL be at least 0 and at most the peak alpha, SHALL be 0 at `u` = 1 and for every `u` above 1, SHALL be non-increasing in `u`, and SHALL be continuous, so that the jump between two values 0.001 apart is under 0.01 everywhere, including at the boundary. [unit]
+10. IF, after criterion 8 is built, the screenshots of the mist (Requirement 20, criterion 6) still show a visible edge, THEN THE mist SHALL be removed (it is on the cut list), criterion 3 SHALL then read "cut" for the mist only, the fireflies SHALL stay, and the commit message and the checkpoint report SHALL say so. [manual]
 
 ### Requirement 5: Ghost placement and motion
 
@@ -211,7 +224,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 1. THE Figure_Module SHALL define a Figure for each of the nine moves as 3D joint positions (head, shoulders, elbows, wrists, hips, knees, ankles) for a Start_Pose and a Target_Pose, and SHALL mirror it for the left and the right side. [unit]
 2. WHILE an Intro_Card is shown, THE Overlay_Layer SHALL draw the Figure of that move in the Figure_Reserve (the right 26% of the Intro_Card's inner width), animating slowly from the Start_Pose to the Target_Pose and back, and mirrored on every second cycle for a sided move. [manual]
-3. WHERE the Figure fits the Right_Panel at all eight Fit_Sizes, THE Overlay_Layer SHALL draw a small Figure above the count in a Compact_Step, mirrored to the prompted side. [unit]
+3. **Replaced by the polish pass (the small figure is cut; it cannot be read from 2 m).** Old text, kept for history: "WHERE the Figure fits the Right_Panel at all eight Fit_Sizes, THE Overlay_Layer SHALL draw a small Figure above the count in a Compact_Step, mirrored to the prompted side." New text: THE Overlay_Layer SHALL draw no move Figure in a Compact_Step, and THE view model SHALL carry a `moveFigure` only for the Intro_Card (full size). The Intro_Card figure (criterion 2) and the calibration figure (Requirement 11, including its use in the get-ready and recalibrating steps) stay. [unit]
 4. FOR ALL nine moves and both sides, THE Target_Pose of the Figure, put through the detector's own measure functions, SHALL meet that move's enter thresholds: for each rep move, `getRepMove(moveId, 'standing').sample` SHALL give `enterAllowed` and `qualifies` true and an `enterValue` that passes the channel's enter threshold, and for each hold move, `HOLD_EVALUATORS[moveId]` SHALL return `valid` with the entry tolerances. [unit]
 5. FOR ALL nine moves and both sides, THE Start_Pose of the Figure SHALL be a standing pose that passes the channel's exit threshold for a rep move. [unit]
 6. THE Gaja vadivu Figure SHALL show the hands clasped (wrists at the same point), both arms straight (elbow angle at least `arm.straightDeg`) and pointing straight forward at shoulder height, and both knees below `squat.bentDeg` with a partial bend. [unit]
@@ -221,6 +234,10 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 10. THE Figure of every move SHALL show a partial bend only, with no floor pose, no jump and no depth beyond the detector's own entry value plus 15 degrees. [unit]
 11. WHERE Reduced_Motion is set, THE Overlay_Layer SHALL show the Target_Pose without animation. [manual]
 12. IF a Figure cannot meet criterion 4 after a fair try, THEN THE Overlay_Layer SHALL draw that move without a Figure, THE figure test SHALL name the move in an explicit "no figure" list, THE commit message and the checkpoint report SHALL say so, and no detector threshold SHALL change. [unit]
+13. WHILE an Intro_Card is shown, THE drawn Figure SHALL be about 80% of the Figure_Reserve's height (between 75% and 85%) and SHALL lie inside the Figure_Reserve, at every one of the eight Fit_Sizes, for all nine moves and both sides, and THE Figure SHALL NOT make the Intro_Card taller (its size comes from the Figure_Reserve, not the other way round). The animation SHALL keep the fixed frame of the design, so the size does not change while the Figure moves or flips. WHEN 80% of the Figure_Reserve's height would need more than the Figure_Reserve's width, THE Figure is width-bound: it SHALL take the full width of the Figure_Reserve and MAY be below 75% of its height (design decision A27). The width-bound cases are listed by name in the layout test, so a new one fails the test. [unit]
+14. THE Intro_Card Figure SHALL be drawn with limbs about 1.2 vh thick (a stroke that does not scale with the Figure's frame), a filled head and a soft static glow (no pulsing). Only the drawing changes: the joint data and every detector threshold stay as they are. [manual]
+15. THE Intro_Card Figure SHALL use the front view for Pranamasana, Hasta Uttanasana, the side dodge, Virabhadrasana II and Vrikshasana, and a three-quarter or side view only for the moves that go forward: Gaja vadivu squat, Ashva vadivu lunge, Kalari leg swing and standing forward bend. This is already the case (design decision A20); this criterion restates it so that the polish pass does not change it. [unit]
+16. THE existing figure tests (`tests/unit/figureThresholds.test.ts`, `calibrationFigureAngles.test.ts`) SHALL pass unchanged, and a new layout test SHALL check criterion 13 for all nine moves and both sides at the eight Fit_Sizes. [unit]
 
 ### Requirement 11: Calibration figure
 
@@ -309,6 +326,7 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 3. FOR ALL effects of the effects table, IF an effect changes brightness by more than 10% of full brightness, THEN its rate SHALL be at most 3 times per second at every Effects_Level. [unit]
 4. THE game SHALL flash nothing more than 3 times in any second, at any Effects_Level and with any sequence of Cues. [unit]
 5. THE game SHALL show no attack, blame or penalty for a missed rep: no red, no shake of the screen and no negative text. [manual]
+6. THE effects table SHALL list the sun colour change, the Sun_Halo and the dawn swell, each with a brightness change of at most 10% per update, so that none of them is a flash, and the mist SHALL be listed with a change of at most 10% per update. [unit]
 
 ### Requirement 17: Performance
 
@@ -358,11 +376,13 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 
 #### Acceptance Criteria
 
-1. WHEN the game is run in a real browser at 1366 by 768, at 1366 by 650 and at 1920 by 1080, THE Overlay_Layer and the Pulari_Scene SHALL show every screen and Compact_Step with the sun, all three ghosts, the house and the text readable and unclipped. [manual]
+1. WHEN the game is run in a real browser at 1366 by 768, at 1366 by 650 and at 1920 by 1080, THE Overlay_Layer and the Pulari_Scene SHALL show every screen and Compact_Step with the sun, all three ghosts, the house and the text readable and unclipped, **except that, while an Intro_Card is shown, the Intro_Card MAY cover the lower part of the ghosts and of the house, because the card lasts only 8 seconds. The exception covers only the ghosts and the house: the sun, the Sun_Path and the card's own text stay unclipped.** (Amended by the polish pass, user decision A. The unamended text is this sentence without the part in bold.) [manual]
 2. THE task SHALL produce screenshots of the title, an Intro_Card, a playing step, a hinted step, the breath screen and the dawn screen at 1366 by 768, 1366 by 650 and 1920 by 1080 (18 images) in `.vitest/shots/`, which stays out of git, and the task SHALL NOT commit `.playwright-mcp/` or any screenshot. [manual]
 3. IF headless Chrome or Edge is not available on the machine, THEN THE task SHALL report that and list the screens for the author to capture by hand. [manual]
 4. WHERE the screenshot states need a dev-only page, THE page SHALL live in `src/dev/` behind `import.meta.env.DEV`, and the production build test SHALL prove it is absent from `dist`. [build]
 5. THE task SHALL take the screenshots from the command line with the installed headless Chrome or Edge (for example `--headless --screenshot --window-size`), adding no dependency and no script package. [manual]
+6. WHEN the polish pass is built, THE task SHALL take new screenshots of the Intro_Card, a playing step and the breath screen at 1366 by 650 and at 1920 by 1080 (6 images) with the existing dev page `src/dev/shots.html` and headless Chrome into `.vitest/shots/`, which stays out of git, and SHALL NOT commit any screenshot. [manual]
+7. THE task SHALL check these six images by eye for: a sun that reads as a sunrise and not as the moon when low (orange, with a halo); an Intro_Card figure that fills about 80% of its reserve with a filled head and a glow; no small figure in the compact right panel; a mist with no visible edge (Requirement 4, criterion 10 says what happens if it has one); and the sun's ragged left edge at low heights, which is the trees of the Front_Layer (design decision A22) and is correct. [manual]
 
 ### Requirement 21: Boundaries and hygiene
 
@@ -385,25 +405,27 @@ Out of scope: seated mode, floor poses, jumping, accounts, backend, analytics, a
 |---|---|---|---|---|
 | 1 Art assets and loading | 1.1, 1.2, 1.4, 1.5, 1.6 | | 1.3 | 1.7 |
 | 2 Scene composition and framing | 2.1 to 2.6, 2.8 to 2.11 | | | 2.7 |
-| 3 The sun | 3.1 to 3.7 | | | |
-| 4 Night life and the lamp | 4.1 to 4.7 | | | |
+| 3 The sun | 3.1 to 3.12 | | | |
+| 4 Night life and the lamp | 4.1 to 4.9 | | | 4.10 |
 | 5 Ghost placement and motion | 5.1 to 5.6 | | | |
 | 6 Ghost reactions, banishing and humour | 6.1 to 6.7, 6.9 | 6.8 | | |
 | 7 The cue function | 7.1, 7.3 to 7.11 | 7.2 | | |
 | 8 Audio engine | 8.1 to 8.8, 8.10 | 8.9 | | |
 | 9 Sound content | 9.1 to 9.7 | | | |
-| 10 Move figures | 10.1, 10.3 to 10.10, 10.12 | | | 10.2, 10.11 |
+| 10 Move figures | 10.1, 10.3 to 10.10, 10.12, 10.13, 10.15, 10.16 | | | 10.2, 10.11, 10.14 |
 | 11 Calibration figure | 11.2, 11.3 | | | 11.1 |
 | 12 Player shadow | 12.1 to 12.7 | | | 12.8 |
 | 13 Title screen | 13.2 to 13.6 | | | 13.1 |
 | 14 Overlay style and docked cards | 14.1 to 14.8 | | | |
 | 15 Dawn screen | 15.2 to 15.4 | | | 15.1 |
-| 16 Motion safety | 16.1 to 16.4 | | | 16.5 |
+| 16 Motion safety | 16.1 to 16.4, 16.6 | | | 16.5 |
 | 17 Performance | 17.1 to 17.5 | | | |
 | 18 Disclosure and the Kiro hook | 18.1 to 18.3 | | | 18.4 |
 | 19 Changes to game-session | 19.1 to 19.4 | | | |
-| 20 Readability pass and screenshots | | | 20.4 | 20.1 to 20.3, 20.5 |
+| 20 Readability pass and screenshots | | | 20.4 | 20.1 to 20.3, 20.5 to 20.7 |
 | 21 Boundaries and hygiene | 21.1, 21.3 to 21.5 | | 21.2 | 21.6 |
+
+Polish pass tests (all required, no `*`): 3.9 and 3.10 (the Sun_Colour and the swell visibility, pure), 4.9 (the Mist_Profile), 10.13 and 10.16 (the figure layout at the eight Fit_Sizes and the unchanged figure threshold tests), and 10.3 (no compact figure; the tests that expected one are updated).
 
 Required property tests: 6.8 (ghosts flee at most once, one dawn cue) and 7.2 (no cue for an unchanged state). Optional property test: 8.9 (the Voice_Budget holds). All other criteria are example or table tests.
 

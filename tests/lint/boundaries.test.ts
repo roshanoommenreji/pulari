@@ -72,6 +72,7 @@ describe("ESLint boundaries", () => {
   describe("pure render modules", () => {
     const PURE_GAME = [
       "src/game/assets/storyMath.ts",
+      "src/game/assets/sunLook.ts",
       "src/game/assets/sceneMath.ts",
       "src/game/assets/artUrl.ts",
       "src/game/effectsLevel.ts",
@@ -99,7 +100,6 @@ describe("ESLint boundaries", () => {
       "src/ui/hudLayout.ts",
       "src/ui/layoutEstimate.ts",
       "src/ui/overlayLogic.ts",
-      "src/ui/compactFigure.ts",
       "src/ui/theme.ts",
     ];
 

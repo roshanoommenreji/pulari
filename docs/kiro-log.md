@@ -637,3 +637,44 @@ Task 6.7 added the dev-only state page src/dev/shots.html with src/dev/shots.ts 
 Headless Chrome took 18 screenshots plus three skip-offer extras into the git-ignored .vitest/shots/; none are staged.
 The readability pass found no layout fault. The hint and skip offer show a purple pill, no red, no shake. The Intro_Card covers the lower part of the ghosts and the house as designed, the dawn Captions were not caught in the capture window, and 1.7 was checked from the CSS, not a throttled network.
 npm test: 110 files, 1933 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 155: Spec 3 task 7.1, sun dawn look
+
+Task 7.1 added the pure src/game/assets/sunLook.ts (sunColour from deep orange #D9480F low to warm yellow #FFD65C high, sunExtent, haloAlphaAt with the halo out to 2.5 sun radii) and its test, and made pulariScene.ts draw a radial-gradient halo, tint halo and disc by sun height, and scale both with the existing 1.6x, 3 s dawn swell.
+flashBudget.ts gained the sunColour, sunHalo and sunSwell rows at 3% per update; flashLimit.test.ts now filters its still-level list by isFlash, since the three new rows are gradual and not flashes. sunLook.ts joined PURE_RENDER_MODULES.
+The sun maths (sunY, SUN_Y_HIDDEN 675, Sun_Path), targets and timers are unchanged.
+Tests: the first full run had one failure, the flash-limit filter, then fixed; flashLimit, sunLook and lint tests re-run with 116 passed. Typecheck, lint and build pass. The full suite is re-run at the 7.6 checkpoint.
+
+## Entry 156: Spec 3 task 7.2, intro figure size and style
+
+Task 7.2 added introFigureBox to src/game/figures.ts and made the Intro_Card figure fill 80% of the Figure_Reserve height, with 1.2 vh limbs, a filled head and a static glow (src/ui/figureSvg.ts, overlayController.ts, overlayStyles.ts, src/main.ts, src/dev/shots.ts); the views and joint data are unchanged, matching A20.
+Virabhadrasana II at 1280x800 with a hint is width-bound at 0.59 to 0.65 of the height. As a layout-only decision it takes the full slot width, recorded in Requirement 10.13 and design A27; widening the slot (the instruction overflowed before) and trimming the frame (it would clip limbs) were rejected.
+tests/layout/intro-figure.test.ts names that one width-bound case explicitly. The figure threshold and calibration angle tests pass unchanged.
+npm test: 112 files, 1955 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 157: Spec 3 task 7.3, compact move figure removed
+
+Task 7.3 removed the small move figure from the compact right panel, the first item on the cut list, because it cannot be read from 2 m. src/ui/compactFigure.ts and its test are deleted, MoveFigureVm.size is now only 'full', the compact draw path in overlayController.ts and the compact constants in hudLayout.ts are gone, and compactFigure.ts left PURE_RENDER_MODULES.
+src/session/moveFigureVm.test.ts now checks that no Compact_Step carries a move figure and that the calibration figure stays at get-ready and recalibrating.
+A network error cut off the first run after the edits were made; the resumed run found the work complete and only verified it.
+npm test: 111 files, 1956 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 158: Spec 3 task 7.4, mist feathering
+
+Task 7.4 added the pure mistAlpha(u) = MIST_PEAK x (1 - u squared) squared with MIST_PEAK 0.1 to src/game/fireflies.ts, and pulariScene.ts now builds the mist texture per pixel from it on a padded 1600x256 canvas, so the alpha reaches 0 smoothly before the canvas edge.
+The mist is twice as wide (half-width 520 to 760 px, was 260 to 380) and peaks at 0.1 fading to 0, where it was a flat 0.12. flashBudget.ts has a mist row at 1% per update, not a flash.
+fireflies.test.ts checks that mistAlpha is 0 at and beyond the edge, bounded, non-increasing and continuous.
+A network error cut off the first run; the resumed run found the work complete and verified it. npm test: 111 files, 1956 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 159: Spec 3 task 7.5, polish screenshots and visual check
+
+Task 7.5 took intro, playing and breath at 1366x650 and 1920x1080 plus dawn at 1366x650 with headless Chrome into the git-ignored .vitest/shots/ (polish- prefix); none are staged.
+The low sun reads as an orange sunrise with a halo, the compact panel has no figure, the mist shows no edge (so it stays), and the swollen dawn sun runs softly off the top edge without looking wrong.
+One layout fault was fixed: the intro countdown sat over the figure, so the target row in src/ui/overlayStyles.ts is now left-aligned within the 74% text limit, recorded as design A28; no text, timer or target changed.
+npm test: 111 files, 1956 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 160: Spec 3 task 7.6, polish pass checkpoint
+
+Task 7.6 ran the four checks on the whole polish pass: npm test 111 files, 1956 passed, 23 skipped; typecheck, lint and build pass (only the usual chunk-size warning).
+The pass is spec first: the user's decisions (the Intro_Card exception in 20.1, the sun's tree edge as A22, the three ghosts in culture.md) and A24 to A28 are in the spec before the code.
+No BOMs, no ignored paths staged, src/detector unchanged, no threshold, target or timer changed. The mist stayed, since no edge shows; the compact figure is cut as planned.

@@ -14,3 +14,9 @@ Kalaripayattu, yoga and Kathakali are living traditions. Treat them with respect
 - Art is AI-generated or self-made.
 - Sound is CC0 or self-made.
 - No photos of real practitioners.
+
+## The three ghosts
+
+- Yakshi, Odiyan and Chathan are figures of Kerala folklore.
+- Humour is about the ghost itself, never about a community or a religious practice.
+- No religious symbols. Chathan is never shown as a deity.

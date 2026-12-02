@@ -31,6 +31,8 @@ const STAR_TWINKLE_HZ = 1;
 const FIREFLY_GLOW_HZ = 0.15;
 /** Largest firefly glow change in 100 ms, rounded up (fireflies.test.ts checks it against the real curve). */
 const FIREFLY_GLOW_STEP_PCT = 3;
+/** Recorded largest change of the sun's colour, halo and swell per update (design, Polish pass 1). */
+const SUN_LOOK_STEP_PCT = 3;
 
 /** Fastest repeat of one effect: one start per `gapMs`. */
 const perSecond = (gapMs: number): number => MS_PER_SECOND / gapMs;
@@ -82,6 +84,30 @@ export const FLASH_EFFECTS: readonly FlashEffect[] = [
     maxChangePct: 100,
     ratePerSecond: { full: 1, reduced: 1, minimal: 1, still: 1 },
     note: 'One 3 s swell at dawn.',
+  },
+  {
+    id: 'sunColour',
+    maxChangePct: SUN_LOOK_STEP_PCT,
+    ratePerSecond: { full: 60, reduced: 60, minimal: 60, still: 60 },
+    note: 'Colour follows the displayed sun height, which moves under 0.02 per frame: about 1% of luminance per update (design, Polish pass 1).',
+  },
+  {
+    id: 'sunHalo',
+    maxChangePct: SUN_LOOK_STEP_PCT,
+    ratePerSecond: { full: 60, reduced: 60, minimal: 60, still: 60 },
+    note: 'The halo texture has a constant peak alpha, so it adds no brightness change of its own.',
+  },
+  {
+    id: 'sunSwell',
+    maxChangePct: SUN_LOOK_STEP_PCT,
+    ratePerSecond: { full: 60, reduced: 60, minimal: 60, still: 60 },
+    note: 'Disc and halo scale together in a 3 s tween (6 s when gentler): about 1% alpha change per frame at any pixel.',
+  },
+  {
+    id: 'mist',
+    maxChangePct: 1,
+    ratePerSecond: { full: 60, reduced: 60, minimal: 0, still: 0 },
+    note: 'Peak alpha is 0.1 (10% at most, never above the flash threshold) and only the slow sun-height fade changes it: under 1% per update. Drift moves a feathered blob under 15 px/s, under 0.5% per second at any pixel.',
   },
 ];
 

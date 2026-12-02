@@ -3,9 +3,8 @@ import { toViewModel } from '../session/viewModel';
 import type { OverlayViewModel, UiAction } from '../session/viewModel';
 import { partsOf, regionsOf, splitIntroLines } from './hudLayout';
 import type { Part, Region } from './hudLayout';
-import { createFigureSvg, updateFigureSvg } from './figureSvg';
-import type { FigureShape, MoveFigureSource } from './figureSvg';
-import { compactFigureHeightPx } from './compactFigure';
+import { createFigureSvg, sizeFigureSvg, updateFigureSvg } from './figureSvg';
+import type { FigureShape, IntroFigureBoxFn, MoveFigureSource } from './figureSvg';
 import { CLS, overlayCss } from './overlayStyles';
 import { displayViewModel, dockKindOf, fillWidth, isToggleAction, structureKey } from './overlayLogic';
 import type { DisplayViewModel } from './overlayLogic';
@@ -34,8 +33,10 @@ const LAYOUT_CLASS = { card: CLS.isCard, compact: CLS.isCompact, intro: CLS.isIn
 export interface OverlayFigures {
   /** The still standing figure beside the calibration and get-ready lines (Requirement 11). */
   readonly calibrationFigure?: FigureShape;
-  /** The animated move figure of the Intro_Card and, if it fits, the Compact_Step (Requirements 10.2, 10.3). */
+  /** The animated move figure of the Intro_Card (Requirement 10.2). No Compact_Step has one (Requirement 10.3). */
   readonly moveFigure?: MoveFigureSource;
+  /** Sizes the Intro_Card figure inside the Figure_Reserve (`introFigureBox`, Requirement 10.13). Without it the figure fills the slot. */
+  readonly introBox?: IntroFigureBoxFn;
 }
 
 /** Time and motion setting for the move figure's animation. Both are read at each render. */
@@ -62,13 +63,15 @@ export function createOverlayController(
   introCol.className = CLS.introCol;
   const figureSlot = doc.createElement('div');
   figureSlot.className = CLS.figureSlot;
+  // The slot only keeps the right 26% free beside the instruction. The Figure_Reserve that holds
+  // the figure is a separate box laid over the card's whole inner height (see overlayStyles.ts).
   introBody.append(introCol, figureSlot);
-  const moveSvgs: { full?: SVGSVGElement; compact?: SVGSVGElement } = {};
-  /** When the current move figure appeared, by the overlay's own clock. Reset when the move or size changes. */
+  const figureReserve = doc.createElement('div');
+  figureReserve.className = CLS.figureReserve;
+  let moveSvg: SVGSVGElement | undefined;
+  /** When the current move figure appeared, by the overlay's own clock. Reset when the move changes. */
   let figureKey = '';
   let figureStartMs = 0;
-  let compactHeightPx = 0;
-  let lastFit = '';
   const calibrationSvg =
     figures.calibrationFigure === undefined ? undefined : createFigureSvg(doc, figures.calibrationFigure, CLS.figure);
   // Holds the text parts of the centred card when the figure sits beside them.
@@ -237,7 +240,7 @@ export function createOverlayController(
         // The target row (target line and countdown) keeps the full width, as the overflow estimate
         // assumes, so the slot ends where the instruction ends.
         introCol.replaceChildren(linesMain);
-        zone.replaceChildren(headline, introBody, targetRow, linesExtra, hint, buttons);
+        zone.replaceChildren(headline, introBody, targetRow, linesExtra, hint, buttons, figureReserve);
       } else if (figure !== undefined && vm.layout === 'card' && region === 'card') {
         textColumn.replaceChildren(...parts);
         zone.replaceChildren(textColumn, figure);
@@ -268,52 +271,32 @@ export function createOverlayController(
       return undefined;
     }
     const t = now();
-    const key = `${mf.size}:${mf.moveId}`;
-    if (key !== figureKey) {
-      figureKey = key;
+    if (mf.moveId !== figureKey) {
+      figureKey = mf.moveId;
       figureStartMs = t;
     }
-    return figures.moveFigure(mf.moveId, mf.size, mf.side, Math.max(0, t - figureStartMs), reducedMotion());
+    return figures.moveFigure(mf.moveId, mf.side, Math.max(0, t - figureStartMs), reducedMotion());
   }
 
-  /** Puts the move figure into the Intro_Card's slot or above the count in the Right_Panel. Called after a rebuild. */
+  /** Puts the move figure into the Intro_Card's Figure_Reserve. Called after a rebuild. */
   function attachMoveFigure(vm: DisplayViewModel): void {
-    figureSlot.replaceChildren();
-    const mf = vm.moveFigure;
+    figureReserve.replaceChildren();
     const shape = currentMoveShape(vm);
-    if (mf === undefined || shape === undefined) return;
-    let svg = moveSvgs[mf.size];
-    if (svg === undefined) {
-      svg = createFigureSvg(doc, shape, mf.size === 'compact' ? `${CLS.moveFigure} ${CLS.compactFigure}` : CLS.moveFigure);
-      moveSvgs[mf.size] = svg;
-    }
-    if (mf.size === 'full') {
-      svg.style.aspectRatio = '';
-      figureSlot.append(svg);
-    } else {
-      (zones.get('right') as HTMLElement).prepend(svg);
-    }
+    if (vm.moveFigure === undefined || shape === undefined) return;
+    moveSvg ??= createFigureSvg(doc, shape, CLS.moveFigure);
+    moveSvg.style.aspectRatio = '';
+    figureReserve.append(moveSvg);
   }
 
-  /** Every frame: moves the figure's bones, and sizes the compact figure by the fit check (0 = left out). */
+  /** Every frame: moves the Intro_Card figure's bones and sizes it inside the Figure_Reserve. */
   function updateMoveFigure(vm: OverlayViewModel): void {
-    const mf = vm.moveFigure;
     const shape = currentMoveShape(vm);
-    const svg = mf === undefined ? undefined : moveSvgs[mf.size];
-    if (mf === undefined || shape === undefined || svg === undefined) return;
+    const svg = moveSvg;
+    if (vm.moveFigure === undefined || shape === undefined || svg === undefined) return;
     updateFigureSvg(svg, shape);
-    if (mf.size !== 'compact') return;
-    const view = doc.defaultView;
-    const w = view?.innerWidth ?? 0;
-    const h = view?.innerHeight ?? 0;
-    const fitKey = `${w}x${h}|${lastKey ?? ''}`;
-    if (fitKey !== lastFit) {
-      lastFit = fitKey;
-      compactHeightPx = compactFigureHeightPx(vm, w, h);
+    if (figures.introBox !== undefined) {
+      sizeFigureSvg(svg, figureReserve.clientWidth, figureReserve.clientHeight, shape, figures.introBox);
     }
-    svg.style.display = compactHeightPx > 0 ? '' : 'none';
-    svg.style.height = `${compactHeightPx}px`;
-    svg.style.aspectRatio = `${+shape.width.toFixed(4)} / ${+shape.height.toFixed(4)}`;
   }
 
   /** A region with nothing to show is hidden, so it draws no empty panel. */

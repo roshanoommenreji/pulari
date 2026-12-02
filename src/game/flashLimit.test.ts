@@ -102,7 +102,7 @@ describe('flash limit, still level and Reduced_Motion (16.2)', () => {
   });
 
   it('only gentle one-off fades remain at the still level, each within the limit', () => {
-    const remaining = FLASH_EFFECTS.filter((e) => e.ratePerSecond.still > 0).map((e) => e.id);
+    const remaining = FLASH_EFFECTS.filter((e) => isFlash(e) && e.ratePerSecond.still > 0).map((e) => e.id);
     expect(remaining).toEqual(['captionAppear', 'ghostDissolve', 'dawnGlowSwell']);
     for (const effect of FLASH_EFFECTS) {
       expect(flashRate(effect, 'still')).toBeLessThanOrEqual(MAX_FLASHES_PER_SECOND);

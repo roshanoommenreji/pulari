@@ -9,7 +9,6 @@ import { PLACEHOLDER_DRAWERS } from './assets/placeholders';
 import {
   SCENE_DEPTH,
   SKY_FALLBACK,
-  SUN_GLOW_RADIUS,
   TIMES_OF_DAY,
   cssColor,
   ghostAnchor,
@@ -37,6 +36,7 @@ import {
   visibleRect,
 } from './assets/storyMath';
 import type { Box, GhostName } from './assets/storyMath';
+import { SUN_HALO_RADIUS, haloAlphaAt, sunColourHex } from './assets/sunLook';
 import { GHOST_FLEE_CAPTIONS } from '../session/texts';
 import { CaptionQueue, captionAlpha } from './captionQueue';
 import { cues } from './cues';
@@ -44,7 +44,7 @@ import { BIRD_SPAN, birdDraws, glowSwellMs, glowSwellScale } from './dawnMath';
 import type { EffectsGovernor } from './effectsGovernor';
 import type { EffectsLevel } from './effectsLevel';
 import { createFlashLimiter } from './flashLimiter';
-import { fireflyDraws, mistDraws } from './fireflies';
+import { fireflyDraws, MIST_BLOB_COUNT, MIST_PEAK, MIST_TEXTURE, mistAlpha, mistDraws } from './fireflies';
 import { ghostOffset, smokePuff } from './ghostMotion';
 import { GhostReactions } from './ghostReactions';
 import { GLOW_CENTRE_Y, lampGlow } from './lampMath';
@@ -94,7 +94,8 @@ const SHADOW_COLOUR = 0xd8d3e6;
 const SHADOW_PULSE_MS = 500;
 
 const SUN_DISC_KEY = 'sun-disc';
-const SUN_GLOW_KEY = 'sun-glow';
+const SUN_HALO_KEY = 'sun-halo';
+const MIST_KEY = 'mist-soft';
 
 interface Placed {
   readonly shape: Phaser.GameObjects.Graphics;
@@ -110,7 +111,7 @@ export class PulariScene extends Phaser.Scene {
   private readonly ghostImages = new Map<GhostName, Phaser.GameObjects.Image>();
   private skyColours: Readonly<Record<TimeOfDay, number>> = SKY_FALLBACK;
   private sunDisc: Phaser.GameObjects.Image | undefined;
-  private sunGlow: Phaser.GameObjects.Image | undefined;
+  private sunHalo: Phaser.GameObjects.Image | undefined;
   private shownSunHeight = 0;
   private elapsedMs = 0;
   private lampImage: Phaser.GameObjects.Image | undefined;
@@ -118,7 +119,7 @@ export class PulariScene extends Phaser.Scene {
   private starGfx: Phaser.GameObjects.Graphics | undefined;
   private smokeGfx: Phaser.GameObjects.Graphics | undefined;
   private fireflyGfx: Phaser.GameObjects.Graphics | undefined;
-  private mistGfx: Phaser.GameObjects.Graphics | undefined;
+  private mistImages: Phaser.GameObjects.Image[] = [];
   private lastSky = '';
   private readonly flashLimiter = createFlashLimiter();
   private readonly captions = new CaptionQueue();
@@ -223,7 +224,7 @@ export class PulariScene extends Phaser.Scene {
     this.starGfx = this.add.graphics().setDepth(SCENE_DEPTH.stars);
     this.buildSun();
     this.smokeGfx = this.add.graphics().setDepth(SCENE_DEPTH.ghosts + 0.1);
-    this.mistGfx = this.add.graphics().setDepth(SCENE_DEPTH.mist);
+    this.buildMist();
     this.fireflyGfx = this.add.graphics().setDepth(SCENE_DEPTH.mist + 0.1);
     this.dawnGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects);
     this.captionGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects + 0.05);
@@ -493,14 +494,20 @@ export class PulariScene extends Phaser.Scene {
   /** Draw the mist (between the front layer and the ghosts) and the fireflies from the pure math. */
   private drawNightLife(): void {
     const level = this.effectsLevel;
-    const mist = this.mistGfx;
-    if (mist) {
-      mist.clear();
-      for (const m of mistDraws(this.elapsedMs, this.shownSunHeight, level)) {
-        mist.fillStyle(0xcfd6e6, m.alpha);
-        mist.fillEllipse(m.x, m.y, m.rx * 2, m.ry * 2);
+    const draws = mistDraws(this.elapsedMs, this.shownSunHeight, level);
+    this.mistImages.forEach((img, i) => {
+      const m = draws[i];
+      if (!m) {
+        img.setVisible(false);
+        return;
       }
-    }
+      // Uniform tint, linear scale, alpha at most 1: none of these can add an edge to the feathered texture.
+      img
+        .setPosition(m.x, m.y)
+        .setScale(m.rx / MIST_TEXTURE.halfW, m.ry / MIST_TEXTURE.halfH)
+        .setAlpha(m.alpha * MIST_PEAK)
+        .setVisible(true);
+    });
     const flies = this.fireflyGfx;
     if (flies) {
       flies.clear();
@@ -511,6 +518,40 @@ export class PulariScene extends Phaser.Scene {
         flies.fillCircle(f.x, f.y, f.radius);
       }
     }
+  }
+
+  /**
+   * One soft texture for every mist blob, drawn from `mistAlpha` (task 7.4). The falloff
+   * ellipse sits inside the canvas with transparent padding, so the canvas edge never cuts
+   * visible alpha, and linear filtering keeps the scaled copy smooth.
+   */
+  private buildMist(): void {
+    const { width, height, halfW, halfH } = MIST_TEXTURE;
+    const tex = this.textures.createCanvas(MIST_KEY, width, height);
+    const ctx = tex?.getContext();
+    if (tex && ctx) {
+      const data = ctx.createImageData(width, height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const u = Math.hypot((x + 0.5 - width / 2) / halfW, (y + 0.5 - height / 2) / halfH);
+          const o = (y * width + x) * 4;
+          data.data[o] = 255;
+          data.data[o + 1] = 255;
+          data.data[o + 2] = 255;
+          data.data[o + 3] = Math.round((mistAlpha(u) / MIST_PEAK) * 255);
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      tex.refresh();
+    }
+    // The texture stores mistAlpha / MIST_PEAK at 8-bit precision; the sprite alpha multiplies MIST_PEAK back in.
+    this.mistImages = Array.from({ length: MIST_BLOB_COUNT }, () =>
+      this.add
+        .image(0, 0, MIST_KEY)
+        .setTint(0xcfd6e6)
+        .setDepth(SCENE_DEPTH.mist)
+        .setVisible(false),
+    );
   }
 
   /** Move each ghost by its pure offset and draw Odiyan's smoke. Zero motion at the `still` level. */
@@ -588,24 +629,34 @@ export class PulariScene extends Phaser.Scene {
     return out;
   }
 
-  /** Disc and soft glow, drawn in code once; there is no sun file in the Art_Set. */
+  /**
+   * Disc and Sun_Halo, drawn in code once; there is no sun file in the Art_Set. Both
+   * textures are white and get their colour from `sunColour` at draw time. The halo is a
+   * radial gradient out to `SUN_HALO_RADIUS`, its alpha taken from `haloAlphaAt(d, 1)`.
+   */
   private buildSun(): void {
-    const size = Math.ceil(SUN_GLOW_RADIUS * 2);
-    const g = this.make.graphics({}, false);
-    const steps = 24;
-    for (let i = steps; i >= 1; i--) {
-      const f = i / steps;
-      g.fillStyle(0xffd27a, 0.06 * (1 - f) ** 2 + 0.01);
-      g.fillCircle(size / 2, size / 2, SUN_GLOW_RADIUS * f);
+    const size = Math.ceil(SUN_HALO_RADIUS * 2);
+    const tex = this.textures.createCanvas(SUN_HALO_KEY, size, size);
+    const ctx = tex?.getContext();
+    if (tex && ctx) {
+      const c = size / 2;
+      const grad = ctx.createRadialGradient(c, c, 0, c, c, SUN_HALO_RADIUS);
+      const stops = 32;
+      for (let i = 0; i <= stops; i++) {
+        const f = i / stops;
+        grad.addColorStop(f, `rgba(255,255,255,${haloAlphaAt(SUN_HALO_RADIUS * f, 1)})`);
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      tex.refresh();
     }
-    g.generateTexture(SUN_GLOW_KEY, size, size);
-    g.clear();
+    const g = this.make.graphics({}, false);
     const d = SUN_RADIUS * 2;
-    g.fillStyle(0xffe9a8, 1);
+    g.fillStyle(0xffffff, 1);
     g.fillCircle(SUN_RADIUS, SUN_RADIUS, SUN_RADIUS);
     g.generateTexture(SUN_DISC_KEY, d, d);
     g.destroy();
-    this.sunGlow = this.add.image(0, 0, SUN_GLOW_KEY).setDepth(SCENE_DEPTH.sun);
+    this.sunHalo = this.add.image(0, 0, SUN_HALO_KEY).setDepth(SCENE_DEPTH.sun);
     this.sunDisc = this.add.image(0, 0, SUN_DISC_KEY).setDepth(SCENE_DEPTH.sun + 0.1);
   }
 
@@ -619,10 +670,11 @@ export class PulariScene extends Phaser.Scene {
     }
     this.cameras.main.setBackgroundColor(skyColor(h));
     const sun = sunPlacement(h);
-    this.sunDisc?.setPosition(sun.x, sun.y);
     const swell =
       this.dawnStartMs === undefined ? 1 : glowSwellScale(this.elapsedMs - this.dawnStartMs, this.dawnSwellMs);
-    this.sunGlow?.setPosition(sun.x, sun.y).setAlpha(sun.glowAlpha).setScale(swell);
+    const tint = sunColourHex(h);
+    this.sunDisc?.setPosition(sun.x, sun.y).setTint(tint).setScale(swell);
+    this.sunHalo?.setPosition(sun.x, sun.y).setTint(tint).setScale(swell);
 
     const css = cssColor(
       blendSky(

@@ -15,7 +15,7 @@ import { createDomReducedMotionHost } from './game/reducedMotionHost';
 import { loadDevReplayCamera, loadDevTools } from './game/sessionController';
 import type { CameraFactory } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
-import { calibrationFigureShape, moveFigureShape } from './game/figures';
+import { calibrationFigureShape, introFigureBox, moveFigureShape } from './game/figures';
 import { createStreakStore } from './game/streakStore';
 import { createDomVisibilityHost } from './game/visibilityHost';
 import { createOverlayController } from './ui/overlayController';
@@ -50,7 +50,7 @@ async function start(stage: HTMLElement): Promise<void> {
       createOverlayController(
         document.body,
         onAction,
-        { calibrationFigure: calibrationFigureShape(), moveFigure: moveFigureShape },
+        { calibrationFigure: calibrationFigureShape(), moveFigure: moveFigureShape, introBox: introFigureBox },
         { now: () => performance.now(), reducedMotion: () => reducedMotionHost.matches() },
       ),
     camera,

@@ -17,6 +17,7 @@ import {
   RIGHT_PANEL_MAX,
   cssClamp,
 } from './hudLayout';
+import { INTRO_LIMB_VH } from './figureSvg';
 import { COLORS, FONT_STACK, WOOD_BACKGROUND, WOOD_BORDER, WOOD_SHADOW } from './theme';
 
 /** Class names shared by the stylesheet and the DOM layer. */
@@ -53,8 +54,8 @@ export const CLS = {
   introBody: 'pulari-intro-body',
   introCol: 'pulari-intro-col',
   figureSlot: 'pulari-figure-slot',
+  figureReserve: 'pulari-figure-reserve',
   moveFigure: 'pulari-move-figure',
-  compactFigure: 'is-compact-figure',
 } as const;
 
 const PERCENT = 100;
@@ -183,6 +184,7 @@ export function overlayCss(): string {
   min-width: 0;
 }
 .${CLS.row}:empty { display: none; }
+.${CLS.root}.${CLS.isIntro} .${CLS.row} { justify-content: flex-start; column-gap: 2em; max-width: ${+((1 - FIGURE_RESERVE) * PERCENT).toFixed(4)}%; }
 .${CLS.countdown} {
   margin: 0;
   min-width: 0;
@@ -349,29 +351,41 @@ export function overlayCss(): string {
 }
 .${CLS.root}.${CLS.isIntro} .${CLS.introCol} .${CLS.lines} { max-width: none; }
 .${CLS.figureSlot} {
-  position: relative;
   flex: 0 0 ${+(FIGURE_RESERVE * PERCENT).toFixed(4)}%;
   min-width: 0;
 }
-.${CLS.figureSlot} > .${CLS.moveFigure} {
+.${CLS.figureReserve} {
   position: absolute;
-  inset: 0;
+  top: ${PADDING_VH}vh;
+  bottom: ${PADDING_VH}vh;
+  right: ${PADDING_VH}vh;
+  width: calc((100% - ${2 * PADDING_VH}vh) * ${FIGURE_RESERVE});
+  pointer-events: none;
+}
+.${CLS.figureReserve} > .${CLS.moveFigure} {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 .${CLS.moveFigure} {
   stroke: ${COLORS.figureLine};
   fill: ${COLORS.figureLine};
   stroke-linecap: round;
-  filter: drop-shadow(0 0 0.6vh ${COLORS.figureGlow});
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.6vh ${COLORS.figureGlow}) drop-shadow(0 0 1.6vh ${COLORS.figureGlow});
 }
-.${CLS.moveFigure}.${CLS.compactFigure} {
-  flex: 0 0 auto;
-  align-self: center;
-  width: auto;
+.${CLS.moveFigure} line {
+  vector-effect: non-scaling-stroke;
+  stroke-width: ${INTRO_LIMB_VH}vh;
+}
+.${CLS.moveFigure} circle:last-child {
+  fill: ${COLORS.figureLine};
+  stroke: none;
 }
 @media (max-aspect-ratio: 1/1) {
-  .${CLS.moveFigure}.${CLS.compactFigure} { display: none; }
   .${CLS.figure} { display: none; }
   .${CLS.zone}.${CLS.figureOnly} { display: none; }
 }

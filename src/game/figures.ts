@@ -709,24 +709,18 @@ export function projectFigureInFrame(joints: FigureJoints, view: FigureView, fra
   };
 }
 
-/** Where a move figure is drawn: `full` in the Intro_Card, `compact` in a Compact_Step. */
-export type MoveFigureSize = 'full' | 'compact';
-
 const frames = new Map<MoveId, FigureFrame>();
 
 /**
  * The drawn figure of a move at `elapsedMs` (the overlay's own render-loop
  * time since the figure appeared), or `undefined` for a move on the "no
- * figure" list. `side` is the prompted side from the RenderState.
- *  - `full` (Intro_Card): a sided move starts on the prompted side and flips
- *    every second cycle (`figureAt`), so both sides are seen.
- *  - `compact`: stays on the prompted side (the current step is about that
- *    side only) and repeats one cycle.
+ * figure" list. `side` is the prompted side from the RenderState. The figure
+ * is drawn in the Intro_Card only: a sided move starts on the prompted side and
+ * flips every second cycle (`figureAt`), so both sides are seen.
  * With `reducedMotion` the target pose of the prompted side is returned.
  */
 export function moveFigureShape(
   moveId: MoveId,
-  size: MoveFigureSize,
   side: 'left' | 'right' | undefined,
   elapsedMs: number,
   reducedMotion: boolean,
@@ -734,14 +728,8 @@ export function moveFigureShape(
   const figure = figureFor(moveId);
   if (figure === undefined) return undefined;
   const right = figure.sided && side === 'right';
-  let pose: FigureJoints;
-  if (size === 'full') {
-    pose = figureAt(figure, elapsedMs + (right ? FIGURE_CYCLE_MS : 0), reducedMotion);
-    if (reducedMotion && right) pose = mirror(pose);
-  } else {
-    pose = figureAt(figure, Math.max(0, elapsedMs) % FIGURE_CYCLE_MS, reducedMotion);
-    if (right) pose = mirror(pose);
-  }
+  let pose: FigureJoints = figureAt(figure, elapsedMs + (right ? FIGURE_CYCLE_MS : 0), reducedMotion);
+  if (reducedMotion && right) pose = mirror(pose);
   let frame = frames.get(moveId);
   if (frame === undefined) {
     frame = figureFrame(figure);
@@ -753,4 +741,34 @@ export function moveFigureShape(
 /** The calibration figure as a drawable shape (front view). */
 export function calibrationFigureShape(): FigureShape {
   return projectFigure(CALIBRATION_FIGURE.target, CALIBRATION_FIGURE.view);
+}
+
+// ---------------------------------------------------------------------------
+// Intro_Card figure size (haunted-ui-and-audio Requirement 10.13, polish pass)
+// ---------------------------------------------------------------------------
+
+/** The share of the Figure_Reserve's height the Intro_Card figure's box takes (80%; the layout test allows 75% to 85%). */
+export const INTRO_FIGURE_FILL = 0.8;
+
+/** A drawn box in pixels. */
+export interface IntroFigureBox {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The box the Intro_Card figure is drawn in, inside a Figure_Reserve slot of
+ * `slotW` by `slotH` pixels, for a frame of `frameAspect` (width over height).
+ * The height is `INTRO_FIGURE_FILL` of the slot. The box is narrowed (width =
+ * slot width, height = width over aspect) only when that width would not fit.
+ * The box is for the fixed frame of the move, so it does not change while the
+ * figure moves or flips. Bad input (a size or aspect that is not above 0)
+ * gives an empty box.
+ */
+export function introFigureBox(slotW: number, slotH: number, frameAspect: number): IntroFigureBox {
+  if (!(slotW > 0) || !(slotH > 0) || !(frameAspect > 0)) return { width: 0, height: 0 };
+  const height = INTRO_FIGURE_FILL * slotH;
+  const width = height * frameAspect;
+  if (width <= slotW) return { width, height };
+  return { width: slotW, height: slotW / frameAspect };
 }

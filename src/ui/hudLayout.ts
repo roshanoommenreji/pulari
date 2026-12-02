@@ -52,15 +52,8 @@ export const FIGURE_RESERVE = 0.26;
  * text never shrinks or moves for it.
  */
 export const CALIBRATION_FIGURE_VH = 24;
-/**
- * The small move figure above the count in the Right_Panel of a Compact_Step
- * (task 3.3, cuttable). It is drawn only when the Right_Panel's estimated
- * content leaves room for at least `COMPACT_FIGURE_MIN_VH` of figure plus one
- * block gap inside the Compact_Band; otherwise it is left out and nothing
- * else changes. At most `COMPACT_FIGURE_MAX_VH` tall.
- */
-export const COMPACT_FIGURE_MAX_VH = 12;
-export const COMPACT_FIGURE_MIN_VH = 6;
+// A Compact_Step carries no move figure (haunted-ui-and-audio Requirement 10.3): the Left_Panel
+// and the Right_Panel hold text and the count only.
 /** The gap between the text column and the calibration figure in the card, in vh. */
 export const FIGURE_GAP_VH = 2;
 

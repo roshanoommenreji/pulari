@@ -49,13 +49,20 @@ describe('the view model delivers the move figure (Requirements 10.2, 10.3)', ()
     }
   });
 
-  it('asks for the compact figure with the prompted side while a step is counted', () => {
+  it('carries no move figure in any Compact_Step: playing, hinted, offer, get-ready or recalibrating (Requirement 10.3)', () => {
     for (const { moveId, sides } of ROUTINE) {
       const side = sides.length > 0 ? 'right' : undefined;
-      for (const subState of ['playing', 'hinted', 'offer'] as const) {
+      for (const subState of ['playing', 'hinted', 'offer', 'getReady', 'recalibrating'] as const) {
         const vm = toViewModel(stateFor(moveId, subState, side));
-        expect(vm.moveFigure).toEqual({ moveId, side, size: 'compact' });
+        expect(vm.layout, `${moveId} ${subState}`).toBe('compact');
+        expect(vm.moveFigure, `${moveId} ${subState}`).toBeUndefined();
       }
+    }
+  });
+
+  it('keeps the calibration figure at the get-ready and recalibrating steps', () => {
+    for (const subState of ['getReady', 'recalibrating'] as const) {
+      expect(toViewModel(stateFor('gaja-vadivu', subState, undefined)).figure).toBe('calibration');
     }
   });
 
