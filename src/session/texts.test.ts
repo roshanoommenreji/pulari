@@ -13,6 +13,11 @@ import {
   DAWN_COME_BACK,
   DAWN_HEADLINE,
   GET_READY_LINE,
+  GHOST_FLEE_CAPTIONS,
+  TITLE_HOOK,
+  TITLE_MALAYALAM,
+  MUTE_LABEL,
+  UNMUTE_LABEL,
   HINT_CAMERA_STOPPED,
   HINT_LAST_POSITION,
   HINT_TEXTS,
@@ -109,6 +114,7 @@ function allStrings(): string[] {
   out.push(...MOVES.map((id) => shortMoveName(INTRO_TEXTS[id].displayName)));
   out.push(introCountdownLabel(8), movingOnLabel(10), repCountText(2, 5));
   out.push(streakLine(1), streakLine(2));
+  out.push(...Object.values(GHOST_FLEE_CAPTIONS));
   out.push(sidePromptLine('left'), sidePromptLine('right'), sidePromptLine('right', { left: 2, right: 1 }));
   out.push(holdFillText(4200, 10000), repSrText(2, 5), holdSrText(4200, 10000), breathLeftLabel(42));
   for (const r of ['camera-denied', 'model-load-failed', 'calibration-failed', 'camera-lost'] as const) {
@@ -364,6 +370,10 @@ describe('no promise that a smaller movement counts', () => {
     ...movementHintStrings().map((s): [string, string] => ['movement hint', s]),
     ['REST_WELL', REST_WELL],
     ['STOP_LABEL', STOP_LABEL],
+    ['TITLE_HOOK', TITLE_HOOK],
+    ['MUTE_LABEL', MUTE_LABEL],
+    ['UNMUTE_LABEL', UNMUTE_LABEL],
+    ...Object.entries(GHOST_FLEE_CAPTIONS).map(([k, v]): [string, string] => [`caption ${k}`, v]),
   ];
 
   it('rejects every denylist phrase on a sample', () => {
@@ -390,6 +400,67 @@ describe('no shame, no push for depth', () => {
       for (const re of [...DENYLIST, ...SHAME, ...PUSH]) {
         expect(text, String(re)).not.toMatch(re);
       }
+    }
+  });
+});
+
+/** Greedy word wrap at a character width, as an estimate of the 500 px plaque at 48 px text. */
+function wrapLines(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line === '' ? word : `${line} ${word}`;
+    if (next.length > width && line !== '') {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line !== '') lines.push(line);
+  return lines;
+}
+
+describe('title and ghost captions (haunted-ui-and-audio R6.4, R13.2, R13.3)', () => {
+  it('the Malayalam word is exactly the five code points', () => {
+    expect(Array.from(TITLE_MALAYALAM).map((c) => c.codePointAt(0))).toEqual([
+      0x0d2a, 0x0d41, 0x0d32, 0x0d30, 0x0d3f,
+    ]);
+    expect(TITLE_MALAYALAM.length).toBe(5);
+  });
+
+  it('the hook line is verbatim', () => {
+    expect(TITLE_HOOK).toBe('Move with the morning. Send the ghosts home.');
+  });
+
+  it('the three captions are verbatim, one per ghost', () => {
+    expect(GHOST_FLEE_CAPTIONS).toEqual({
+      yakshi: "Sunrise? My hair isn't ready!",
+      odiyan: "Fine! I'll come back as a goat.",
+      chathan: 'You win. I hid your slippers.',
+    });
+    expect(Object.keys(GHOST_FLEE_CAPTIONS)).toEqual(['yakshi', 'odiyan', 'chathan']);
+  });
+
+  it('each caption is at most 36 characters and wraps to at most two lines', () => {
+    for (const text of Object.values(GHOST_FLEE_CAPTIONS)) {
+      expect(text.length).toBeLessThanOrEqual(36);
+      expect(wrapLines(text, 20).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('captions and hook pass the denylist, shame and push checks', () => {
+    for (const text of [TITLE_HOOK, ...Object.values(GHOST_FLEE_CAPTIONS)]) {
+      for (const re of [...DENYLIST, ...SHAME, ...PUSH]) expect(text, String(re)).not.toMatch(re);
+    }
+  });
+
+  it('captions are about the ghosts, not the yoga, Kalaripayattu or any move', () => {
+    const topics = [
+      /yoga|kalari|kalaripayattu|asana|vadivu|squat|lunge|stretch|pose|breath|exercise|workout|rep\b|reps\b/i,
+    ];
+    for (const text of Object.values(GHOST_FLEE_CAPTIONS)) {
+      for (const re of topics) expect(text, String(re)).not.toMatch(re);
     }
   });
 });

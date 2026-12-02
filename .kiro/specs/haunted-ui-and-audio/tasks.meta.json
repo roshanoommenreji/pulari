@@ -419,6 +419,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526574
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796158878911
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159057327
       }
     ],
     "4.3 Add the Dock_Panel layout and carved-wood style tokens": [
@@ -426,6 +436,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526704
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159069283
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159362826
       }
     ],
     "4.4 Unit test the carved-wood contrast and the Dock_Panel fit (required)": [
@@ -433,6 +453,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526811
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159377171
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159780521
       }
     ],
     "4.5 Wire the title screen and the Mute_Button layout bounds": [
@@ -440,6 +470,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145526908
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159377591
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159780738
       }
     ],
     "4.7 Wire the dawn screen: sun swell, birds, dawn panel, staggered Captions": [
@@ -447,6 +487,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527002
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796159803872
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796160416350
       }
     ],
     "4.8 Property test: at most one flee per ghost, exactly one dawn per session (required)": [
@@ -454,6 +504,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527096
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796160433334
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796161014588
       }
     ],
     "4.9 Checkpoint - ensure all tests pass": [
@@ -461,6 +521,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527206
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796161313605
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796171720875
       }
     ],
     "4.10 Draw the ghost reactions and the Caption plaques": [
@@ -468,6 +538,16 @@
         "executionId": "ed9bc6fb-2e70-4296-b98c-8217bb7b71d5",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796145527338
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796160434232
+      },
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796161221639
       }
     ],
     "5.1 Implement `shadowLayout.ts` and widen the scene-target signature": [
@@ -550,6 +630,13 @@
         "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796158773676
+      }
+    ],
+    "4. Title, overlay style and dawn": [
+      {
+        "executionId": "c9d242dc-e81e-4044-974d-4703ac60c2ab",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796171721226
       }
     ]
   }

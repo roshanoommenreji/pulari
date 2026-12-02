@@ -8,7 +8,8 @@
 export const MIN_CONTRAST_RATIO = 7;
 
 export const FONT_STACK =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", ' +
+  '"Nirmala UI", "Kartika", "Noto Sans Malayalam", "Malayalam Sangam MN", sans-serif';
 
 export const COLORS = {
   /** Opaque panel behind all text, so contrast never depends on the canvas. */
@@ -32,6 +33,44 @@ export const COLORS = {
   figureGlow: '#ffb347',
 } as const;
 
+/**
+ * Carved-wood panel tokens (haunted-ui-and-audio Requirement 14, criteria 1
+ * and 2). CSS only: gradients, a lamp-gold border and box-shadows, no image,
+ * no font file. The panels stay opaque (decision R6: an opaque panel makes the
+ * 7:1 check a plain colour-pair test, with no need to sample the brightest
+ * scene pixel behind a see-through panel). The text is checked against
+ * `lightest`, the lightest colour any gradient of the panel reaches.
+ */
+export const WOOD = {
+  /** The darkest and the middle stop of the plank gradient. */
+  dark: '#120b07',
+  mid: '#1c110a',
+  /** The lightest colour of every gradient layer of the panel. */
+  lightest: '#2b1a10',
+  /** The lamp-gold edge (a border, never text). */
+  edge: '#e8b04a',
+  edgeInner: '#7a5420',
+} as const;
+
+/** Every colour the carved-wood panel paints, for the contrast test. */
+export const WOOD_STOPS: ReadonlyArray<string> = [WOOD.dark, WOOD.mid, WOOD.lightest];
+
+/**
+ * The panel's background layers: a plank grain of dark, see-through stripes
+ * over a vertical gradient. The stripes only darken, so no pixel is lighter
+ * than `WOOD.lightest`.
+ */
+export const WOOD_BACKGROUND =
+  'repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 2px, rgba(0, 0, 0, 0) 2px 9px), ' +
+  `linear-gradient(180deg, ${WOOD.lightest} 0%, ${WOOD.mid} 45%, ${WOOD.dark} 100%)`;
+
+/** The lamp-gold edge of every panel. */
+export const WOOD_BORDER = `2px solid ${WOOD.edge}`;
+
+/** The carved relief: an inner gold line, an inner dark edge and a soft drop shadow. */
+export const WOOD_SHADOW =
+  `inset 0 0 0 2px ${WOOD.edgeInner}, inset 0 0.4vh 0.8vh rgba(0, 0, 0, 0.55), 0 0.6vh 1.8vh rgba(0, 0, 0, 0.6)`;
+
 export interface TextPair {
   readonly name: string;
   readonly foreground: string;
@@ -42,6 +81,8 @@ export interface TextPair {
 export const TEXT_PAIRS: ReadonlyArray<TextPair> = [
   { name: 'headline and body', foreground: COLORS.text, background: COLORS.panelBg },
   { name: 'countdown', foreground: COLORS.countdownText, background: COLORS.panelBg },
+  { name: 'headline and body on wood', foreground: COLORS.text, background: WOOD.lightest },
+  { name: 'countdown on wood', foreground: COLORS.countdownText, background: WOOD.lightest },
   { name: 'hint', foreground: COLORS.hintText, background: COLORS.hintBg },
   { name: 'button', foreground: COLORS.buttonText, background: COLORS.buttonBg },
   { name: 'emphasised button', foreground: COLORS.emphasisedText, background: COLORS.emphasisedBg },

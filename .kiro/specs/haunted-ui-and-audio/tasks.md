@@ -151,37 +151,37 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
-- [ ] 4. Title, overlay style and dawn
-  - [ ] 4.1 Add the title hook, Malayalam word and Captions to `texts.ts`
+- [x] 4. Title, overlay style and dawn
+  - [x] 4.1 Add the title hook, Malayalam word and Captions to `texts.ts`
     - Add `TITLE_MALAYALAM`, `TITLE_HOOK` = "Move with the morning. Send the ghosts home." and `GHOST_FLEE_CAPTIONS` (verbatim: Yakshi "Sunrise? My hair isn't ready!", Odiyan "Fine! I'll come back as a goat.", Chathan "You win. I hid your slippers."); the two Mute accessible names "Mute sound" and "Unmute sound" are already there from task 2.7, and the text tests below cover them
     - _Requirements: 6.4, 8.3, 13.2, 13.3, 19.4_
   - [ ]* 4.2 Unit test the new texts
     - Extend the existing text-rule test (no shaming, the denylist) to cover the Captions and the hook line; test each Caption is at most 36 characters and wraps to at most two lines of the plaque; test the Malayalam constant is exactly the five named code points
     - _Requirements: 6.4, 13.2, 13.3_
-  - [ ] 4.3 Add the Dock_Panel layout and carved-wood style tokens
+  - [x] 4.3 Add the Dock_Panel layout and carved-wood style tokens
     - Add `DOCK_PANEL_TITLE`/`DOCK_PANEL_BREATH_DAWN` constants and the `'dock'` region/layout to `hudLayout.ts`
     - Add the carved-wood gradient/border/shadow tokens to `theme.ts` and the Dock_Panel CSS to `overlayStyles.ts`, keeping every existing class and token in place
     - Update the text of game-session Requirement 24, criterion 6 to name the Dock_Panel for title, breath and dawn
     - _Requirements: 14.1, 14.3, 14.4, 14.8, 19.1_
-  - [ ] 4.4 Unit test the carved-wood contrast and the Dock_Panel fit (required)
+  - [x] 4.4 Unit test the carved-wood contrast and the Dock_Panel fit (required)
     - Extend `theme.test.ts` for the new gradient's lightest stop against every text colour (7:1)
     - Extend `tests/layout/overflow.test.ts` for the three Dock_Panels at the eight Fit_Sizes (height limits and line widths, title with `REST_WELL`)
     - _Requirements: 14.2, 14.5_
-  - [ ] 4.5 Wire the title screen and the Mute_Button layout bounds
+  - [x] 4.5 Wire the title screen and the Mute_Button layout bounds
     - Draw the title Dock_Panel content (headline, Malayalam word, hook, Begin, REST_WELL variant) and the drifting-ghost title scene
     - Position the Mute_Button in the top right corner (a 1.9 em square at the button label size) and prove it avoids the Compact_Band, Intro_Card_Region, Sun_Path, Ghost_Boxes and the Caption_Plaque boxes
     - _Requirements: 13.1, 13.4, 13.5, 13.6, 14.7_
   - [ ]* 4.6 Unit test the title and Mute_Button layout
     - Test the title Dock_Panel is exempt from the ghost box-intersection check; extend `tests/layout/hud-region.test.ts` so the Mute_Button rect is clear of the Compact_Band, Intro_Card_Region, Sun_Path, Ghost_Boxes and the three Caption_Plaque boxes at the eight Fit_Sizes and at aspects 1.53 and 2.25
     - _Requirements: 13.6, 14.7_
-  - [ ] 4.7 Wire the dawn screen: sun swell, birds, dawn panel, staggered Captions
+  - [x] 4.7 Wire the dawn screen: sun swell, birds, dawn panel, staggered Captions
     - Implement the 3 s glow-swell tween on the `dawn` Cue, the capped bird sprites per `Effects_Level`, the dawn Dock_Panel with the streak line, "Come back tomorrow" and "Continue" (the game-session Requirement 18 texts unchanged), and the 700 ms-staggered Caption queue for any ghost still present
     - _Requirements: 3.7, 15.1, 15.2, 15.3, 15.4_
-  - [ ] 4.8 Property test: at most one flee per ghost, exactly one dawn per session (required)
+  - [x] 4.8 Property test: at most one flee per ghost, exactly one dawn per session (required)
     - **Property 2: At most one flee per ghost, exactly one dawn per session**
     - **Validates: Requirements 6.8**
     - _Requirements: 6.8_
-  - [ ] 4.10 Draw the ghost reactions and the Caption plaques
+  - [x] 4.10 Draw the ghost reactions and the Caption plaques
     - Flinch: on a `rep` Cue the ghost whose presence dropped flinches for 350 ms, on a `heldSecond` Cue every ghost with presence above 0 does, and no ghost starts a flinch more than once per 350 ms (a fixed, capped scale bump)
     - Banish: on a `ghostFlee` Cue the named ghost panics, shrinks and dissolves into light over 1.6 s during the routine as well as at dawn, and its Caption plaque is shown for 3 s
     - Add the pure `captionBox` to `storyMath.ts` (500 by 148 plaque at the ghost's box centre, clamped inside the visible scene, pushed out of x 840 to 1080 and out of the Mute_Button) and draw the plaque with text at 48 logical px and 7:1 contrast; show one Caption at a time, queued in the order Yakshi, Odiyan, Chathan; draw no Caption lane at the top
@@ -193,7 +193,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Test the bird cap table (6, 3, 0, 0), the Caption queue stagger (700 ms), and the dawn Dock_Panel texts
     - Extend `tests/layout/hud-region.test.ts` for the breath and dawn Dock_Panels against the sun disc at sun height 0.84
     - _Requirements: 6.7, 14.6, 15.2, 15.3, 15.4_
-  - [ ] 4.9 Checkpoint - ensure all tests pass
+  - [x] 4.9 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 

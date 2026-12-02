@@ -7,7 +7,8 @@ import { createFigureSvg, updateFigureSvg } from './figureSvg';
 import type { FigureShape, MoveFigureSource } from './figureSvg';
 import { compactFigureHeightPx } from './compactFigure';
 import { CLS, overlayCss } from './overlayStyles';
-import { fillWidth, isToggleAction, structureKey } from './overlayLogic';
+import { displayViewModel, dockKindOf, fillWidth, isToggleAction, structureKey } from './overlayLogic';
+import type { DisplayViewModel } from './overlayLogic';
 
 /**
  * The thin DOM layer. It copies the view model into elements and forwards
@@ -25,8 +26,9 @@ export interface OverlayController {
   destroy(): void;
 }
 
-const REGIONS: ReadonlyArray<Region> = ['card', 'left', 'right', 'intro'];
-const LAYOUT_CLASSES = [CLS.isCard, CLS.isCompact, CLS.isIntro] as const;
+const REGIONS: ReadonlyArray<Region> = ['card', 'left', 'right', 'intro', 'dock'];
+const LAYOUT_CLASSES = [CLS.isCard, CLS.isCompact, CLS.isIntro, CLS.isDock, CLS.dockTitle] as const;
+const LAYOUT_CLASS = { card: CLS.isCard, compact: CLS.isCompact, intro: CLS.isIntro, dock: CLS.isDock } as const;
 
 /** Drawings the overlay may show, passed in as plain data by the composition root. */
 export interface OverlayFigures {
@@ -165,22 +167,28 @@ export function createOverlayController(
     if (action !== undefined) onAction(action as UiAction);
   });
 
-  function paragraphs(texts: ReadonlyArray<string>): HTMLElement[] {
-    return texts.map((text) => {
+  function paragraphs(texts: ReadonlyArray<string>, malayalam = false): HTMLElement[] {
+    return texts.map((text, i) => {
       const p = doc.createElement('p');
       p.className = CLS.line;
       p.textContent = text;
+      // On the title the first line is the Malayalam word (language-tagged for the font choice).
+      if (malayalam && i === 0) {
+        p.classList.add(CLS.malayalam);
+        p.lang = 'ml';
+      }
       return p;
     });
   }
 
-  function rebuild(vm: OverlayViewModel): void {
+  function rebuild(vm: DisplayViewModel): void {
     const focused = doc.activeElement;
     const focusedAction =
       focused instanceof HTMLElement && buttons.contains(focused) ? focused.dataset['action'] : undefined;
 
     root.classList.remove(...LAYOUT_CLASSES);
-    root.classList.add(vm.layout === 'card' ? CLS.isCard : vm.layout === 'compact' ? CLS.isCompact : CLS.isIntro);
+    root.classList.add(LAYOUT_CLASS[vm.layout]);
+    if (dockKindOf(vm.screen) === 'title') root.classList.add(CLS.dockTitle);
 
     headline.textContent = vm.headline;
     headline.hidden = vm.headline === '';
@@ -192,7 +200,7 @@ export function createOverlayController(
       targetRow.replaceChildren(...paragraphs(intro.target), countdown);
       linesExtra.replaceChildren(...paragraphs(intro.gentler));
     } else {
-      linesMain.replaceChildren(...paragraphs(vm.lines));
+      linesMain.replaceChildren(...paragraphs(vm.lines, vm.screen === 'title'));
       targetRow.replaceChildren();
       linesExtra.replaceChildren();
     }
@@ -253,7 +261,7 @@ export function createOverlayController(
   }
 
   /** The move figure's drawing now, from the overlay's own clock. The clock restarts when the move or size changes. */
-  function currentMoveShape(vm: OverlayViewModel): FigureShape | undefined {
+  function currentMoveShape(vm: Pick<OverlayViewModel, 'moveFigure'>): FigureShape | undefined {
     const mf = vm.moveFigure;
     if (mf === undefined || figures.moveFigure === undefined) {
       figureKey = '';
@@ -269,7 +277,7 @@ export function createOverlayController(
   }
 
   /** Puts the move figure into the Intro_Card's slot or above the count in the Right_Panel. Called after a rebuild. */
-  function attachMoveFigure(vm: OverlayViewModel): void {
+  function attachMoveFigure(vm: DisplayViewModel): void {
     figureSlot.replaceChildren();
     const mf = vm.moveFigure;
     const shape = currentMoveShape(vm);
@@ -329,9 +337,10 @@ export function createOverlayController(
       const vm = toViewModel(state, muted);
       muteButton.setAttribute('aria-label', vm.mute.label);
       muteIcon.classList.toggle(CLS.isMuted, vm.mute.muted);
-      const key = structureKey(vm);
+      const view = displayViewModel(vm);
+      const key = structureKey(view);
       if (key !== lastKey) {
-        rebuild(vm);
+        rebuild(view);
         lastKey = key;
       }
       // In-place updates for the parts that change every tick or rep.

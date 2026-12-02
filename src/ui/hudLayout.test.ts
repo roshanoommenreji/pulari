@@ -15,6 +15,7 @@ import {
   cardRect,
   compactBandRect,
   cssClamp,
+  dockRect,
   introRegionRect,
   panelMaxWidth,
   partsOf,
@@ -224,5 +225,32 @@ describe('region plan', () => {
     expect(kinds).toEqual(['headline', 'line', 'row', 'line']);
     const row = plan[0]?.blocks.find((b) => b.kind === 'row');
     expect(row).toEqual({ kind: 'row', texts: ['Hold 10 seconds', 'Starting in 8 s'] });
+  });
+});
+
+describe('Dock_Panel layout (sanity; the required fit test is task 4.4)', () => {
+  it('has one dock region that holds the card parts', () => {
+    expect(regionsOf('dock')).toEqual(['dock']);
+    expect(partsOf('dock', 'dock')).toEqual(partsOf('card', 'card'));
+  });
+
+  it('is bottom-centred, 2vh above the bottom edge, with the stated limits', () => {
+    const title = dockRect('title', 1920, 1080);
+    expect(title.x1 - title.x0).toBeCloseTo(1152, 6);
+    expect(title.y1 - title.y0).toBeCloseTo(669.6, 6);
+    expect(title.y1).toBeCloseTo(1058.4, 6);
+    const breath = dockRect('breath', 1366, 768);
+    expect(breath.x1 - breath.x0).toBeCloseTo(683, 6);
+    expect(breath.y1 - breath.y0).toBeCloseTo(407.04, 6);
+    expect((breath.x0 + breath.x1) / 2).toBeCloseTo(683, 6);
+  });
+
+  it('is written to the stylesheet from the same constants', () => {
+    const css = overlayCss();
+    expect(css).toMatch(/\.is-dock \.pulari-zone\[data-region="dock"\] \{\s*left: 50%;\s*bottom: 2vh;/);
+    expect(css).toContain('max-width: 50vw;');
+    expect(css).toContain('max-height: 53vh;');
+    expect(css).toContain('max-width: 60vw;');
+    expect(css).toContain('max-height: 62vh;');
   });
 });

@@ -67,6 +67,23 @@ export const FIGURE_GAP_VH = 2;
 /** The centred card of every screen that is not a Move step (Requirement 24, criterion 6). */
 export const CARD = Object.freeze({ maxWidthVw: 80, maxHeightVh: 96 });
 
+/**
+ * The Dock_Panel (haunted-ui-and-audio Requirement 14, criteria 4 to 6): the
+ * bottom-centred, text-hugging panel of the title, breath and dawn screens.
+ * It is only as big as its text and at most this wide and tall. Breath and
+ * dawn share one limit; the title is a little larger.
+ */
+export type DockKind = 'title' | 'breath' | 'dawn';
+export const DOCK_PANEL_TITLE = Object.freeze({ maxWidthVw: 60, maxHeightVh: 62 });
+export const DOCK_PANEL_BREATH_DAWN = Object.freeze({ maxWidthVw: 50, maxHeightVh: 53 });
+/** The gap between the Dock_Panel and the bottom edge of the viewport, in vh. */
+export const DOCK_INSET_BOTTOM_VH = 2;
+
+/** The limits of a Dock_Panel kind. */
+export function dockLimits(kind: DockKind): { readonly maxWidthVw: number; readonly maxHeightVh: number } {
+  return kind === 'title' ? DOCK_PANEL_TITLE : DOCK_PANEL_BREATH_DAWN;
+}
+
 /** Padding inside a panel or card, and the gap between its blocks, in vh. */
 export const PADDING_VH = 2;
 export const BLOCK_GAP_VH = 1;
@@ -139,6 +156,30 @@ export function cardRect(viewportW: number, viewportH: number): Rect {
   return { x0: (viewportW - w) / 2, x1: (viewportW + w) / 2, y0: (viewportH - h) / 2, y1: (viewportH + h) / 2 };
 }
 
+/** The largest rectangle of a Dock_Panel, in pixels: bottom-centred, 2vh above the bottom edge. */
+export function dockRect(kind: DockKind, viewportW: number, viewportH: number): Rect {
+  const { maxWidthVw, maxHeightVh } = dockLimits(kind);
+  const w = (maxWidthVw / PERCENT) * viewportW;
+  const h = (maxHeightVh / PERCENT) * viewportH;
+  const bottom = viewportH - (DOCK_INSET_BOTTOM_VH / PERCENT) * viewportH;
+  return { x0: (viewportW - w) / 2, x1: (viewportW + w) / 2, y0: bottom - h, y1: bottom };
+}
+
+/** The gap between the Mute_Button and the top and right edges of the viewport, in vh. */
+export const MUTE_INSET_VH = 2;
+
+/**
+ * The Mute_Button's box in viewport pixels (haunted-ui-and-audio Requirement
+ * 13.6 and 14.7): a square of `BUTTON_MIN_HEIGHT_EM` at the button label size,
+ * `MUTE_INSET_VH` from the top and right edges. The stylesheet takes the same
+ * inset and the same size, so the tests check what the player gets.
+ */
+export function muteRect(viewportW: number, viewportH: number): Rect {
+  const inset = (MUTE_INSET_VH / PERCENT) * viewportH;
+  const side = BUTTON_MIN_HEIGHT_EM * typePx('button', viewportH);
+  return { x0: viewportW - inset - side, x1: viewportW - inset, y0: inset, y1: inset + side };
+}
+
 /** The Compact_Band's inner width in pixels: its width minus its horizontal padding. */
 export function bandInnerWidth(viewportW: number, viewportH: number): number {
   const band = compactBandRect(viewportW, viewportH);
@@ -155,14 +196,27 @@ export function panelMaxWidth(region: 'left' | 'right', viewportW: number, viewp
 /** The parts of the overlay. Which region holds which part depends on the layout. */
 export const PARTS = ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hud', 'countdown', 'hint', 'buttons'] as const;
 export type Part = (typeof PARTS)[number];
-/** `card`: the centred card. `left`, `right`: the two Compact_Step panels. `intro`: the Intro_Card. */
-export type Region = 'card' | 'left' | 'right' | 'intro';
+/**
+ * `card`: the centred card. `left`, `right`: the two Compact_Step panels.
+ * `intro`: the Intro_Card. `dock`: the Dock_Panel of the title, breath and
+ * dawn screens.
+ */
+export type Region = 'card' | 'left' | 'right' | 'intro' | 'dock';
+
+/**
+ * The layouts the stylesheet knows: the view model's three, plus `dock`. The
+ * view model does not produce `dock` yet; the overlay controller picks it for
+ * the title, breath and dawn screens (task 4.5), so `src/session` is unchanged.
+ */
+export type HudLayout = OverlayLayout | 'dock';
 
 /** The regions of a layout, in the order they are drawn. */
-export function regionsOf(layout: OverlayLayout): ReadonlyArray<Region> {
+export function regionsOf(layout: HudLayout): ReadonlyArray<Region> {
   switch (layout) {
     case 'card':
       return ['card'];
+    case 'dock':
+      return ['dock'];
     case 'compact':
       return ['left', 'right'];
     case 'intro':
@@ -177,8 +231,10 @@ export function regionsOf(layout: OverlayLayout): ReadonlyArray<Region> {
  * the name, the instruction, the target row (target line and countdown), the
  * gentler line and the buttons. Other screens: the one card.
  */
-export function partsOf(layout: OverlayLayout, region: Region): ReadonlyArray<Part> {
+export function partsOf(layout: HudLayout, region: Region): ReadonlyArray<Part> {
   switch (layout) {
+    case 'dock':
+      return region === 'dock' ? ['headline', 'linesMain', 'hud', 'countdown', 'hint', 'buttons'] : [];
     case 'card':
       return region === 'card' ? ['headline', 'linesMain', 'hud', 'countdown', 'hint', 'buttons'] : [];
     case 'compact':
@@ -217,8 +273,14 @@ export interface RegionPlan {
   readonly buttons: ReadonlyArray<string>;
 }
 
+/**
+ * What `planRegions` reads: an `OverlayViewModel`, or the display view model
+ * of `overlayLogic.ts` whose layout may be `dock`.
+ */
+export type PlanSource = Omit<OverlayViewModel, 'layout'> & { readonly layout: HudLayout };
+
 /** What each region of a view model holds. Regions with nothing to show are left out. */
-export function planRegions(vm: OverlayViewModel): RegionPlan[] {
+export function planRegions(vm: PlanSource): RegionPlan[] {
   const intro = vm.layout === 'intro' ? splitIntroLines(vm.lines) : undefined;
   const block = (part: Part): TextBlock[] => {
     const nonEmpty = (t: string): boolean => t !== '';
@@ -256,8 +318,10 @@ export function planRegions(vm: OverlayViewModel): RegionPlan[] {
 }
 
 /** The pixel rectangle available to a region at a viewport size. */
-export function regionRect(region: Region, viewportW: number, viewportH: number): Rect {
+export function regionRect(region: Region, viewportW: number, viewportH: number, dock: DockKind = 'title'): Rect {
   switch (region) {
+    case 'dock':
+      return dockRect(dock, viewportW, viewportH);
     case 'card':
       return cardRect(viewportW, viewportH);
     case 'intro':
@@ -269,8 +333,8 @@ export function regionRect(region: Region, viewportW: number, viewportH: number)
 }
 
 /** The widest a region may be, in pixels. */
-export function regionMaxWidth(region: Region, viewportW: number, viewportH: number): number {
-  const rect = regionRect(region, viewportW, viewportH);
+export function regionMaxWidth(region: Region, viewportW: number, viewportH: number, dock: DockKind = 'title'): number {
+  const rect = regionRect(region, viewportW, viewportH, dock);
   return region === 'left' || region === 'right'
     ? panelMaxWidth(region, viewportW, viewportH)
     : rect.x1 - rect.x0;

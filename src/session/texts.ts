@@ -12,6 +12,13 @@ import { routineItemFor, targetsFor } from './routine';
 
 /** Verbatim, requirement 1.10. */
 export const TITLE_HEADLINE = 'Pulari';
+/**
+ * Verbatim, haunted-ui-and-audio requirement 13.2. The Malayalam word for
+ * Pulari, exactly the five code points U+0D2A U+0D41 U+0D32 U+0D30 U+0D3F.
+ */
+export const TITLE_MALAYALAM = '\u0D2A\u0D41\u0D32\u0D30\u0D3F';
+/** Verbatim, haunted-ui-and-audio requirement 13.3. The hook line under the title. */
+export const TITLE_HOOK = 'Move with the morning. Send the ghosts home.';
 /** Verbatim, requirement 1.10. */
 export const BEGIN_LABEL = 'Begin';
 /** Verbatim, requirement 27.8 and 27.11. Shown on the title after Stop. */
@@ -283,6 +290,17 @@ export const BREATH_HEADLINE = 'Breathe';
 export const BREATH_LINE = 'Breathe in slowly as the lamp grows. Breathe out as it softens.';
 
 // ----------------------------------------------------------------- Dawn
+
+/**
+ * Verbatim, haunted-ui-and-audio requirement 6.4. One line per ghost, spoken
+ * by the ghost about itself, shown when it is banished (in the routine or at
+ * dawn, requirement 15.4: the same Captions are reused). At most 36 characters.
+ */
+export const GHOST_FLEE_CAPTIONS: Readonly<Record<'yakshi' | 'odiyan' | 'chathan', string>> = Object.freeze({
+  yakshi: "Sunrise? My hair isn't ready!",
+  odiyan: "Fine! I'll come back as a goat.",
+  chathan: 'You win. I hid your slippers.',
+});
 
 /** Verbatim, requirement 18.1. */
 export const DAWN_HEADLINE = 'Dawn has come to the tharavad';

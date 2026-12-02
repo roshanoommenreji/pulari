@@ -558,3 +558,35 @@ Task 3.4, Implement and draw the calibration figure. Added CALIBRATION_FIGURE an
 ## Entry 139: haunted-ui slice 3 move figures
 
 Task 3.3 drew the animated move figure in the intro card's right 26 percent beside the instruction, and small above the count on playing, hinted and offer steps when it fits (it fits at all eight sizes, so it was kept); the figure data reaches src/ui through a function passed from main.ts. Task 3.5 added tests/unit/calibrationFigureAngles.test.ts: the calibration figure has straight knees and elbows, arms relaxed at the sides, and a real MoveDetector calibration on it completes. Task 3.6, slice 3 checkpoint: npm test passed with 101 files, 1563 passed and 23 skipped; typecheck, lint and build passed; src/detector unchanged. All nine figures meet the detector thresholds, so no move is drawn without one.
+
+## Entry 140: haunted-ui task 4.1 title hook, Malayalam word, captions
+
+Task 4.1, Add the title hook, Malayalam word and Captions to texts.ts. Added TITLE_MALAYALAM (the five code points U+0D2A U+0D41 U+0D32 U+0D30 U+0D3F, tested exactly), TITLE_HOOK and GHOST_FLEE_CAPTIONS, all verbatim from the user, to src/session/texts.ts, and put them through the existing text rules (no shame, no push, no-promise denylist, at most 36 characters on two lines, nothing about the yoga or Kalari moves). The dawn lines reuse the same captions, so no new text was invented. culture.md does not list the ghost names; the spec's spellings are used. npm test passed with 101 files, 1580 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 141: haunted-ui task 4.3 carved-wood style and dock panel
+
+Task 4.3, Add the Dock_Panel layout and carved-wood style tokens. Changed src/ui/theme.ts (a wood palette, gradient, gold border and relief shadow; two new text pairs at least 7:1 on the lightest wood stop), hudLayout.ts and layoutEstimate.ts (a dock region, bottom-centred and hugging its text, for title, breath and dawn), overlayStyles.ts (every panel in wood with a lamp-gold edge) and game-session criterion 24.6. Panels are opaque, so contrast is checked against the lightest wood colour and no scene pixel needs sampling. The dock is not used by any screen until task 4.5. npm test passed with 101 files, 1587 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 142: haunted-ui task 4.4 wood contrast and dock fit tests
+
+Task 4.4, Unit test the carved-wood contrast and the Dock_Panel fit (required). Extended src/ui/theme.test.ts (every wood stop parsed from the real CSS tokens, grain only darkens, text at least 7:1 on every stop) and tests/layout/overflow.test.ts (title, title after a stop, breath and dawn docks fit at all eight sizes; breath and dawn docks never cover the sun at heights 0.84 to 1; the lamp stays right of the breath dock). Tightest: the title after a stop at 1280 by 800 is 6 px under the height limit. npm test passed with 101 files, 1604 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 143: haunted-ui task 4.5 title screen and mute bounds
+
+Task 4.5, Wire the title screen and the Mute_Button layout bounds. Changed src/ui/overlayLogic.ts (title, breath and dawn render in the bottom-centred dock; the title shows Pulari, the Malayalam word with lang ml, and the hook), overlayController.ts, overlayStyles.ts, theme.ts (Malayalam system fonts before the generic fallback, no web font) and hudLayout.ts (muteRect, a box 2vh from the top right), with titleScreen.test.ts and tests/layout/mute-bounds.test.ts: the mute box stays clear of the sun path, ghosts, caption plaques, band, intro card, card and docks at ten window sizes. The dock choice lives in src/ui so src/session is unchanged. npm test passed with 103 files, 1721 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 144: haunted-ui task 4.7 dawn screen
+
+Task 4.7, Wire the dawn screen. Added src/game/dawnMath.ts (the sun glow swells from 1.0 to 1.6 over 3 s; up to 6 birds in the sky band above the dawn dock), captionQueue.ts (ghost captions one at a time, 3 s each), captionBox and visibleRect in storyMath.ts (a plaque where the ghost was, clamped inside the visible scene and out of x 840 to 1080), and tests including tests/layout/dawn-layout.test.ts; pulariScene.ts draws them, using the shared flash limiter (a refused flash becomes a slower fade). Requirements 6.3, 6.6 and 15.4 cannot all hold exactly, so the 700 ms in 15.4 is read as a minimum gap and the captions start 3 s apart. npm test passed with 106 files, 1811 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 145: haunted-ui task 4.8 property: one flee per ghost, one dawn
+
+Task 4.8, Property test: at most one flee per ghost, exactly one dawn per session (required). Added tests/properties/p02-flee-and-dawn-once.test.ts over real session runs: a session reaching dawn gives exactly one dawn cue and at most one flee per ghost; after a Stop at a random step no dawn or flee follows; a second session after Continue counts its own. No bug found. npm test passed with 107 files, 1814 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 146: haunted-ui task 4.10 ghost reactions and captions in the routine
+
+Task 4.10, Draw the ghost reactions and the Caption plaques. Added src/game/ghostReactions.ts with tests (a 350 ms flinch on a rep or held second; a 1.6 s panic, shrink and dissolve into light on a flee; calmer in yoga, breath and dawn; fades only at the still level; every flinch and panic asks the shared flash limiter), and the caption queue now captions a ghost once per session, during the routine as well as at dawn; pulariScene.ts draws them. The first version flinched every ghost on a held second; spec first (design A21), only the active ghost flinches, the one with the highest presence. A missed rep has no cue, so nothing reacts. npm test passed with 108 files, 1836 passed and 23 skipped; typecheck, lint and build passed.
+
+## Entry 147: haunted-ui slice 4 title, overlay style and dawn
+
+Task 4.9, slice 4 checkpoint. npm test passed with 108 files, 1836 passed and 23 skipped; typecheck, lint and build passed (bundle 1,502 kB, 412 kB gzip). A first headless-Chrome smoke run of the production build at 1366 by 768, 1366 by 650 and 1920 by 1080 showed the night scene filling the window with no bars, the three ghosts above the band, the bottom-centred title dock with Pulari, the Malayalam word as real glyphs and the hook, and the mute button top right; no visual bug. The console capture was too garbled to confirm the absence of 404s or CSP errors. Slice 4 is committed as one commit: texts, carved-wood panels and dock, title, mute bounds, dawn, ghost reactions and captions, and the two required tests and property.

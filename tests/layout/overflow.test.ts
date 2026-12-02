@@ -9,11 +9,20 @@ import type { GuidanceKind, MoveId } from '../../src/detector';
 import type { HintKind, MoveRender, MoveRenderSubState, RenderHint, RenderState } from '../../src/session/renderState';
 import { HINT_PRIORITY } from '../../src/session/renderState';
 import { ROUTINE } from '../../src/session/routine';
-import { HINT_CAMERA_STOPPED, HINT_LAST_POSITION, HINT_TEXTS, INTRO_TEXTS } from '../../src/session/texts';
+import {
+  HINT_CAMERA_STOPPED,
+  HINT_LAST_POSITION,
+  HINT_TEXTS,
+  INTRO_TEXTS,
+  REST_WELL,
+  TITLE_HOOK,
+  TITLE_MALAYALAM,
+} from '../../src/session/texts';
 import { toViewModel } from '../../src/session/viewModel';
-import type { OverlayLayout } from '../../src/session/viewModel';
-import { planRegions } from '../../src/ui/hudLayout';
-import type { RegionPlan } from '../../src/ui/hudLayout';
+import type { OverlayLayout, OverlayViewModel } from '../../src/session/viewModel';
+import { LAMP, SUN_RADIUS, SUN_X, coverTransform, logicalToViewport, sunY } from '../../src/game/assets/storyMath';
+import { dockLimits, dockRect, planRegions } from '../../src/ui/hudLayout';
+import type { DockKind, RegionPlan } from '../../src/ui/hudLayout';
 import { estimateRegion, estimateText, wrapLines } from '../../src/ui/layoutEstimate';
 
 /** The eight fit sizes (R24.15). The band is 0.38 of the height (y0 0.60). */
@@ -298,5 +307,105 @@ describe('hints on the get-ready, recalibrating, offer and Intro_Card steps (R24
 
   it('the Intro_Card with a hint fits the Intro_Card_Region at the eight fit sizes', () => {
     expect(overflowsOf(moveCases('intro', 'hinted')).map((o) => o.where)).toEqual([]);
+  });
+});
+
+// Dock_Panels of the title, breath and dawn screens (haunted-ui-and-audio Requirement 14, criteria 4 to 6).
+// The content comes from the real view model (toViewModel), laid out as `dock`. The title adds the Malayalam
+// word (a headline-size block) and the hook line when the view model does not carry them yet (task 4.5).
+interface DockCase {
+  readonly label: string;
+  readonly kind: DockKind;
+  readonly plan: RegionPlan;
+}
+
+function dockPlanOf(state: RenderState, extraTitle: boolean): RegionPlan {
+  const vm = { ...toViewModel(state), layout: 'dock' } as unknown as OverlayViewModel;
+  const plan = planRegions(vm).find((p) => p.region === 'dock');
+  if (plan === undefined) throw new Error(`no dock plan for ${state.screen}`);
+  if (!extraTitle) return plan;
+  const texts = plan.blocks.flatMap((b) => (b.kind === 'row' ? b.texts : [b.text]));
+  const blocks = [...plan.blocks];
+  if (!texts.includes(TITLE_MALAYALAM)) blocks.splice(1, 0, { kind: 'headline', text: TITLE_MALAYALAM });
+  if (!texts.includes(TITLE_HOOK)) blocks.splice(2, 0, { kind: 'line', text: TITLE_HOOK, reserve: false });
+  return { ...plan, blocks };
+}
+
+function dockCases(): DockCase[] {
+  return [
+    { label: 'title', kind: 'title', plan: dockPlanOf(BASE, true) },
+    { label: 'title with REST_WELL', kind: 'title', plan: dockPlanOf({ ...BASE, stoppedNotice: true }, true) },
+    {
+      label: 'breath',
+      kind: 'breath',
+      plan: dockPlanOf({ ...BASE, screen: 'breath', stopVisible: true, breath: { remainingS: 60, progressFraction: 0 } }, false),
+    },
+    { label: 'dawn', kind: 'dawn', plan: dockPlanOf({ ...BASE, screen: 'dawn', streak: { days: 100 } }, false) },
+    { label: 'dawn without streak', kind: 'dawn', plan: dockPlanOf({ ...BASE, screen: 'dawn' }, false) },
+  ];
+}
+
+describe('the Dock_Panel fit at the eight fit sizes (R14.4, R14.5)', () => {
+  it('builds the content from the real view model', () => {
+    const cases = dockCases();
+    const rest = cases.find((c) => c.label === 'title with REST_WELL') as DockCase;
+    expect(stringsOf(rest.plan)).toContain(JSON.stringify(REST_WELL));
+    expect(stringsOf(rest.plan)).toContain(JSON.stringify(TITLE_HOOK));
+    expect(stringsOf(rest.plan)).toContain(JSON.stringify(TITLE_MALAYALAM));
+    expect(cases.every((c) => c.plan.buttons.length > 0)).toBe(true);
+  });
+
+  it('uses the limits of the requirement: 60vw by 62vh for the title, 50vw by 53vh for breath and dawn', () => {
+    expect(dockLimits('title')).toEqual({ maxWidthVw: 60, maxHeightVh: 62 });
+    expect(dockLimits('breath')).toEqual({ maxWidthVw: 50, maxHeightVh: 53 });
+    expect(dockLimits('dawn')).toEqual({ maxWidthVw: 50, maxHeightVh: 53 });
+    const r = dockRect('title', 1920, 1080);
+    expect(r.y1).toBeCloseTo(1080 * 0.98, 6);
+    expect(r.y1 - r.y0).toBeCloseTo(1080 * 0.62, 6);
+    expect(r.x1 - r.x0).toBeCloseTo(1920 * 0.6, 6);
+  });
+
+  it('every dock screen fits its height limit and its line width at all eight sizes, with no text shrunk', () => {
+    const out: string[] = [];
+    for (const { label, kind, plan } of dockCases()) {
+      for (const [w, h] of FIT_SIZES) {
+        const e = estimateRegion('dock', plan, w, h, kind);
+        if (!e.fitsHeight || !e.fitsWidth) {
+          out.push(
+            `${label} | ${w}x${h} | height used ${Math.round(e.heightPx)} of ${Math.round(e.availableHeightPx)}, widest line ${Math.round(e.widestLinePx)} of ${Math.round(e.availableWidthPx)} | strings: ${stringsOf(plan)}`,
+          );
+        }
+      }
+    }
+    expect(out).toEqual([]);
+  });
+
+  it('reports a dock that is too small (control)', () => {
+    const [{ plan }] = dockCases() as [DockCase];
+    expect(estimateRegion('dock', plan, 200, 200, 'title').fitsHeight).toBe(false);
+  });
+});
+
+/** Does the disc touch the rectangle? */
+function discTouches(c: { x: number; y: number; r: number }, r: { x0: number; y0: number; x1: number; y1: number }): boolean {
+  const nx = Math.max(r.x0, Math.min(c.x, r.x1));
+  const ny = Math.max(r.y0, Math.min(c.y, r.y1));
+  return (c.x - nx) ** 2 + (c.y - ny) ** 2 < c.r ** 2;
+}
+
+describe('the breath and dawn Dock_Panels leave the sun and the lamp visible (R14.6, R4.7)', () => {
+  const SUN_HEIGHTS = [0.84, 0.9, 1];
+  it.each(FIT_SIZES.map((s) => [`${s[0]}x${s[1]}`, s] as const))('%s', (_name, [w, h]) => {
+    const t = coverTransform(w, h);
+    for (const kind of ['breath', 'dawn'] as const) {
+      const dock = dockRect(kind, w, h);
+      for (const sunHeight of SUN_HEIGHTS) {
+        const c = { x: SUN_X * t.scale + t.offsetX, y: sunY(sunHeight) * t.scale + t.offsetY, r: SUN_RADIUS * t.scale };
+        expect(discTouches(c, dock), `${kind} dock covers the sun at sun height ${sunHeight}`).toBe(false);
+      }
+    }
+    const lamp = logicalToViewport(LAMP.box, t);
+    const breath = dockRect('breath', w, h);
+    expect(lamp.x0, 'lamp box right of the breath dock').toBeGreaterThan(breath.x1);
   });
 });

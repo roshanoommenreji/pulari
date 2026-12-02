@@ -4,16 +4,20 @@ import {
   CALIBRATION_FIGURE_VH,
   CARD,
   COMPACT_BAND,
+  DOCK_INSET_BOTTOM_VH,
+  DOCK_PANEL_BREATH_DAWN,
+  DOCK_PANEL_TITLE,
   FIGURE_GAP_VH,
   FIGURE_RESERVE,
   FILL_BAR_VH,
   INTRO_CARD_REGION,
   LEFT_PANEL_MAX,
+  MUTE_INSET_VH,
   PADDING_VH,
   RIGHT_PANEL_MAX,
   cssClamp,
 } from './hudLayout';
-import { COLORS, FONT_STACK } from './theme';
+import { COLORS, FONT_STACK, WOOD_BACKGROUND, WOOD_BORDER, WOOD_SHADOW } from './theme';
 
 /** Class names shared by the stylesheet and the DOM layer. */
 export const CLS = {
@@ -39,6 +43,9 @@ export const CLS = {
   isCard: 'is-card',
   isCompact: 'is-compact',
   isIntro: 'is-intro',
+  isDock: 'is-dock',
+  dockTitle: 'is-dock-title',
+  malayalam: 'pulari-malayalam',
   col: 'pulari-col',
   figure: 'pulari-figure',
   hasFigure: 'has-figure',
@@ -104,7 +111,10 @@ export function overlayCss(): string {
   overflow-x: hidden;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  background: ${COLORS.panelBg};
+  background-color: ${COLORS.panelBg};
+  background-image: ${WOOD_BACKGROUND};
+  border: ${WOOD_BORDER};
+  box-shadow: ${WOOD_SHADOW};
   border-radius: 0.4em;
   text-align: left;
 }
@@ -117,6 +127,19 @@ export function overlayCss(): string {
   max-height: ${CARD.maxHeightVh}vh;
   text-align: center;
   align-items: center;
+}
+.${CLS.root}.${CLS.isDock} .${CLS.zone}[data-region="dock"] {
+  left: 50%;
+  bottom: ${DOCK_INSET_BOTTOM_VH}vh;
+  transform: translateX(-50%);
+  max-width: ${DOCK_PANEL_BREATH_DAWN.maxWidthVw}vw;
+  max-height: ${DOCK_PANEL_BREATH_DAWN.maxHeightVh}vh;
+  text-align: center;
+  align-items: center;
+}
+.${CLS.root}.${CLS.isDock}.${CLS.dockTitle} .${CLS.zone}[data-region="dock"] {
+  max-width: ${DOCK_PANEL_TITLE.maxWidthVw}vw;
+  max-height: ${DOCK_PANEL_TITLE.maxHeightVh}vh;
 }
 .${CLS.root}.${CLS.isCompact} .${CLS.zone}[data-region="left"] {
   left: ${units(bandInsetSideVw, 'vw')};
@@ -150,6 +173,7 @@ export function overlayCss(): string {
 .${CLS.lines}:empty { display: none; }
 .${CLS.root}.${CLS.isIntro} .${CLS.lines} { max-width: ${+((1 - FIGURE_RESERVE) * PERCENT).toFixed(4)}%; }
 .${CLS.line} { margin: 0; min-width: 0; font-size: ${body}; overflow-wrap: anywhere; }
+.${CLS.line}.${CLS.malayalam} { color: ${COLORS.countdownText}; }
 .${CLS.row} {
   display: flex;
   flex-wrap: wrap;
@@ -205,6 +229,7 @@ export function overlayCss(): string {
   pointer-events: none;
 }
 .${CLS.root}.${CLS.isCard} .${CLS.buttons} { justify-content: center; }
+.${CLS.root}.${CLS.isDock} .${CLS.buttons} { justify-content: center; }
 .${CLS.buttons}:empty { display: none; }
 .${CLS.button} {
   pointer-events: auto;
@@ -228,8 +253,8 @@ export function overlayCss(): string {
 .${CLS.button}:focus-visible { outline: 0.15em solid ${COLORS.focusRing}; outline-offset: 0.12em; }
 .${CLS.mute} {
   position: fixed;
-  top: 2vh;
-  right: 2vh;
+  top: ${MUTE_INSET_VH}vh;
+  right: ${MUTE_INSET_VH}vh;
   z-index: 11;
   pointer-events: auto;
   box-sizing: border-box;

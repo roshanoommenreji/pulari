@@ -21,20 +21,31 @@ import {
 import type { TimeOfDay } from './assets/sceneMath';
 import {
   GHOST_CENTRES,
+  GHOST_HEIGHTS,
   LAMP,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
+  PLAQUE_H,
+  PLAQUE_W,
   SUN_RADIUS,
   blendSky,
+  captionBox,
   ghostAlpha,
   lampScale,
   skyColor,
+  visibleRect,
 } from './assets/storyMath';
-import type { GhostName } from './assets/storyMath';
+import type { Box, GhostName } from './assets/storyMath';
+import { GHOST_FLEE_CAPTIONS } from '../session/texts';
+import { CaptionQueue, captionAlpha } from './captionQueue';
+import { cues } from './cues';
+import { BIRD_SPAN, birdDraws, glowSwellMs, glowSwellScale } from './dawnMath';
 import type { EffectsGovernor } from './effectsGovernor';
 import type { EffectsLevel } from './effectsLevel';
+import { createFlashLimiter } from './flashLimiter';
 import { fireflyDraws, mistDraws } from './fireflies';
 import { ghostOffset, smokePuff } from './ghostMotion';
+import { GhostReactions } from './ghostReactions';
 import { GLOW_CENTRE_Y, lampGlow } from './lampMath';
 import { STARS, starAlpha } from './stars';
 
@@ -99,6 +110,17 @@ export class PulariScene extends Phaser.Scene {
   private fireflyGfx: Phaser.GameObjects.Graphics | undefined;
   private mistGfx: Phaser.GameObjects.Graphics | undefined;
   private lastSky = '';
+  private readonly flashLimiter = createFlashLimiter();
+  private readonly captions = new CaptionQueue();
+  /** Scene time when the dawn began, or undefined outside the dawn screen. */
+  private dawnStartMs: number | undefined;
+  private dawnSwellMs = glowSwellMs(true, 'full');
+  private dawnGfx: Phaser.GameObjects.Graphics | undefined;
+  private captionGfx: Phaser.GameObjects.Graphics | undefined;
+  private lightGfx: Phaser.GameObjects.Graphics | undefined;
+  private readonly reactions = new GhostReactions();
+  private readonly ghostBaseScale = new Map<GhostName, number>();
+  private captionText: Phaser.GameObjects.Text | undefined;
   private latest: RenderState | undefined;
   private created = false;
   private readonly onUpdate: (() => void) | undefined;
@@ -189,6 +211,20 @@ export class PulariScene extends Phaser.Scene {
     this.smokeGfx = this.add.graphics().setDepth(SCENE_DEPTH.ghosts + 0.1);
     this.mistGfx = this.add.graphics().setDepth(SCENE_DEPTH.mist);
     this.fireflyGfx = this.add.graphics().setDepth(SCENE_DEPTH.mist + 0.1);
+    this.dawnGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects);
+    this.captionGfx = this.add.graphics().setDepth(SCENE_DEPTH.effects + 0.05);
+    this.lightGfx = this.add.graphics().setDepth(SCENE_DEPTH.ghosts + 0.2);
+    this.captionText = this.add
+      .text(0, 0, '', {
+        fontFamily: SYSTEM_FONT,
+        fontSize: '48px',
+        color: '#fff4d6',
+        align: 'center',
+        wordWrap: { width: PLAQUE_W - 32 },
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(SCENE_DEPTH.effects + 0.1)
+      .setVisible(false);
 
     for (const name of GHOST_NAMES) {
       const key = GHOST_KEY[name];
@@ -202,6 +238,7 @@ export class PulariScene extends Phaser.Scene {
         .setDepth(SCENE_DEPTH.ghosts)
         .setAlpha(0);
       this.ghostImages.set(name, img);
+      this.ghostBaseScale.set(name, ghostScale(name, tex.height));
     }
 
     this.created = true;
@@ -221,27 +258,20 @@ export class PulariScene extends Phaser.Scene {
       this.drawNightLife();
       this.moveGhosts();
       this.drawLampGlow();
+      this.drawDawn();
+      this.drawCaption();
     }
     this.onUpdate?.();
   }
 
   /** Copy the latest RenderState into the shapes. Safe to call before `create`. */
   applyRenderState(state: RenderState): void {
+    const prev = this.latest;
     this.latest = state;
+    if (prev !== undefined && prev !== state) this.onTransition(prev, state);
     if (!this.created) return;
 
-    for (const ghost of state.story.ghosts) {
-      const alpha = ghostAlpha(ghost.presence);
-      const img = this.ghostImages.get(ghost.id);
-      if (img) {
-        img.setAlpha(alpha).setVisible(alpha > 0);
-        continue;
-      }
-      const p = this.placed.get(GHOST_ASSET_ID[ghost.id]);
-      if (!p) continue;
-      const pos = GHOST_CENTRES[ghost.id];
-      p.shape.setPosition(pos.x, pos.y).setAlpha(alpha).setVisible(alpha > 0);
-    }
+    this.moveGhosts();
 
     const show = state.breath !== undefined;
     this.lampImage?.setVisible(show);
@@ -256,6 +286,99 @@ export class PulariScene extends Phaser.Scene {
       }
     }
     this.drawLampGlow();
+  }
+
+  /**
+   * The dawn begins and ends here. At the `dawn` Cue the sun's glow starts its swell (the
+   * flash limiter decides whether it is the 3 s swell or the gentler 6 s one) and the
+   * Captions of the ghosts that had not yet fled are queued. Leaving the dawn screen
+   * puts everything back.
+   */
+  private onTransition(prev: RenderState, next: RenderState): void {
+    const list = cues(prev, next);
+    if (list.some((c) => c.kind === 'sessionReset')) {
+      this.endDawn();
+      this.reactions.clear();
+      return;
+    }
+    if (prev.screen === 'dawn' && next.screen !== 'dawn') this.endDawn();
+    if (next.screen === 'dawn' && prev.screen !== 'dawn' && list.some((c) => c.kind === 'dawn')) {
+      this.dawnStartMs = this.elapsedMs;
+      this.dawnSwellMs = glowSwellMs(this.flashLimiter.request(this.elapsedMs), this.effectsLevel);
+    }
+    // Reactions and flee Captions run in the routine as well as at dawn (Requirements 6.1 to 6.3).
+    const presence = { yakshi: 0, odiyan: 0, chathan: 0 };
+    const startAlpha = { yakshi: 0, odiyan: 0, chathan: 0 };
+    for (const g of next.story.ghosts) presence[g.id] = g.presence;
+    for (const g of prev.story.ghosts) startAlpha[g.id] = ghostAlpha(g.presence);
+    this.reactions.apply(list, {
+      nowMs: this.elapsedMs,
+      level: this.effectsLevel,
+      phase: next.story.phase,
+      presence,
+      startAlpha,
+      request: (t) => this.flashLimiter.request(t),
+    });
+    const fled: GhostName[] = [];
+    for (const c of list) if (c.kind === 'ghostFlee') fled.push(c.ghost);
+    this.captions.enqueue(fled, this.elapsedMs);
+  }
+
+  private endDawn(): void {
+    this.dawnStartMs = undefined;
+    this.captions.clear();
+    this.dawnGfx?.clear();
+    this.captionGfx?.clear();
+    this.captionText?.setVisible(false);
+  }
+
+  /** Birds, from the pure dawn math. Draws nothing outside the dawn screen. */
+  private drawDawn(): void {
+    const g = this.dawnGfx;
+    if (!g) return;
+    g.clear();
+    if (this.dawnStartMs === undefined || this.latest?.screen !== 'dawn') return;
+    const view = this.visibleArea();
+    for (const b of birdDraws(this.elapsedMs - this.dawnStartMs, this.effectsLevel, view)) {
+      g.lineStyle(4, 0x2a1d2e, b.alpha);
+      const wing = -BIRD_SPAN * 0.45 * (2 * b.flap - 1);
+      g.beginPath();
+      g.moveTo(b.x - b.span, b.y + wing);
+      g.lineTo(b.x, b.y);
+      g.lineTo(b.x + b.span, b.y + wing);
+      g.strokePath();
+    }
+  }
+
+  /** The Caption plaque of the ghost being banished, one at a time, in the routine and at dawn. */
+  private drawCaption(): void {
+    const g = this.captionGfx;
+    const text = this.captionText;
+    if (!g || !text) return;
+    g.clear();
+    const active = this.captions.tick(this.elapsedMs, (t) => this.flashLimiter.request(t));
+    if (!active) {
+      text.setVisible(false);
+      return;
+    }
+    const alpha = captionAlpha(active.elapsedMs, active.fadeInMs);
+    const box = captionBox(active.ghost, this.visibleArea());
+    g.fillStyle(0x1a1224, 0.92 * alpha);
+    g.fillRoundedRect(box.x0, box.y0, PLAQUE_W, PLAQUE_H, 16);
+    g.lineStyle(4, 0xc9954a, alpha);
+    g.strokeRoundedRect(box.x0, box.y0, PLAQUE_W, PLAQUE_H, 16);
+    text
+      .setText(GHOST_FLEE_CAPTIONS[active.ghost])
+      .setPosition((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
+      .setAlpha(alpha)
+      .setVisible(true);
+  }
+
+  /** The part of the logical scene the window shows. */
+  private visibleArea(): Box {
+    return typeof window === 'undefined'
+      ? { x0: 0, y0: 0, x1: LOGICAL_WIDTH, y1: LOGICAL_HEIGHT }
+      : visibleRect(window.innerWidth, window.innerHeight);
   }
 
   /** The glow texture, drawn once: soft discs of gold, widest radius 140. */
@@ -328,16 +451,38 @@ export class PulariScene extends Phaser.Scene {
   /** Move each ghost by its pure offset and draw Odiyan's smoke. Zero motion at the `still` level. */
   private moveGhosts(): void {
     const level = this.effectsLevel;
+    const light = this.lightGfx;
+    light?.clear();
     for (const name of GHOST_NAMES) {
       const o = ghostOffset(name, this.elapsedMs, level);
+      const pose = this.reactions.pose(name, this.elapsedMs);
+      const presence = this.latest?.story.ghosts.find((x) => x.id === name)?.presence ?? 0;
+      const alpha = pose.alpha ?? ghostAlpha(presence) * pose.alphaMul;
       const img = this.ghostImages.get(name);
+      const c = GHOST_CENTRES[name];
       if (img) {
         const a = ghostAnchor(name);
-        img.setPosition(a.x + o.dx, a.y + o.dy);
+        img
+          .setPosition(a.x + o.dx + pose.dx, a.y + o.dy + pose.dy)
+          .setScale((this.ghostBaseScale.get(name) ?? 1) * pose.scale)
+          .setAlpha(alpha)
+          .setVisible(alpha > 0);
       } else {
         const p = this.placed.get(GHOST_ASSET_ID[name]);
-        const c = GHOST_CENTRES[name];
-        p?.shape.setPosition(c.x + o.dx, c.y + o.dy);
+        p?.shape
+          .setPosition(c.x + o.dx + pose.dx, c.y + o.dy + pose.dy)
+          .setScale(pose.scale)
+          .setAlpha(alpha)
+          .setVisible(alpha > 0);
+      }
+      if (light && pose.glow > 0) {
+        // The soft light the ghost dissolves into, at the ghost's own place.
+        const a = ghostAnchor(name);
+        const cy = img ? a.y - GHOST_HEIGHTS[name] / 2 : c.y;
+        light.fillStyle(0xfff1b8, pose.glow * 0.5);
+        light.fillCircle(a.x + o.dx + pose.dx, cy + o.dy + pose.dy, 90);
+        light.fillStyle(0xfff1b8, pose.glow);
+        light.fillCircle(a.x + o.dx + pose.dx, cy + o.dy + pose.dy, 45);
       }
     }
     const g = this.smokeGfx;
@@ -410,7 +555,9 @@ export class PulariScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(skyColor(h));
     const sun = sunPlacement(h);
     this.sunDisc?.setPosition(sun.x, sun.y);
-    this.sunGlow?.setPosition(sun.x, sun.y).setAlpha(sun.glowAlpha);
+    const swell =
+      this.dawnStartMs === undefined ? 1 : glowSwellScale(this.elapsedMs - this.dawnStartMs, this.dawnSwellMs);
+    this.sunGlow?.setPosition(sun.x, sun.y).setAlpha(sun.glowAlpha).setScale(swell);
 
     const css = cssColor(
       blendSky(

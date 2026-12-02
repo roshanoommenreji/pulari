@@ -8,8 +8,7 @@ import {
   regionRect,
   typePx,
 } from './hudLayout';
-import type { Region, RegionPlan, TextBlock, TypeRole } from './hudLayout';
-import type { OverlayLayout } from '../session/viewModel';
+import type { DockKind, HudLayout, Region, RegionPlan, TextBlock, TypeRole } from './hudLayout';
 
 /**
  * A pure estimate of how tall and how wide the overlay text is (design:
@@ -129,11 +128,12 @@ export function estimateButtons(labels: ReadonlyArray<string>, fontPx: number, w
   return { heightPx: height + (rows - 1) * gapPx, widestLinePx: widest };
 }
 
-function estimateBlock(block: TextBlock, layout: OverlayLayout, viewportH: number, widthPx: number): Estimate {
+function estimateBlock(block: TextBlock, layout: HudLayout, viewportH: number, widthPx: number): Estimate {
   const gap = (BLOCK_GAP_VH / PERCENT) * viewportH;
   switch (block.kind) {
     case 'headline': {
-      const { fontPx, bold } = roleStyle(layout === 'card' ? 'headline' : 'moveHeadline', viewportH);
+      const big = layout === 'card' || layout === 'dock';
+      const { fontPx, bold } = roleStyle(big ? 'headline' : 'moveHeadline', viewportH);
       return estimateText(block.text, fontPx, widthPx, bold);
     }
     case 'line': {
@@ -190,15 +190,16 @@ export interface RegionEstimate {
 
 /** Estimates one region of a plan at a viewport size. */
 export function estimateRegion(
-  layout: OverlayLayout,
+  layout: HudLayout,
   plan: RegionPlan,
   viewportW: number,
   viewportH: number,
+  dock: DockKind = 'title',
 ): RegionEstimate {
-  const rect = regionRect(plan.region, viewportW, viewportH);
+  const rect = regionRect(plan.region, viewportW, viewportH, dock);
   const pad = (PADDING_VH / PERCENT) * viewportH;
   const gap = (BLOCK_GAP_VH / PERCENT) * viewportH;
-  const availableWidthPx = regionMaxWidth(plan.region, viewportW, viewportH);
+  const availableWidthPx = regionMaxWidth(plan.region, viewportW, viewportH, dock);
   const availableHeightPx = rect.y1 - rect.y0;
   const innerWidth = availableWidthPx - 2 * pad;
   const parts: Estimate[] = plan.blocks.map((b) => estimateBlock(b, layout, viewportH, innerWidth));

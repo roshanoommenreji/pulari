@@ -199,6 +199,52 @@ export function logicalToViewport(box: Box, t: LogicalTransform): Box {
   };
 }
 
+/** The part of the logical scene that shows in the window, clipped to the scene (the inverse of `logicalToViewport`). */
+export function visibleRect(viewportW: number, viewportH: number): Box {
+  const t = coverTransform(viewportW, viewportH);
+  const clip = (n: number, max: number): number => Math.min(Math.max(n, 0), max);
+  return {
+    x0: clip(-t.offsetX / t.scale, LOGICAL_WIDTH),
+    y0: clip(-t.offsetY / t.scale, LOGICAL_HEIGHT),
+    x1: clip((viewportW - t.offsetX) / t.scale, LOGICAL_WIDTH),
+    y1: clip((viewportH - t.offsetY) / t.scale, LOGICAL_HEIGHT),
+  };
+}
+
+/** The Caption_Plaque size in logical px (design: Where the Caption is drawn). */
+export const PLAQUE_W = 500;
+export const PLAQUE_H = 148;
+/** Gap kept between a plaque and the edge of the visible scene. */
+export const PLAQUE_INSET = 16;
+/** The Sun_Path column no plaque may enter: left of x0 or right of x1. */
+export const PLAQUE_SUN_COLUMN = Object.freeze({ x0: 840, x1: 1080 });
+
+/**
+ * Where a ghost's Caption_Plaque goes: 500 by 148 centred on the ghost's box (where
+ * the ghost was), clamped inside `visible` inset by 16 px, pushed out of x 840 to
+ * 1080 to the ghost's own side, and (when given) pushed down out of `mute`, the
+ * Mute_Button in logical px. Pure.
+ */
+export function captionBox(ghost: GhostName, visible: Box, mute?: Box): Box {
+  const g = GHOST_BOXES[ghost];
+  const cx = (g.x0 + g.x1) / 2;
+  const cy = (g.y0 + g.y1) / 2;
+  const minX = visible.x0 + PLAQUE_INSET;
+  const maxX = visible.x1 - PLAQUE_INSET - PLAQUE_W;
+  const minY = visible.y0 + PLAQUE_INSET;
+  const maxY = visible.y1 - PLAQUE_INSET - PLAQUE_H;
+  const clampX = (x: number): number => Math.max(Math.min(x, maxX), minX);
+  let x0 = clampX(cx - PLAQUE_W / 2);
+  let y0 = Math.max(Math.min(cy - PLAQUE_H / 2, maxY), minY);
+  if (x0 < PLAQUE_SUN_COLUMN.x1 && x0 + PLAQUE_W > PLAQUE_SUN_COLUMN.x0) {
+    x0 = clampX(cx < LOGICAL_WIDTH / 2 ? PLAQUE_SUN_COLUMN.x0 - PLAQUE_W : PLAQUE_SUN_COLUMN.x1);
+  }
+  if (mute && x0 < mute.x1 && mute.x0 < x0 + PLAQUE_W && y0 < mute.y1 && mute.y0 < y0 + PLAQUE_H) {
+    y0 = Math.min(mute.y1 + PLAQUE_INSET, maxY);
+  }
+  return { x0, y0, x1: x0 + PLAQUE_W, y1: y0 + PLAQUE_H };
+}
+
 /** Highest alpha a ghost is drawn with, at presence 1. */
 export const GHOST_MAX_ALPHA = 0.8;
 
