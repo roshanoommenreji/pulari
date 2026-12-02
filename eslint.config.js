@@ -31,6 +31,49 @@ const sessionRestrictedGlobals = RESTRICTED_GLOBAL_NAMES.map((name) => ({
   message: `src/session/ is pure. "${name}" (network, storage or DOM) is not allowed here. Inject it instead.`,
 }));
 
+// Kept in step with PURE_RENDER_MODULES in tests/lint/boundaries.test.ts.
+const PURE_RENDER_MODULES = [
+  "src/game/assets/storyMath.ts",
+  "src/game/assets/sceneMath.ts",
+  "src/game/assets/artUrl.ts",
+  "src/game/effectsLevel.ts",
+  "src/game/effectsGovernor.ts",
+  "src/game/flashBudget.ts",
+  "src/game/flashLimiter.ts",
+  "src/game/cueFlashes.ts",
+  "src/game/ghostMotion.ts",
+  "src/game/stars.ts",
+  "src/game/fireflies.ts",
+  "src/game/lampMath.ts",
+  "src/game/dawnMath.ts",
+  "src/game/captionQueue.ts",
+  "src/game/ghostReactions.ts",
+  "src/game/cues.ts",
+  "src/game/hash.ts",
+  "src/game/audio/mix.ts",
+  "src/game/audio/voices.ts",
+  "src/game/audio/synth.ts",
+  "src/game/figures.ts",
+  "src/game/shadowLayout.ts",
+  "src/game/shadowDraw.ts",
+  "src/ui/hudLayout.ts",
+  "src/ui/layoutEstimate.ts",
+  "src/ui/overlayLogic.ts",
+  "src/ui/compactFigure.ts",
+  "src/ui/theme.ts",
+];
+
+const pureRenderGlobals = [
+  ...RESTRICTED_GLOBAL_NAMES,
+  "AudioContext",
+  "webkitAudioContext",
+  "OfflineAudioContext",
+  "requestAnimationFrame",
+].map((name) => ({
+  name,
+  message: `This module is pure. "${name}" (network, storage, DOM or Web Audio) is not allowed here. Inject it instead.`,
+}));
+
 export default defineConfig([
   globalIgnores([
     "node_modules/",
@@ -216,6 +259,66 @@ export default defineConfig([
           ],
         },
       ],
+    },
+  },
+  {
+    // Pure scene, audio and layout modules of haunted-ui-and-audio (design.md "pure"
+    // lists). Not pure on purpose, so not listed: pulariScene, pulariGame, boot, the
+    // *Host files, audioEngine, gestureHost, sessionController, streakStore, figureSvg,
+    // overlayController, overlayStyles. Repeats the src/game dev rule (a later block
+    // replaces an earlier no-restricted-imports setting).
+    files: PURE_RENDER_MODULES.filter((p) => p.startsWith("src/game/")),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "phaser", message: "Pure module: no Phaser." },
+          ],
+          patterns: [
+            {
+              group: ["phaser/*", "@mediapipe/*"],
+              message: "Pure module: no Phaser or MediaPipe.",
+            },
+            {
+              group: ["**/dev", "**/dev/**", "**/pose", "**/pose/**"],
+              message: "Pure module: no src/dev or src/pose.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": ["error", ...pureRenderGlobals],
+    },
+  },
+  {
+    // The same for the pure src/ui modules, which keep the src/ui import rule.
+    files: PURE_RENDER_MODULES.filter((p) => p.startsWith("src/ui/")),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "phaser", message: "src/ui/ must not import Phaser." }],
+          patterns: [
+            {
+              group: [
+                "phaser/*",
+                "@mediapipe/*",
+                "**/game",
+                "**/game/**",
+                "**/pose",
+                "**/pose/**",
+                "**/detector",
+                "**/detector/**",
+                "**/dev",
+                "**/dev/**",
+              ],
+              message:
+                "src/ui/ may import only from src/session. No Phaser, MediaPipe, src/game, src/pose, src/detector or src/dev.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": ["error", ...pureRenderGlobals],
     },
   },
   {

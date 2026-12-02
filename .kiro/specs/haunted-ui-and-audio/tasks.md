@@ -216,7 +216,7 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
 
 - [ ] 6. Hook, README, readability pass
-  - [ ] 6.1 Add the Kiro hook and the README disclosure
+  - [x] 6.1 Add the Kiro hook and the README disclosure
     - Add `.kiro/hooks/review-texts.json` with the file tools (UTF-8, no BOM), in the shape of the existing `.kiro/hooks/log-spec-task.json`: trigger `PostFileSave`, matcher `(^|[\\/])src[\\/]session[\\/]texts\.ts$`, an agent action that reviews `src/session/texts.ts` against `culture.md` and `safety.md`
     - After adding it, save `src/session/texts.ts` once and confirm that the hook fires. If `PostFileSave` is not a trigger this Kiro version accepts, use the one it does (check the hook tooling and the existing `.kiro/hooks/*.json` files, for example `fileEdited`), record the name that worked, and update the trigger in Requirement 18.2 before the commit
     - Add the "Art and sound sources" section to `README.md` with the exact wording of Requirement 18.1
@@ -225,11 +225,11 @@ If one Figure cannot meet the detector's thresholds after a fair try, that move 
     - Test the hook JSON parses, has no BOM, and its `matcher` matches `src/session/texts.ts` and no other tracked file
     - Extend the hygiene test to confirm the README sentence exists
     - _Requirements: 18.1, 18.2_
-  - [ ] 6.5 Extend the boundary and hygiene tests to the new files and run the final checks
+  - [x] 6.5 Extend the boundary and hygiene tests to the new files and run the final checks
     - Add every new pure module's path to the ESLint boundary test's forbidden-import list; confirm the hygiene test scans `public/art/` paths correctly (binary, skipped) and every new `.ts`/`.md`/`.json` file (text, scanned)
-    - Final checks that cover criteria without a test of their own: 19.3 (`git diff --stat` of `src/detector` is empty and of `src/session` shows only `texts.ts`, with `tests/lint/boundaries.test.ts` passing); 21.1 (`git diff` of `package.json` and `package-lock.json` is empty, with `tests/hygiene/deps.test.ts` passing); 21.2 (`tests/build/no-dev-code.test.ts` and `tests/hygiene/csp.test.ts` pass)
+    - Final checks that cover criteria without a test of their own: 19.3 (`git diff --stat` of `src/detector` is empty and of `src/session` is limited to `texts.ts` and the view-model presentation fields in `viewModel.ts` named in the design (`mute`, `figure`, `moveFigure`) and their tests, with no change to the session machine, `toRenderState`, `RenderState`, timers, targets or thresholds, with `tests/lint/boundaries.test.ts` passing); 21.1 (`git diff` of `package.json` and `package-lock.json` is empty, with `tests/hygiene/deps.test.ts` passing); 21.2 (`tests/build/no-dev-code.test.ts` and `tests/hygiene/csp.test.ts` pass)
     - _Requirements: 19.3, 21.1, 21.2, 21.3, 21.4, 21.5_
-  - [ ] 6.6 Checkpoint - ensure all tests pass
+  - [x] 6.6 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Final check of 21.6 for this slice: the four commands pass, one commit with the test counts, push, `gh run watch` green.
   - [ ] 6.7 Readability pass and screenshots

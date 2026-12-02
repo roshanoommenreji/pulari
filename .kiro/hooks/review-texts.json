@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Review in-game texts",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[\\\\/])src[\\\\/]session[\\\\/]texts\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "src/session/texts.ts was just saved. Read it and review every in-game string against .kiro/steering/culture.md and .kiro/steering/safety.md. Check: move names are correct (Gaja vadivu, Ashva vadivu, Pranamasana, Hasta Uttanasana, Virabhadrasana II, Vrikshasana); no shame for missed reps; a gentler option is offered; Vrikshasana places the foot on the calf or inner thigh, never the knee; balance poses offer a chair or wall for support; no jumping and no floor poses; and the line 'Not medical advice. Stop if anything hurts.' is present. Report each problem with the string and the rule it breaks, or say that no problems were found. Do not edit any file."
+      }
+    }
+  ]
+}

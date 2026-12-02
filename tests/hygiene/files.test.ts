@@ -80,6 +80,18 @@ describe('repository hygiene', () => {
     expect(files.some((f) => f.path.endsWith('.task'))).toBe(false);
   });
 
+  it('skips the art images as binary and scans the new text files (haunted-ui-and-audio 21.3 to 21.5)', () => {
+    expect(files.some((f) => f.path.startsWith('public/art/'))).toBe(false);
+    expect(files.some((f) => f.path.endsWith('.webp'))).toBe(false);
+    for (const path of ['.kiro/hooks/review-texts.json', 'src/game/cues.ts', 'src/game/figures.ts', 'src/ui/hudLayout.ts', 'README.md']) {
+      expect(files.some((f) => f.path === path), path).toBe(true);
+    }
+    // Every tracked .ts, .md and .json file outside the skipped folders is in the scanned set.
+    const scanned = new Set(files.map((f) => f.path));
+    const missing = trackedFiles().filter((p) => /\.(ts|md|json)$/.test(p) && !scanned.has(p));
+    expect(missing).toEqual([]);
+  });
+
   it('has no byte order mark in any tracked text file', () => {
     const withBom = files
       .filter(({ bytes }) => bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)

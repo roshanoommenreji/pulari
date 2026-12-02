@@ -610,3 +610,23 @@ npm test: 110 files, 1858 passed, 23 skipped, plus one more shadowDraw test (12 
 Task 5.5 re-ran the four checks for the player shadow slice with no code changes: npm test 110 files, 1859 passed, 23 skipped; typecheck, lint and build pass (only the usual chunk-size warning).
 The shadow fits at all eight Fit_Sizes; the free gap between the bottom panels is 58% to 68% of the width, well above the 15% cutoff.
 git status holds no ignored paths and the new files have no BOM. Nothing from the cut order was cut.
+
+## Entry 151: Spec 3 task 6.1, texts review hook and README art disclosure
+
+Task 6.1 added .kiro/hooks/review-texts.json (trigger PostFileSave, matcher on src/session/texts.ts, an agent prompt that reviews the texts against culture.md and safety.md without editing) and an Art and sound sources section in README.md with the user's wording.
+src/session/texts.ts was re-saved with identical bytes; the hook fired with hook_event_name PostFileSave, so this Kiro version accepts that trigger and no fallback was needed.
+The hook's review found no problems in texts.ts. The README says 'by me' where Requirement 18.1 says 'by the author'; the spec wording is aligned in task 6.5.
+npm test: 110 files, 1859 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 152: Spec 3 task 6.5, boundary and hygiene tests for the new files
+
+Task 6.5 added the 28 pure spec 3 modules to eslint.config.js as PURE_RENDER_MODULES (no Phaser, MediaPipe, DOM, storage, network, AudioContext or animation-frame globals) and extended tests/lint/boundaries.test.ts and tests/hygiene/files.test.ts; figureSvg.ts and audioEngine.ts stay unmarked because they use the DOM and Web Audio.
+Requirement 18.1 now quotes the README sentence exactly.
+Final checks against 0c5c145: src/detector unchanged; package.json and the lock file unchanged; the no-dev-code and CSP tests pass. src/session shows viewModel.ts and three test files besides texts.ts, from the designed mute and figure view-model fields in slices 2 to 4, so the wording of Requirement 19.3 needs aligning.
+npm test: 110 files, 1932 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 153: Spec 3 task 6.6, slice 6 checkpoint and the 19.3 wording
+
+Task 6.6 checked git diff 0c5c145 for src/session: only texts.ts (new strings) and viewModel.ts (the mute, figure and moveFigure presentation fields and the muted argument) plus tests changed; the session machine, toRenderState, RenderState, timers, targets and thresholds did not.
+The final-check wording for Requirement 19.3 in requirements.md, tasks.md 6.5 and design.md was aligned to the design that added those view-model fields; the intent of the requirement is unchanged.
+npm test: 110 files, 1932 passed, 23 skipped. Typecheck, lint and build pass. No ignored paths, BOMs or private details in the changed files.
