@@ -1,0 +1,216 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the Story_Lines, the pure Story_Schedule and the opening helpers": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324427927
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324473193
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324823025
+      }
+    ],
+    "1.2 Add phase narration and the speech engine changes": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428102
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324859050
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796325174204
+      }
+    ],
+    "1.3 Add the opening drone and drum voice": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428185
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324859748
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796325174431
+      }
+    ],
+    "1.4 Build the opening controller and wire it into `main.ts`": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428290
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796325198946
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796329304011
+      }
+    ],
+    "1.5 Checkpoint - ensure all tests pass": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428362
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796329365697
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796329579108
+      }
+    ],
+    "2.1 Edit the game-session and haunted-ui-and-audio specs (before any slice 5 code)": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428487
+      }
+    ],
+    "2.2 Add the Move_Tracker, ghost fates and the presence floor": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428580
+      }
+    ],
+    "2.3 Add the pure Lean_In and record the measured limits": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428718
+      }
+    ],
+    "2.4 Wire the Lean_In into the scene, the sound and the narration": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428843
+      }
+    ],
+    "2.5 Add the Dawn_Result and the dawn speech": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324428970
+      }
+    ],
+    "2.6 Draw the escape, the Escape_Caption and the Ghost_Portraits": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429103
+      }
+    ],
+    "2.7 Checkpoint - ensure all tests pass": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429208
+      }
+    ],
+    "3.1 Add the pure Character_Figure geometry": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429286
+      }
+    ],
+    "3.2 Draw the solid figure on the Intro_Card and the calibration card": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429355
+      }
+    ],
+    "3.3 Draw the mundu (cuttable)": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429446
+      }
+    ],
+    "3.4 Checkpoint - ensure all tests pass": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429529
+      }
+    ],
+    "4.1 Final deploy check": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429652
+      }
+    ],
+    "4.2 Live check": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429748
+      }
+    ],
+    "4.3 Extend the dev shots page with the new states": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429829
+      }
+    ],
+    "4.4 Take the screenshots": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324429926
+      }
+    ],
+    "4.5 Add the kiro-log entry": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324430032
+      }
+    ],
+    "4.6 Checkpoint - ensure all tests pass": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796324430174
+      }
+    ],
+    "1. Slice 4: story opening and narration": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796329579382
+      }
+    ]
+  }
+}

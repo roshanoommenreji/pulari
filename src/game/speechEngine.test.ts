@@ -370,3 +370,79 @@ describe('no network', () => {
     expect(code).not.toMatch(/from\s+['"]\.\/audio\//);
   });
 });
+
+describe('sayAfterCurrent (haunted-story S2)', () => {
+  it('speaks at once when nothing is speaking', () => {
+    const { fake, engine } = ready();
+    engine.sayAfterCurrent(line('They are weakening.'));
+    expect(fake.log).toEqual(['speak:They are weakening.']);
+  });
+
+  it('waits for the current line to end instead of cancelling it', () => {
+    const { fake, engine } = ready();
+    engine.say(line('Phase line.'));
+    engine.sayAfterCurrent(line('Next: Pranamasana.'));
+    expect(fake.log).toEqual(['speak:Phase line.']);
+    fake.end();
+    expect(fake.log).toEqual(['speak:Phase line.', 'speak:Next: Pranamasana.']);
+    expect(fake.overlaps).toBe(0);
+  });
+
+  it('keeps one waiting line: a newer one replaces an older one', () => {
+    const { fake, engine } = ready();
+    engine.say(line('Phase line.'));
+    engine.sayAfterCurrent(line('Older.'));
+    engine.sayAfterCurrent(line('Newer.'));
+    fake.end();
+    fake.end();
+    expect(fake.log).toEqual(['speak:Phase line.', 'speak:Newer.']);
+  });
+
+  it('drops a count while another kind is speaking, and a plain say clears the waiting line', () => {
+    const { fake, engine } = ready();
+    engine.say(line('Phase line.'));
+    engine.sayAfterCurrent(line('One', 'count'));
+    fake.end();
+    expect(fake.log).toEqual(['speak:Phase line.']);
+    engine.say(line('A.'));
+    engine.sayAfterCurrent(line('B.'));
+    engine.say(line('C.'));
+    fake.end();
+    expect(fake.log.filter((l) => l.startsWith('speak:'))).toEqual(['speak:Phase line.', 'speak:A.', 'speak:C.']);
+  });
+
+  it('cancel and mute clear the waiting line, and the duck is released', () => {
+    const { fake, duck, engine } = ready();
+    engine.say(line('Phase line.'));
+    engine.sayAfterCurrent(line('Later.'));
+    engine.cancel();
+    expect(duck.calls.at(-1)).toBe(false);
+    expect(fake.spoken.map((u) => u.text)).toEqual(['Phase line.']);
+    engine.say(line('Again.'));
+    engine.sayAfterCurrent(line('Later.'));
+    engine.setMuted(true);
+    engine.setMuted(false);
+    fake.end();
+    expect(fake.spoken.map((u) => u.text)).toEqual(['Phase line.', 'Again.']);
+  });
+
+  it('keeps the duck on between the phase line and the waiting line', () => {
+    const { fake, duck, engine } = ready();
+    engine.say(line('Phase line.'));
+    engine.sayAfterCurrent(line('Later.'));
+    fake.end();
+    expect(duck.calls.at(-1)).toBe(true);
+    fake.end();
+    expect(duck.calls.at(-1)).toBe(false);
+  });
+
+  it('speaks nothing before the first gesture or while muted', () => {
+    const fake = makeFake([voice('en-IN')]);
+    const engine = new SpeechEngine(fake.synth, fake.makeUtterance);
+    engine.sayAfterCurrent(line('Early.'));
+    engine.onFirstGesture();
+    engine.setMuted(true);
+    engine.sayAfterCurrent(line('Muted.'));
+    expect(fake.spoken).toEqual([]);
+  });
+});

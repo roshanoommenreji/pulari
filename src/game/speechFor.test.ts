@@ -258,3 +258,78 @@ describe('the Lunge_Hint', () => {
     expect(JSON.stringify(s)).toBe(before);
   });
 });
+
+describe('phase narration (haunted-story)', () => {
+  const inPhase = (phase: RenderState['story']['phase'], over: Partial<RenderState> = {}) =>
+    state({ ...over, story: { ...state().story, phase } });
+  const intro = (phase: RenderState['story']['phase']) =>
+    inPhase(phase, { move: moveRender({ moveId: 'pranamasana', displayName: 'Pranamasana (prayer pose)', subState: 'intro' }) });
+  const phaseArb = fc.constantFrom<RenderState['story']['phase']>('kalari', 'yoga', 'breath', 'dawn');
+
+  it('both phase lines are the spec text, from texts.ts, at most 15 words', () => {
+    // **Validates: Requirements 3.1, 3.2, 3.3**
+    expect(texts.PHASE_YOGA_LINE).toBe('They are weakening. Now raise the sun.');
+    expect(texts.PHASE_BREATH_LINE).toBe('Breathe with the lamp. First light is coming.');
+    expect(words(texts.PHASE_YOGA_LINE)).toBeLessThanOrEqual(15);
+    expect(words(texts.PHASE_BREATH_LINE)).toBeLessThanOrEqual(15);
+  });
+
+  it('entering yoga and entering breath each speak their line as an instruction', () => {
+    // **Validates: Requirements 3.1, 3.2**
+    expect(say(inPhase('kalari'), inPhase('yoga'))).toEqual([{ kind: 'instruction', text: texts.PHASE_YOGA_LINE }]);
+    expect(say(inPhase('yoga'), inPhase('breath'))).toEqual([{ kind: 'instruction', text: texts.PHASE_BREATH_LINE }]);
+  });
+
+  it('Feature: haunted-story, Property 5: a phase line precedes every other line of the same transition', () => {
+    // **Validates: Requirements 3.1, 3.2, 3.4**
+    fc.assert(
+      fc.property(
+        fc.constantFrom<'yoga' | 'breath'>('yoga', 'breath'),
+        fc.constantFrom<'kalari' | 'dawn'>('kalari', 'dawn'),
+        fc.boolean(),
+        (entered, from, speaking) => {
+          const hint = { kind: 'too-close', text: HINT_TEXTS['too-close'] } as const;
+          const line = entered === 'yoga' ? texts.PHASE_YOGA_LINE : texts.PHASE_BREATH_LINE;
+          const others = [
+            intro(entered),
+            inPhase(entered, { hint }),
+            inPhase(entered, { move: moveRender({ reps: { done: 1, target: 5 } }) }),
+          ];
+          for (const next of others) {
+            const prev = inPhase(from, { move: moveRender({ reps: { done: 0, target: 5 } }) });
+            const out = speechFor(prev, next, 0, { ...M, speaking }).utterances;
+            expect(out).toEqual([{ kind: 'instruction', text: line }]);
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('a later line of the same transition is returned on a later call and never replaces the phase line', () => {
+    // **Validates: Requirements 3.4, 3.5**
+    const first = speechFor(inPhase('kalari'), intro('yoga'), 0, M);
+    expect(first.utterances.map((u) => u.text)).toEqual([texts.PHASE_YOGA_LINE]);
+    // The next tick: the phase is unchanged, so the phase line is not repeated; the intro line is spoken.
+    const later = speechFor(inPhase('yoga'), intro('yoga'), 50, first.memory).utterances;
+    expect(later).toHaveLength(1);
+    expect(later[0]?.text).toContain('Next: Pranamasana.');
+    expect(later[0]?.text).not.toBe(texts.PHASE_YOGA_LINE);
+  });
+
+  it('Feature: haunted-story, Property 6: an unchanged state says nothing, in every phase', () => {
+    // **Validates: Requirements 3.5**
+    fc.assert(
+      fc.property(phaseArb, fc.nat(100000), fc.boolean(), (phase, now, speaking) => {
+        const s = inPhase(phase);
+        expect(speechFor(s, s, now, { ...M, speaking }).utterances).toEqual([]);
+      }),
+      RUNS,
+    );
+  });
+
+  it('staying in a phase does not repeat its line', () => {
+    expect(say(inPhase('yoga'), inPhase('yoga', { hint: undefined }))).toEqual([]);
+    expect(say(inPhase('breath'), inPhase('breath'))).toEqual([]);
+  });
+});

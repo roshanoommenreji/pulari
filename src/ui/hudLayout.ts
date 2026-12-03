@@ -189,6 +189,58 @@ export function cameraViewRect(viewportW: number, viewportH: number): Rect {
   return { x0: inset, x1: inset + side, y0: inset, y1: inset + side };
 }
 
+// ------------------------------------------------------------- Story opening
+
+/** The Skip and Stop buttons of the opening: this wide (em at the button size) and `BUTTON_MIN_HEIGHT_EM` high. */
+export const OPENING_BUTTON_WIDTH_EM = 4.5;
+/** The widest the opening's Subtitle strip may be, in px, and its share of the viewport width. */
+export const OPENING_SUBTITLE_MAX_PX = 1200;
+export const OPENING_SUBTITLE_WIDTH_SHARE = 0.8;
+/** The Subtitle strip's top edge, as a share of the viewport height. */
+export const OPENING_SUBTITLE_TOP = 0.68;
+/** The Subtitle strip's lowest bottom edge, as a share of the viewport height. */
+export const OPENING_SUBTITLE_BOTTOM = 0.92;
+/** The gap kept between the Subtitle strip and the buttons, as a share of the viewport height. */
+export const OPENING_SUBTITLE_GAP = 0.01;
+
+function openingButtonSize(viewportH: number): { readonly w: number; readonly h: number } {
+  const px = typePx('button', viewportH);
+  return { w: OPENING_BUTTON_WIDTH_EM * px, h: BUTTON_MIN_HEIGHT_EM * px };
+}
+
+/**
+ * The opening's Skip button, bottom-right, `MUTE_INSET_VH` from the edges (haunted-story design S9).
+ * The stylesheet takes the same numbers, so the tests check what the player gets.
+ */
+export function openingSkipRect(viewportW: number, viewportH: number): Rect {
+  const inset = (MUTE_INSET_VH / PERCENT) * viewportH;
+  const { w, h } = openingButtonSize(viewportH);
+  return { x0: viewportW - inset - w, x1: viewportW - inset, y0: viewportH - inset - h, y1: viewportH - inset };
+}
+
+/** The opening's Stop button, bottom-left: the mirror image of the Skip button. */
+export function openingStopRect(viewportW: number, viewportH: number): Rect {
+  const inset = (MUTE_INSET_VH / PERCENT) * viewportH;
+  const { w, h } = openingButtonSize(viewportH);
+  void viewportW;
+  return { x0: inset, x1: inset + w, y0: viewportH - inset - h, y1: viewportH - inset };
+}
+
+/**
+ * The opening's Subtitle strip: centred, from 0.68 of the height down to 0.92, or to one gap above the
+ * buttons when they reach higher (haunted-story design S9). Always below the resting ghosts.
+ */
+export function openingSubtitleRect(viewportW: number, viewportH: number): Rect {
+  const w = Math.min(OPENING_SUBTITLE_WIDTH_SHARE * viewportW, OPENING_SUBTITLE_MAX_PX);
+  const buttonsTop = Math.min(openingSkipRect(viewportW, viewportH).y0, openingStopRect(viewportW, viewportH).y0);
+  return {
+    x0: (viewportW - w) / 2,
+    x1: (viewportW + w) / 2,
+    y0: OPENING_SUBTITLE_TOP * viewportH,
+    y1: Math.min(OPENING_SUBTITLE_BOTTOM * viewportH, buttonsTop - OPENING_SUBTITLE_GAP * viewportH),
+  };
+}
+
 /** The Compact_Band's inner width in pixels: its width minus its horizontal padding. */
 export function bandInnerWidth(viewportW: number, viewportH: number): number {
   const band = compactBandRect(viewportW, viewportH);

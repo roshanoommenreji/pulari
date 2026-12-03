@@ -45,6 +45,7 @@ import type { EffectsLevel } from './effectsLevel';
 import { createFlashLimiter } from './flashLimiter';
 import { fireflyDraws, MIST_BLOB_COUNT, MIST_PEAK, MIST_TEXTURE, mistAlpha, mistDraws } from './fireflies';
 import { ghostOffset, smokePuff } from './ghostMotion';
+import { GHOST_FADE_MS, OpeningGhostFades } from './storyOpening';
 import { GhostReactions } from './ghostReactions';
 import { GLOW_CENTRE_Y, lampGlow } from './lampMath';
 import { STARS, starAlpha } from './stars';
@@ -121,6 +122,12 @@ export class PulariScene extends Phaser.Scene {
   private lightGfx: Phaser.GameObjects.Graphics | undefined;
   private readonly reactions = new GhostReactions();
   private readonly ghostBaseScale = new Map<GhostName, number>();
+  /**
+   * The Story_Opening's alpha multiplier per ghost (haunted-story R2.4). `startMs` is undefined while
+   * the ghost is held hidden. A ghost with no entry is drawn as usual (multiplier 1).
+   */
+  private readonly openingFades = new OpeningGhostFades(() => this.openingClock());
+  private openingClock: () => number = () => this.elapsedMs;
   private captionText: Phaser.GameObjects.Text | undefined;
   private latest: RenderState | undefined;
   private created = false;
@@ -287,6 +294,33 @@ export class PulariScene extends Phaser.Scene {
       }
     }
     this.drawLampGlow();
+  }
+
+  /**
+   * The clock the opening's ghost fades follow: the one the opening controller uses for its
+   * Subtitles. Without it the fades follow the scene's own frame time.
+   */
+  setOpeningClock(now: () => number): void {
+    this.openingClock = now;
+  }
+
+  /** The Story_Opening starts on a night with no ghosts: all three are held hidden until they are named. */
+  hideGhostsForOpening(): void {
+    this.openingFades.hide(GHOST_NAMES);
+  }
+
+  /** Fades one ghost in over `durationMs`, from its current opening alpha. Fades only, no jump. */
+  fadeInGhost(ghost: GhostName, durationMs: number): void {
+    this.openingFades.fadeIn(ghost, durationMs);
+  }
+
+  /** The opening is over: a ghost not yet at full alpha eases in over `GHOST_FADE_MS`; the rest are untouched. */
+  endOpening(): void {
+    this.openingFades.end(GHOST_NAMES, GHOST_FADE_MS);
+  }
+
+  private openingMul(name: GhostName): number {
+    return this.openingFades.mul(name);
   }
 
   /**
@@ -498,7 +532,7 @@ export class PulariScene extends Phaser.Scene {
       const o = ghostOffset(name, this.elapsedMs, level);
       const pose = this.reactions.pose(name, this.elapsedMs);
       const presence = this.latest?.story.ghosts.find((x) => x.id === name)?.presence ?? 0;
-      const alpha = pose.alpha ?? ghostAlpha(presence) * pose.alphaMul;
+      const alpha = (pose.alpha ?? ghostAlpha(presence) * pose.alphaMul) * this.openingMul(name);
       const img = this.ghostImages.get(name);
       const c = GHOST_CENTRES[name];
       if (img) {

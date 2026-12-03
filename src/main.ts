@@ -30,6 +30,19 @@ import { calibrationFigureShape, introFigureBox, moveFigureShape } from './game/
 import { createStreakStore } from './game/streakStore';
 import { createDomVisibilityHost } from './game/visibilityHost';
 import { createOverlayController } from './ui/overlayController';
+import { OpeningController } from './ui/openingController';
+import { OpeningMount } from './ui/openingMount';
+import { createOpeningView } from './ui/openingView';
+import { readStreakRecord } from './session/streak';
+import {
+  GHOST_FADE_MS,
+  GHOST_FADE_MS_REDUCED,
+  OPENING_INPUT_GUARD_MS,
+  storySchedule,
+  typedChars,
+  useShortOpening,
+} from './game/storyOpening';
+import type { GhostName } from './game/assets/storyMath';
 
 /** Pale lavender, as a CSS colour: the skeleton's colour, the Shadow's. */
 const SKELETON_CSS_COLOUR = `#${SHADOW_COLOUR.toString(16).padStart(6, '0')}`;
@@ -85,13 +98,20 @@ async function start(stage: HTMLElement): Promise<void> {
   const governor = new EffectsGovernor();
   const reducedMotionHost = createDomReducedMotionHost();
   connectEffects(governor, reducedMotionHost, visibility);
-  const scene = new PulariScene(() => ref.app?.controller.update(), governor);
+  const openingRef: { current?: OpeningMount } = {};
+  const scene = new PulariScene(() => {
+    ref.app?.controller.update();
+    openingRef.current?.update();
+  }, governor);
   createPulariGame(stage, scene);
+  const dateClock = createDateClock();
+  const store = createStreakStore();
+  const keyboardHost = createDomKeyboardHost();
   ref.app = bootPulari({
     clock,
-    dateClock: createDateClock(),
-    store: createStreakStore(),
-    keyboardHost: createDomKeyboardHost(),
+    dateClock,
+    store,
+    keyboardHost,
     visibility,
     scene,
     createOverlay: (onAction) =>
@@ -120,6 +140,48 @@ async function start(stage: HTMLElement): Promise<void> {
         }
       : {}),
   });
+  // The Story_Opening (haunted-story R2). It is not a session state: when the notice is acknowledged
+  // the session is already in the mode choice, and the opening is drawn over it. No camera is
+  // requested here. It ends by time or Skip (the mode choice is then simply uncovered), by Stop
+  // (the existing stop input), or when the session leaves the mode choice by another route.
+  const controller = ref.app.controller;
+  scene.setOpeningClock(() => clock.nowMs());
+  const buildOpening = (ended: () => void): OpeningController => {
+    const short = useShortOpening(readStreakRecord(store, dateClock));
+    return new OpeningController({
+      slots: storySchedule(short),
+      now: () => clock.nowMs(),
+      reducedMotion: () => reducedMotionHost.matches(),
+      typedChars,
+      guardMs: OPENING_INPUT_GUARD_MS,
+      ghostFadeMs: GHOST_FADE_MS,
+      ghostFadeMsReduced: GHOST_FADE_MS_REDUCED,
+      onKeyDown: (listener) => keyboardHost.onKeyDown(listener),
+      createView: (handlers) => createOpeningView(document.body, handlers),
+      scene: {
+        hideGhosts: () => scene.hideGhostsForOpening(),
+        fadeInGhost: (ghost, ms) => scene.fadeInGhost(ghost as GhostName, ms),
+        endGhosts: () => scene.endOpening(),
+      },
+      ...(speech !== undefined
+        ? {
+            speech: {
+              canSpeak: () => !speech.isSilent && !speech.isMuted && speech.currentVoice !== undefined,
+              say: (text: string, rate: number, pitch: number) => speech.say({ kind: 'instruction', text, rate, pitch }),
+              cancel: () => speech.cancel(),
+            },
+          }
+        : {}),
+      playDrone: () => audio.onOpeningDrone(),
+      onDone: () => ended(),
+      onStop: () => {
+        ended();
+        controller.dispatchUiAction('stop');
+      },
+    });
+  };
+  openingRef.current = new OpeningMount(buildOpening, controller.renderState.screen);
+  controller.onRenderStateChanged((next) => openingRef.current?.onScreen(next.screen));
   // Dev only: a no-op in a production build.
   void loadDevTools(ref.app.controller);
   void loadFormMeterLog(ref.app.controller, clock);

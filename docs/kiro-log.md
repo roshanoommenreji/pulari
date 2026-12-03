@@ -829,3 +829,33 @@ npm test: 126 files, 2241 passed, 23 skipped. Typecheck, lint and build pass.
 Player-feedback task 4.2 closes spec 5: the mirror camera view, spoken guidance with local voices only, and the form meter with the lunge back-leg hint are built and deployed.
 The framing fix from the live check (D18) is committed with this entry and deploys with it. Decisions D13 to D18 are in the design. src/detector, the thresholds, targets and timers are unchanged.
 npm test: 126 files, 2241 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 185: Spec 6 task 1.1, story lines and schedule
+
+Haunted-story task 1.1 added the seven story lines verbatim to src/session/texts.ts (Skip and Stop reuse the existing labels) and the pure src/game/storyOpening.ts. It holds the 30 s full and 14 s short schedules, the line typing, the ghost fade-in, the input guard and the short-opening choice from a valid streak record of at least 1.
+The texts hook found the story lines in line with culture.md: humour about the ghosts only, no religious symbols, Chathan not shown as a deity.
+npm test: 128 files, 2265 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 186: Spec 6 task 1.2, phase narration
+
+Haunted-story task 1.2 added PHASE_YOGA_LINE and PHASE_BREATH_LINE to src/session/texts.ts and a phase trigger at the front of speechFor's priority in src/game/speechFor.ts. src/game/speechEngine.ts gained sayAfterCurrent, a one-deep queue that waits for the current line instead of cancelling it; boot.ts starts using it in task 1.4.
+The texts hook found the two lines fine; spec 5's 'unchanged state says nothing' still holds in every phase.
+npm test: 129 files, 2286 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 187: Spec 6 task 1.3, opening drone and drum
+
+Haunted-story task 1.3 added OPENING_DRONE to src/game/audio/voices.ts: two slow low sines and one soft drum thump over 5 s at a peak gain of 0.3, under MAX_CUE_PEAK 0.4. audio.onOpeningDrone() in audioEngine.ts plays it through the same path as the cues: no sound before the first gesture or while muted, and the Voice_Budget decides.
+It has no visual effect, so no flash row. The lean-in drone of slice 5 is a separate sustained sound, because this one ends before any move starts. A skip lets the 5 s tail finish.
+The new openingDrone.test.ts passes. npm test: 128 files, 2273 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 188: Spec 6 task 1.4, story opening controller
+
+Haunted-story task 1.4 added src/ui/openingController.ts, openingView.ts and openingMount.ts and mounted the opening in src/main.ts between the notice and the mode choice, with no camera request. Subtitles type in on the injected clock, narration speaks at rate 0.9 and pitch 0.85, and the drone starts at line 5. Enter, S or Skip skip it after a 400 ms guard; Esc or Stop end the session. The ghosts fade in by name in pulariScene.ts on the same clock, and boot.ts queues a line behind a phase line instead of cutting it off.
+Decisions S9 to S12 are in the design: the subtitle stops above the Skip button, the overlay zones hide while the opening shows, and it mounts once per notice acknowledgement.
+Headless, a second Enter sent before the notice was drawn could acknowledge the notice late. Three runs that waited for the notice were clean; the key handling is unchanged and the case is reported.
+npm test: 134 files, 2420 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 189: Spec 6 task 1.5, slice 4 checkpoint
+
+Haunted-story task 1.5 ran the four checks for the story opening: npm test 134 files, 2420 passed, 23 skipped; typecheck, lint and build pass; src/detector and the session machine unchanged.
+Slice 4 is one commit: the seven story lines, the 30 s opening with typed subtitles, narration, named ghost fade-ins, drone and drum, Skip and Stop, the short repeat-session version, and the two phase lines.

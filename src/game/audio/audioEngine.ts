@@ -9,7 +9,7 @@
 import type { Cue, Phase } from '../cues';
 import { DUCK_LEVEL, DUCK_RAMP_S, MASTER_LEVEL, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel, phaseGain } from './mix';
 import { buildAmbience, buildChirp, buildVoice } from './synth';
-import { DAWN_AMBIENCE, NIGHT_AMBIENCE, canChirp, chirpGapMs, voiceFor } from './voices';
+import { DAWN_AMBIENCE, NIGHT_AMBIENCE, OPENING_DRONE, canChirp, chirpGapMs, voiceFor } from './voices';
 
 export interface ParamLike {
   value: number;
@@ -250,6 +250,16 @@ export class AudioEngine {
     const spec = voiceFor(cue, phase, this.heldCount);
     if (spec === undefined) return;
     this.startVoice(spec.id, spec.peakGain, spec.durationMs, phase, buildVoice(spec));
+  }
+
+  /**
+   * Plays the story opening's drone and drum once (haunted-story, Requirement
+   * 2.9). Same rules as a cue: nothing before the first gesture, nothing while
+   * muted or hidden, and the Voice_Budget decides. It is played at the full
+   * phase gain, so its level is its `peakGain`, under MAX_CUE_PEAK.
+   */
+  onOpeningDrone(): void {
+    this.startVoice(OPENING_DRONE.id, OPENING_DRONE.peakGain, OPENING_DRONE.durationMs, 'kalari', buildVoice(OPENING_DRONE));
   }
 
   /**

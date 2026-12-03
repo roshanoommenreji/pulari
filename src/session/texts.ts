@@ -362,6 +362,10 @@ export const SPEECH_SIDE_LEFT = 'Now the left side.';
 export const SPEECH_SKIP_OFFER = 'No rush. Moving on soon.';
 export const SPEECH_BREATHE_IN = 'Breathe in.';
 export const SPEECH_BREATHE_OUT = 'Breathe out.';
+/** Verbatim, haunted-story requirement 3.1. Spoken once when the routine enters the yoga phase. At most 15 words. */
+export const PHASE_YOGA_LINE = 'They are weakening. Now raise the sun.';
+/** Verbatim, haunted-story requirement 3.2. Spoken once when the routine enters the breath phase. At most 15 words. */
+export const PHASE_BREATH_LINE = 'Breathe with the lamp. First light is coming.';
 
 // ----------------------------------------------------------- Form meter
 
@@ -371,3 +375,29 @@ export const METER_IN_POSITION = 'In position';
 export const METER_ADJUST = 'Adjust';
 /** Verbatim, player-feedback Requirement 4.5. The Lunge_Hint, shown and spoken when the other knee is also bent. */
 export const LUNGE_HINT = 'Keep your back leg long.';
+
+// ----------------------------------------------------------- Story opening
+
+/**
+ * Verbatim, haunted-story requirement 2.1. The seven Story_Lines, in order.
+ * The Skip and Stop controls of the opening reuse SKIP_LABEL and STOP_LABEL.
+ */
+export const STORY_LINE_1 = 'Every night, when the last lamp in the tharavad goes out, they come back.';
+export const STORY_LINE_2 = 'Yakshi, who waits in the pala tree, combing her long hair.';
+export const STORY_LINE_3 = 'Odiyan, who can become any animal in the dark.';
+export const STORY_LINE_4 = 'And Chathan, who hides your things and laughs about it.';
+export const STORY_LINE_5 = 'They fear only one thing: the morning sun.';
+export const STORY_LINE_6 = 'This morning, the sun needs your help.';
+export const STORY_LINE_7 =
+  'Stand up. Use the old Kalari stances. Raise the sun before they reach you.';
+
+/** The Story_Lines in order; index 0 is line 1. */
+export const STORY_LINES: ReadonlyArray<string> = Object.freeze([
+  STORY_LINE_1,
+  STORY_LINE_2,
+  STORY_LINE_3,
+  STORY_LINE_4,
+  STORY_LINE_5,
+  STORY_LINE_6,
+  STORY_LINE_7,
+]);

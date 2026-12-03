@@ -85,6 +85,7 @@ describe("ESLint boundaries", () => {
       "src/game/fireflies.ts",
       "src/game/lampMath.ts",
       "src/game/dawnMath.ts",
+      "src/game/storyOpening.ts",
       "src/game/captionQueue.ts",
       "src/game/ghostReactions.ts",
       "src/game/cues.ts",

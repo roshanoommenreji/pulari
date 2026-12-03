@@ -18,6 +18,8 @@ import {
   SPEECH_SIDE_LEFT,
   SPEECH_SIDE_RIGHT,
   LUNGE_HINT,
+  PHASE_BREATH_LINE,
+  PHASE_YOGA_LINE,
   SPEECH_SKIP_OFFER,
   speechNextMove,
 } from '../session/texts';
@@ -66,6 +68,7 @@ export const EMPTY_SPEECH_MEMORY: SpeechMemory = Object.freeze({
 
 /** The order in which triggers win when several fire in one call. */
 export const SPEECH_PRIORITY = Object.freeze([
+  'phase',
   'hold-start',
   'hold-end',
   'side-change',
@@ -111,6 +114,12 @@ function candidates(
   const pm = prev.move;
   const nm = next.move;
   const sameMove = pm !== undefined && nm !== undefined && pm.moveId === nm.moveId;
+
+  // Phase narration (haunted-story R3): entering yoga or breath, before every other row.
+  if (prev.story.phase !== 'yoga' && next.story.phase === 'yoga') out.phase = instruction(PHASE_YOGA_LINE);
+  else if (prev.story.phase !== 'breath' && next.story.phase === 'breath') {
+    out.phase = instruction(PHASE_BREATH_LINE);
+  }
 
   // Holds: time starts being credited on the same side, or the target is reached.
   if (sameMove && pm.side === nm.side && pm.hold !== undefined && nm.hold !== undefined) {

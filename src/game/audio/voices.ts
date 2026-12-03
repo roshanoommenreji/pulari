@@ -173,6 +173,26 @@ export const FIXED_VOICES: Readonly<Record<'rep' | 'sideChange' | 'moveComplete'
     dawn: DAWN,
   });
 
+/**
+ * The story opening's sound (haunted-story, Requirement 2.9): one slow drone and
+ * one soft drum hit, played once at the start of Story_Line 5. A sound level
+ * set by ear like the other voice gains, kept under MAX_CUE_PEAK (design S8).
+ * It is not a Cue, so `voiceFor` never returns it.
+ */
+export const OPENING_DRONE: VoiceSpec = {
+  id: 'openingDrone',
+  durationMs: 5000,
+  peakGain: 0.3,
+  tones: [
+    // The drone: two low sines a fifth apart, a slow swell and a long fall.
+    { type: 'sine', hz: 55, startMs: 0, durationMs: 5000, attackMs: 1500, gain: 0.35 },
+    { type: 'sine', hz: 82.5, startMs: 0, durationMs: 5000, attackMs: 1800, gain: 0.2 },
+    // The drum: one soft low thump with a short pitch drop.
+    { type: 'sine', hz: 110, endHz: 48, startMs: 0, durationMs: 380, attackMs: 6, gain: 0.4 },
+  ],
+  noises: [],
+};
+
 export const FLEE_VOICE_SOFT = FLEE_SOFT;
 export const FLEE_VOICE_COMIC = FLEE_COMIC;
 

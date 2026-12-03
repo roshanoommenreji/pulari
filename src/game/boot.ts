@@ -1,5 +1,5 @@
 import { createInitialState } from '../session/sessionMachine';
-import { LUNGE_HINT } from '../session/texts';
+import { LUNGE_HINT, PHASE_BREATH_LINE, PHASE_YOGA_LINE } from '../session/texts';
 import { toRenderState } from '../session/renderState';
 import type { RenderState } from '../session/renderState';
 import type { DateClock, StreakStore } from '../session/streak';
@@ -54,6 +54,10 @@ export interface BootDeps {
   readonly mirrorVideo?: HTMLVideoElement;
   /** Builds the Mirror_View around `mirrorVideo`. `onAction` forwards its Camera view button. */
   readonly createMirror?: (video: HTMLVideoElement, onAction: (action: UiAction) => void) => MirrorTarget;
+}
+
+function isPhaseLine(text: string | undefined): boolean {
+  return text === PHASE_YOGA_LINE || text === PHASE_BREATH_LINE;
 }
 
 export interface PulariApp {
@@ -142,7 +146,15 @@ export function bootPulari(deps: BootDeps): PulariApp {
       const lunge = meter === undefined ? undefined : { prevBlocked: wasBlocked, blocked };
       const result = speechFor(before, next, nowMs, { ...memory, speaking: speech?.isSpeaking ?? false }, lunge);
       memory = result.memory;
-      if (speech !== undefined) for (const utterance of result.utterances) speech.say(utterance);
+      if (speech !== undefined) {
+        for (const utterance of result.utterances) {
+          // A phase line that is still speaking is not cut off by a later line (haunted-story R3.4):
+          // the later line waits for it. Counts are still dropped, by the planner and the engine.
+          const phaseSpeaking = isPhaseLine(speech.speakingText);
+          if (phaseSpeaking && !isPhaseLine(utterance.text)) speech.sayAfterCurrent(utterance);
+          else speech.say(utterance);
+        }
+      }
       const show = lungeHintVisible(memory, nowMs);
       if (show !== hintShown) {
         hintShown = show;
