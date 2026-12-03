@@ -1,0 +1,186 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the mirror layout planner and test it at the eight Fit_Sizes": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311559675
+      },
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311639071
+      },
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796312617113
+      }
+    ],
+    "1.2 Add the skeleton drawing helpers and test them": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311559852
+      },
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311639501
+      },
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796312618277
+      }
+    ],
+    "1.3 Build the Mirror_View controller and wire it into boot and the scene": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311560129
+      },
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796312882381
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796316276237
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796316771860
+      }
+    ],
+    "1.4 Add the privacy source scan": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311560330
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796316902018
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317193723
+      }
+    ],
+    "1.5 Checkpoint: slice 1 checks, commit, push, CI": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311560529
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317402585
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317429784
+      }
+    ],
+    "2.1 Add the speech planner and its strings, and test it": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311560723
+      }
+    ],
+    "2.2 Add the speech engine, audio ducking and their tests": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311560943
+      }
+    ],
+    "2.3 Wire speech into boot and update the README": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311561076
+      }
+    ],
+    "2.4 Checkpoint: slice 2 checks, commit, push, CI": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311561217
+      }
+    ],
+    "3.1 Add the form meter function, the detector bridge getters and the live frame path": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311561365
+      }
+    ],
+    "3.2 Render the meter in the Right_Panel": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311561641
+      }
+    ],
+    "3.3 Add the lunge hint with its rate limit, shown and spoken": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311561785
+      }
+    ],
+    "3.4 Add development logging and prove it is absent from `dist`": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311565418
+      }
+    ],
+    "3.5 Test the Right_Panel fit with the meter at the eight Fit_Sizes": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311571564
+      }
+    ],
+    "3.6 Checkpoint: slice 3 checks, commit, push, CI, deploy": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311573365
+      }
+    ],
+    "4.1 Run the live check and report it honestly": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311575131
+      }
+    ],
+    "4.2 Write the log entry and the final report": [
+      {
+        "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796311575295
+      }
+    ],
+    "1. Mirror camera view (slice 1)": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317429942
+      }
+    ]
+  }
+}

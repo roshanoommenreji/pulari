@@ -173,6 +173,21 @@ export function muteRect(viewportW: number, viewportH: number): Rect {
   return { x0: viewportW - inset - side, x1: viewportW - inset, y0: inset, y1: inset + side };
 }
 
+/**
+ * The Camera view button's box in viewport pixels (player-feedback design D3, D11): the same square
+ * as the Mute_Button, `MUTE_INSET_VH` from the top and left edges, the mirror image of the Mute_Button.
+ * Beside the Mute_Button, on its left or under it, the box would sit inside the centred card's widest
+ * rectangle (80vw) or the Intro_Card_Region (from 18vh) at the smaller Fit_Sizes. The top-left corner is
+ * clear of every tested region. The stylesheet takes the same numbers, so the tests check what the
+ * player gets.
+ */
+export function cameraViewRect(viewportW: number, viewportH: number): Rect {
+  const mute = muteRect(viewportW, viewportH);
+  const inset = (MUTE_INSET_VH / PERCENT) * viewportH;
+  const side = mute.x1 - mute.x0;
+  return { x0: inset, x1: inset + side, y0: inset, y1: inset + side };
+}
+
 /** The Compact_Band's inner width in pixels: its width minus its horizontal padding. */
 export function bandInnerWidth(viewportW: number, viewportH: number): number {
   const band = compactBandRect(viewportW, viewportH);

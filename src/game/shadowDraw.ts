@@ -8,6 +8,9 @@ import type { ShadowJoints } from './shadowLayout';
  * scene converts to its logical space.
  */
 
+/** The Shadow's pale lavender, shared with the Mirror_View skeleton. */
+export const SHADOW_COLOUR = 0xd8d3e6;
+
 /** The figure box is this wide for its height (width over height). */
 export const SHADOW_ASPECT = 0.6;
 /** Kept free around the figure inside the Shadow_Gap, as a share of the gap's smaller side. */

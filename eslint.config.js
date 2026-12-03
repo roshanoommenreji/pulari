@@ -57,6 +57,8 @@ const PURE_RENDER_MODULES = [
   "src/game/figures.ts",
   "src/game/shadowLayout.ts",
   "src/game/shadowDraw.ts",
+  "src/game/mirrorDraw.ts",
+  "src/game/mirrorLayout.ts",
   "src/ui/hudLayout.ts",
   "src/ui/layoutEstimate.ts",
   "src/ui/overlayLogic.ts",

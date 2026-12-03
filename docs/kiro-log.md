@@ -723,3 +723,33 @@ Pages-deploy task 5.2 closes spec 4. Pulari is live at https://roshanoommenreji.
 Kiro wrote the Quick Spec (requirements, design, tasks), ran Analyze Requirements, checked the action versions against their GitHub releases and Context7, and ran the gh api Pages command only after the user approved it.
 No analytics, no custom domain, no new dependency; the CSP, index.html and src are unchanged.
 This entry and the task status are committed after the four checks pass.
+
+## Entry 168: Spec 5 task 1.1, mirror layout planner
+
+Player-feedback task 1.1 added the pure src/game/mirrorLayout.ts (mirrorRect: large at 0.45H for framing, calibrating and get-ready; step at 0.30H in the gap between the bottom panels on move steps; hidden elsewhere and in keyboard mode) and its property tests at the eight Fit_Sizes and aspects 1.53 and 2.25.
+A centred large box would cover the sun path and the centred card text, so as layout-only decision D13 the large box sits in the strip under the scene and those screens' text is anchored to the top while it shows. The fallback for a too-small gap is never needed at the tested sizes.
+npm test: 115 files, 1983 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 169: Spec 5 task 1.2, mirror skeleton helpers
+
+Player-feedback task 1.2 added the pure src/game/mirrorDraw.ts: jointAlpha gives full alpha at or above the detector's visibility minimum and 0.35 below, and mirrorBones dims a bone when either end is dimmed, reusing SHADOW_BONES.
+SHADOW_COLOUR was private in pulariScene.ts, so it now lives in shadowDraw.ts with the same value. No detector code or threshold changed.
+npm test: 114 files, 1969 passed, 23 skipped (before task 1.1's tests landed). Typecheck, lint and build pass.
+
+## Entry 170: Spec 5 task 1.3, mirror view controller
+
+Player-feedback task 1.3 added src/ui/mirrorController.ts, which shows the pose adapter's existing video element mirrored with a skeleton canvas on top, and wired it through src/main.ts, src/game/boot.ts and sessionController.ts with the live frame as a separate argument. The joint-only shadow in pulariScene.ts is gone.
+A Camera view button and the V key toggle it; the state is in memory only and resets to on. The video is never cloned, paused or re-sourced and getUserMedia is not called again; when hidden it stays in the page at opacity 0 so MediaPipe keeps reading it.
+Layout-only: the button sits top left at the mute inset, because beside or under the mute button it would enter the card at small sizes; in the large view the screen's text anchors to the top (D13).
+Two network failures interrupted the work; the resumed run fixed two unused imports. npm test: 117 files, 2066 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 171: Spec 5 task 1.4, privacy source scan
+
+Player-feedback task 1.4 added tests/hygiene/no-capture.test.ts. It scans all production code under src/ and index.html for getImageData, toDataURL, toBlob, captureStream and MediaRecorder, allows getUserMedia only in src/pose/poseAdapter.ts and exactly once there, and checks that 'No video leaves your browser.' is unchanged.
+Comments are blanked before matching so notes like 'never calls getUserMedia' don't trip it, and test files are excluded because they name these APIs only to assert they are absent. The scan found no violation.
+npm test: 118 files, 2071 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 172: Spec 5 task 1.5, slice 1 checkpoint
+
+Player-feedback task 1.5 ran the four checks for the mirror camera view: npm test 118 files, 2071 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
+The commit also carries the new player-feedback and haunted-story specs (requirements, design, tasks), written in one pass with the scope the user approved, so the specs land before their code.

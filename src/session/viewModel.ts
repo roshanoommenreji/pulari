@@ -64,7 +64,9 @@ export type UiAction =
   | 'stop'
   | 'begin'
   /** The Mute_Button. Presentation only: the controller never maps it to a session input. */
-  | 'toggleMute';
+  | 'toggleMute'
+  /** The Camera view button. Presentation only, like `toggleMute`: the controller never maps it to a session input. */
+  | 'toggleMirror';
 
 /** The icon-only Mute_Button, shown on every screen. Its state is passed in, not read from the session. */
 export interface MuteButtonVm {

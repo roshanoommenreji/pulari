@@ -1,5 +1,13 @@
 // Game entry. Keyboard mode and camera mode (the real camera, or a fixture replay in DEV).
-import { MoveDetector } from './detector';
+import { DEFAULT_THRESHOLDS, MoveDetector } from './detector';
+import { createPoseAdapter } from './pose/poseAdapter';
+import { toViewModel } from './session/viewModel';
+import type { UiAction } from './session/viewModel';
+import { mirrorBones, mirrorSkeleton } from './game/mirrorDraw';
+import { mirrorRect } from './game/mirrorLayout';
+import { SHADOW_COLOUR } from './game/shadowDraw';
+import { createMirrorController } from './ui/mirrorController';
+import type { MirrorKit } from './ui/mirrorController';
 import { AudioEngine, createBrowserAudioContext } from './game/audio/audioEngine';
 import { createDomGestureHost } from './game/audio/gestureHost';
 import { bootPulari } from './game/boot';
@@ -13,23 +21,39 @@ import { createPulariGame } from './game/pulariGame';
 import { connectEffects } from './game/reducedMotion';
 import { createDomReducedMotionHost } from './game/reducedMotionHost';
 import { loadDevReplayCamera, loadDevTools } from './game/sessionController';
-import type { CameraFactory } from './game/sessionController';
+import type { CameraFactory, MirrorTarget } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
 import { calibrationFigureShape, introFigureBox, moveFigureShape } from './game/figures';
 import { createStreakStore } from './game/streakStore';
 import { createDomVisibilityHost } from './game/visibilityHost';
 import { createOverlayController } from './ui/overlayController';
 
-/** The real camera. Called each time the player chooses Camera, after the notice. */
-const realCamera: CameraFactory = (emit) => ({
-  source: createCameraPoseSource(),
-  bridge: new DetectorBridge(new MoveDetector(), emit),
-});
+/** Pale lavender, as a CSS colour: the skeleton's colour, the Shadow's. */
+const SKELETON_CSS_COLOUR = `#${SHADOW_COLOUR.toString(16).padStart(6, '0')}`;
+
+/**
+ * The Mirror_View's planner and skeleton helpers, built from `src/game` for `src/ui` (which may not
+ * import it). The play mode is read from the state: `mirrorRect` hides the view in Keyboard_Mode.
+ */
+const mirrorKit: MirrorKit = {
+  plan: (state, w, h) => mirrorRect(state.screen, toViewModel(state), w, h, state.mode === 'camera' ? 'camera' : 'keyboard'),
+  bones: mirrorBones,
+  colour: SKELETON_CSS_COLOUR,
+};
 
 async function start(stage: HTMLElement): Promise<void> {
   const clock = createMsClock();
+  // One adapter for the page: its video element is the one the pose tracker reads and the one the
+  // Mirror_View shows. Creating it opens no camera; `start()` does, once per camera session.
+  const adapter = createPoseAdapter();
+  /** The real camera. Called each time the player chooses Camera, after the notice. */
+  const realCamera: CameraFactory = (emit) => ({
+    source: createCameraPoseSource(adapter),
+    bridge: new DetectorBridge(new MoveDetector(), emit),
+  });
   // Dev only: `?fixture=` swaps in a replay camera. Always undefined in a production build.
-  const camera = (await loadDevReplayCamera(window.location.search, clock)) ?? realCamera;
+  const replayCamera = await loadDevReplayCamera(window.location.search, clock);
+  const camera = replayCamera ?? realCamera;
   const ref: { app?: PulariApp } = {};
   // One update per Phaser frame; the controller reads its own clock (D25).
   const visibility = createDomVisibilityHost();
@@ -56,6 +80,20 @@ async function start(stage: HTMLElement): Promise<void> {
     camera,
     audio: new AudioEngine(createBrowserAudioContext, () => performance.now()),
     gestureHost: createDomGestureHost(),
+    // A dev replay has no camera video, so it gets no Mirror_View.
+    ...(replayCamera === undefined
+      ? {
+          mirrorVideo: adapter.video,
+          createMirror: (video: HTMLVideoElement, onAction: (action: UiAction) => void): MirrorTarget => {
+            const view = createMirrorController(document.body, video, mirrorKit, onAction);
+            return {
+              update: (state, frame, ageMs) =>
+                view.update(state, mirrorSkeleton(frame, ageMs, DEFAULT_THRESHOLDS.visibility.min)),
+              setOn: (on) => view.setOn(on),
+            };
+          },
+        }
+      : {}),
   });
   // Dev only: a no-op in a production build.
   void loadDevTools(ref.app.controller);

@@ -14,9 +14,14 @@ import {
   visibleRect,
 } from '../../src/game/assets/storyMath';
 import type { Box, GhostName } from '../../src/game/assets/storyMath';
+import { largeTextRects, mirrorRect } from '../../src/game/mirrorLayout';
+import { renderOf } from '../../src/game/mirrorView.testSupport';
+import type { RenderScreen, MoveRenderSubState } from '../../src/session/renderState';
+import { toViewModel } from '../../src/session/viewModel';
 import {
   BUTTON_MIN_HEIGHT_EM,
   MUTE_INSET_VH,
+  cameraViewRect,
   cardRect,
   compactBandRect,
   dockRect,
@@ -24,6 +29,10 @@ import {
   muteRect,
   typePx,
 } from '../../src/ui/hudLayout';
+
+function largeScreen(screen: RenderScreen, subState: MoveRenderSubState = 'playing') {
+  return renderOf(screen, subState);
+}
 
 const SIZES: ReadonlyArray<readonly [string, number, number]> = [
   ['1366 by 768 (16:9)', 1366, 768],
@@ -103,6 +112,58 @@ describe.each(SIZES)('the Mute_Button box at %s', (_label, w, h) => {
     expect(intersects(mute, dockRect('title', w, h))).toBe(false);
     expect(intersects(mute, dockRect('breath', w, h))).toBe(false);
     expect(intersects(mute, dockRect('dawn', w, h))).toBe(false);
+  });
+});
+
+// player-feedback task 1.3 (Requirements 2.7, 2.9; design D3, D11): the Camera view button is the
+// Mute_Button's size, one block gap below it in the same right-hand column.
+describe.each(SIZES)('the Camera view button box at %s', (_label, w, h) => {
+  const box = cameraViewRect(w, h);
+  const mute = muteRect(w, h);
+  const t = coverTransform(w, h);
+
+  it('is the Mute_Button\'s size, 2vh from the top and left edges, inside the viewport', () => {
+    expect(box.x1 - box.x0).toBeCloseTo(mute.x1 - mute.x0, 6);
+    expect(box.y1 - box.y0).toBeCloseTo(mute.y1 - mute.y0, 6);
+    expect(box.x0).toBeCloseTo((MUTE_INSET_VH / 100) * h, 6);
+    expect(box.y0).toBeCloseTo((MUTE_INSET_VH / 100) * h, 6);
+    expect(box.x1).toBeLessThanOrEqual(w);
+    expect(box.y1).toBeLessThanOrEqual(h);
+  });
+
+  it('does not overlap the Mute_Button', () => {
+    expect(intersects(box, mute)).toBe(false);
+  });
+
+  it('is clear of the Sun_Path, the three Ghost_Boxes and the three Caption_Plaques', () => {
+    expect(intersects(box, logicalToViewport(SUN_PATH_BOX, t))).toBe(false);
+    for (const g of GHOSTS) {
+      expect(intersects(box, logicalToViewport(GHOST_BOXES[g], t))).toBe(false);
+      expect(intersects(box, logicalToViewport(plaque(g, w, h), t))).toBe(false);
+    }
+  });
+
+  it('is clear of the Compact_Band, the Intro_Card_Region, the centred card and the Dock_Panels', () => {
+    expect(intersects(box, compactBandRect(w, h))).toBe(false);
+    expect(intersects(box, introRegionRect(w, h))).toBe(false);
+    expect(intersects(box, cardRect(w, h))).toBe(false);
+    expect(intersects(box, dockRect('title', w, h))).toBe(false);
+    expect(intersects(box, dockRect('breath', w, h))).toBe(false);
+    expect(intersects(box, dockRect('dawn', w, h))).toBe(false);
+  });
+
+  it('is clear of the Mirror_View in Large_Mode and of the top-anchored text of a large screen', () => {
+    const viewModels = [
+      toViewModel(largeScreen('framing')),
+      toViewModel(largeScreen('calibrating')),
+      toViewModel(largeScreen('move', 'getReady')),
+    ];
+    for (const vm of viewModels) {
+      const plan = mirrorRect(vm.screen, vm, w, h);
+      expect(plan.mode).toBe('large');
+      if (plan.box !== undefined) expect(intersects(box, plan.box)).toBe(false);
+      for (const r of largeTextRects(vm, w, h)) expect(intersects(box, r)).toBe(false);
+    }
   });
 });
 

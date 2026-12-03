@@ -95,6 +95,8 @@ describe("ESLint boundaries", () => {
       "src/game/figures.ts",
       "src/game/shadowLayout.ts",
       "src/game/shadowDraw.ts",
+      "src/game/mirrorDraw.ts",
+      "src/game/mirrorLayout.ts",
     ];
     const PURE_UI = [
       "src/ui/hudLayout.ts",

@@ -19,6 +19,8 @@ export interface KeyboardInputSourceOptions {
   readonly getRenderState: () => RenderState;
   /** Called once per M key press (not on repeat). Mute is not a session input. */
   readonly onToggleMute?: () => void;
+  /** Called once per V key press (not on repeat). The Camera view is not a session input. */
+  readonly onToggleMirror?: () => void;
 }
 
 /**
@@ -39,6 +41,7 @@ export class KeyboardInputSource implements InputSource {
         const step = keyDown(this.state, e, this.render(), this.now());
         this.apply(step);
         if (step.toggleMute === true) this.options.onToggleMute?.();
+        if (step.toggleMirror === true) this.options.onToggleMirror?.();
         if (step.handled) e.preventDefault();
       }),
       options.host.onKeyUp((e) => this.apply(keyUp(this.state, e, this.render(), this.now()))),

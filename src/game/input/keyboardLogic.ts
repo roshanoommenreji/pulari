@@ -56,6 +56,8 @@ export interface KeyboardStep {
    * state, so it is not a `SessionInput`; the listener forwards it.
    */
   readonly toggleMute?: true;
+  /** True when V was pressed (not a repeat). The Camera view is presentation, like mute. */
+  readonly toggleMirror?: true;
 }
 
 function contextKeyOf(r: RenderState): string {
@@ -202,6 +204,11 @@ export function keyDown(state: KeyboardLogicState, e: KeyLike, r: RenderState, n
   // handled (no page action) but never toggles.
   if (e.key === 'm' || e.key === 'M') {
     return e.repeat ? { state: s, inputs, handled: true } : { state: s, inputs, handled: true, toggleMute: true };
+  }
+
+  // V toggles the Camera view on every screen, like M. A repeat is handled but never toggles.
+  if (e.key === 'v' || e.key === 'V') {
+    return e.repeat ? { state: s, inputs, handled: true } : { state: s, inputs, handled: true, toggleMirror: true };
   }
 
   if (isSpace(e)) {

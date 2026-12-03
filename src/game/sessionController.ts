@@ -39,6 +39,17 @@ export interface SceneTarget {
   applyRenderState(state: RenderState, shadow?: ShadowJoints): void;
 }
 
+/**
+ * The Mirror_View (player-feedback Requirement 2). It gets the Live_Frame beside the RenderState,
+ * as the scene gets the Shadow, so `src/session` never carries pose data. `frame` is undefined in
+ * keyboard mode and when no frame has come; `ageMs` is the time since that frame arrived.
+ */
+export interface MirrorTarget {
+  update(state: RenderState, frame: PoseFrame | undefined, ageMs: number): void;
+  /** The Camera view toggle's state, set by the caller. Not session state. */
+  setOn?(on: boolean): void;
+}
+
 /** The part of the DetectorBridge the controller calls. */
 export type CameraBridge = Pick<
   DetectorBridge,
@@ -76,6 +87,8 @@ export interface SessionControllerOptions {
   readonly overlay: RenderTarget;
   readonly scene: SceneTarget;
   readonly visibility: VisibilityHost;
+  /** The Mirror_View, when the page has one. Gets the latest frame on every publish. */
+  readonly mirror?: MirrorTarget;
   /**
    * Builds the camera parts for one camera session: a fresh Pose_Source and a
    * DetectorBridge whose outputs go to `emit`. Called each time the player
@@ -434,9 +447,20 @@ export class SessionController {
     return shadowFromPoseFrame(session.latestFrame, ageMs);
   }
 
+  /** The Live_Frame for the Mirror_View: camera mode only, from the latest frame. */
+  private publishMirror(): void {
+    const mirror = this.options.mirror;
+    if (mirror === undefined) return;
+    const session = this.session;
+    const frame = this.render.mode === 'camera' ? session?.latestFrame : undefined;
+    const ageMs = frame === undefined ? 0 : this.options.clock.nowMs() - (session?.latestFrameAtMs ?? 0);
+    mirror.update(this.render, frame, ageMs);
+  }
+
   private publish(): void {
     this.options.overlay.render(this.render);
     this.options.scene.applyRenderState(this.render, this.buildShadow());
+    this.publishMirror();
     for (const callback of [...this.subscribers]) callback(this.render);
   }
 }

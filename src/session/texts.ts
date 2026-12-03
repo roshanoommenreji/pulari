@@ -29,6 +29,10 @@ export const STOP_LABEL = 'Stop';
 export const MUTE_LABEL = 'Mute sound';
 /** Verbatim, haunted-ui-and-audio requirement 8.3. The accessible name of the Mute_Button while sound is muted. */
 export const UNMUTE_LABEL = 'Unmute sound';
+/** Composed, player-feedback Requirement 2.7. The accessible name of the icon-only Camera view button (it is a toggle, so `aria-pressed` carries on or off). */
+export const CAMERA_VIEW_LABEL = 'Camera view';
+/** Composed, player-feedback Requirement 2.7. The tooltip of the Camera view button; names the V key. */
+export const CAMERA_VIEW_TITLE = 'Camera view (V)';
 
 // --------------------------------------------------------------- Notice
 

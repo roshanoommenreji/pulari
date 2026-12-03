@@ -10,7 +10,7 @@ import { cues } from './cues';
 import type { KeyboardHost } from './input/keyboardHost';
 import { KeyboardInputSource } from './input/keyboardInputSource';
 import { SessionController } from './sessionController';
-import type { CameraFactory, RenderTarget, SceneTarget } from './sessionController';
+import type { CameraFactory, MirrorTarget, RenderTarget, SceneTarget } from './sessionController';
 import type { VisibilityHost } from './visibilityHost';
 
 /**
@@ -41,6 +41,13 @@ export interface BootDeps {
   readonly audio?: AudioEngine;
   /** Where the first gesture comes from. Needed with `audio`. */
   readonly gestureHost?: GestureHost;
+  /**
+   * The Camera_Source's existing video element (`adapter.video`), for the Mirror_View. It is only
+   * handed on, never cloned, re-sourced or stopped here. Needed with `createMirror`.
+   */
+  readonly mirrorVideo?: HTMLVideoElement;
+  /** Builds the Mirror_View around `mirrorVideo`. `onAction` forwards its Camera view button. */
+  readonly createMirror?: (video: HTMLVideoElement, onAction: (action: UiAction) => void) => MirrorTarget;
 }
 
 export interface PulariApp {
@@ -63,17 +70,35 @@ export function bootPulari(deps: BootDeps): PulariApp {
     overlayRef.target?.setMuted?.(muted);
   };
 
+  // The Camera view is presentation too: the button and the V key land here, never in the session
+  // machine. The flag lives in memory only and is on at every session start (player-feedback R2.8).
+  let mirrorOn = true;
+  const mirrorRef: { target?: MirrorTarget } = {};
+  const setMirror = (on: boolean): void => {
+    mirrorOn = on;
+    mirrorRef.target?.setOn?.(on);
+  };
+  const toggleMirror = (): void => setMirror(!mirrorOn);
+
   const keyboard = new KeyboardInputSource({
     host: deps.keyboardHost,
     clock: deps.clock,
     getRenderState: () => ref.controller?.renderState ?? initial,
     onToggleMute: toggleMute,
+    onToggleMirror: toggleMirror,
   });
 
   const overlay = deps.createOverlay((action) => {
     if (action === 'toggleMute') toggleMute();
+    else if (action === 'toggleMirror') toggleMirror();
     else ref.controller?.dispatchUiAction(action);
   });
+  if (deps.mirrorVideo !== undefined && deps.createMirror !== undefined) {
+    mirrorRef.target = deps.createMirror(deps.mirrorVideo, (action) => {
+      if (action === 'toggleMirror') toggleMirror();
+    });
+    mirrorRef.target.setOn?.(mirrorOn);
+  }
   overlayRef.target = overlay;
   const controller = new SessionController({
     clock: deps.clock,
@@ -84,8 +109,15 @@ export function bootPulari(deps: BootDeps): PulariApp {
     scene: deps.scene,
     visibility: deps.visibility,
     ...(deps.camera !== undefined ? { camera: deps.camera } : {}),
+    ...(mirrorRef.target !== undefined ? { mirror: mirrorRef.target } : {}),
   });
   ref.controller = controller;
+  // A new session starts when the player leaves the title: the Camera view is on again.
+  let sessionScreen = controller.renderState.screen;
+  controller.onRenderStateChanged((next) => {
+    if (sessionScreen === 'title' && next.screen !== 'title') setMirror(true);
+    sessionScreen = next.screen;
+  });
   const audio = deps.audio;
   if (audio !== undefined) {
     // No context before the first click or key; a hidden tab suspends the sound.

@@ -58,6 +58,14 @@ export const CLS = {
   moveFigure: 'pulari-move-figure',
 } as const;
 
+/**
+ * Set on the overlay's host element while the Mirror_View is in Large_Mode (design D13). The
+ * stylesheet then anchors the text of that screen to the top of the viewport, so the mirror box in
+ * the strip under the scene never sits under text. Layout only; the text itself does not change.
+ */
+export const MIRROR_LARGE_ATTR = 'data-pulari-mirror';
+export const MIRROR_LARGE_VALUE = 'large';
+
 const PERCENT = 100;
 
 /** A number of vw or vh as a short CSS value. */
@@ -80,6 +88,9 @@ export function overlayCss(): string {
   const moveHeadline = cssClamp('moveHeadline');
   const button = cssClamp('button');
   const count = cssClamp('count');
+  // Large_Mode: the top-anchored panels keep clear of the corner buttons (Camera view on the left,
+  // Mute on the right): the button's inset, its 1.9em side at the button size, and one block gap.
+  const corner = `calc(${MUTE_INSET_VH}vh + ${BUTTON_MIN_HEIGHT_EM} * ${button} + ${BLOCK_GAP_VH}vh)`;
 
   const bandWidthVw = (COMPACT_BAND.x1 - COMPACT_BAND.x0) * PERCENT;
   const bandHeightVh = (COMPACT_BAND.y1 - COMPACT_BAND.y0) * PERCENT;
@@ -128,6 +139,20 @@ export function overlayCss(): string {
   max-height: ${CARD.maxHeightVh}vh;
   text-align: center;
   align-items: center;
+}
+[${MIRROR_LARGE_ATTR}="${MIRROR_LARGE_VALUE}"] .${CLS.root}.${CLS.isCard} .${CLS.zone}[data-region="card"] {
+  top: ${PADDING_VH}vh;
+  transform: translateX(-50%);
+}
+[${MIRROR_LARGE_ATTR}="${MIRROR_LARGE_VALUE}"] .${CLS.root}.${CLS.isCompact} .${CLS.zone}[data-region="left"] {
+  top: ${PADDING_VH}vh;
+  bottom: auto;
+  left: max(${units(bandInsetSideVw, 'vw')}, ${corner});
+}
+[${MIRROR_LARGE_ATTR}="${MIRROR_LARGE_VALUE}"] .${CLS.root}.${CLS.isCompact} .${CLS.zone}[data-region="right"]:not(.${CLS.figureOnly}) {
+  top: ${PADDING_VH}vh;
+  bottom: auto;
+  right: max(${units(bandInsetSideVw, 'vw')}, ${corner});
 }
 .${CLS.root}.${CLS.isDock} .${CLS.zone}[data-region="dock"] {
   left: 50%;
