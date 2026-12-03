@@ -95,13 +95,13 @@ All tests are required and carry no `*`. The design's correctness properties are
     - Ask the user if questions arise.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.7, 5.1_
 
-- [ ] 4. Live check on the deployed site (slice 4)
-  - [~] 4.1 Run the live check and report it honestly
+- [x] 4. Live check on the deployed site (slice 4)
+  - [x] 4.1 Run the live check and report it honestly
     - After the slice 3 deploy, run a Playwright or Chrome script (kept under `.vitest/live/`, not committed) against the Live_Site: HTTP 200 for the page, the art files and the MediaPipe files; the CSP meta tag is present; only the `roshanoommenreji.github.io` origin is requested; Keyboard_Mode reaches the first move
     - Try once with Chrome's `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` flags: start Camera_Mode and confirm framing shows the Mirror_View. If the fake camera cannot be driven, report that the camera check was not done and why, and do not claim it passed
     - Report each result as passed, failed or not done; on a failure, fix it in a new task, not by editing a fixture or threshold
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.6_
-  - [~] 4.2 Write the log entry and the final report
+  - [x] 4.2 Write the log entry and the final report
     - Add an entry to `docs/kiro-log.md` for spec 5, with no personal details, local paths or account IDs
     - Report what changed, test counts, CI status, the live check results, risks and any decision needed; one commit, push to `origin main`, `gh run watch` green
     - Ask the user if questions arise.

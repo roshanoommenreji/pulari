@@ -816,3 +816,16 @@ npm test: 125 files, 2237 passed, 23 skipped. Typecheck, lint and build pass.
 
 Player-feedback task 3.6 ran the four checks for the form meter: npm test 125 files, 2237 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
 Slice 3 is one commit: the pure form meter on the detector's own sample() and HOLD_EVALUATORS, the right-panel bar and hold words, the lunge back-leg hint, the dev-only log, and the layout fit at every tested size. The push deploys spec 5.
+
+## Entry 183: Spec 5 task 4.1, live check and framing fix
+
+Player-feedback task 4.1 checked the deployed spec 5 with headless Chrome and a throwaway DevTools script. The page, art, MediaPipe files and CSP pass, and the page requested only the github.io origin. Keyboard mode reaches the Gaja vadivu card. With Chrome's fake camera, getUserMedia ran once, the pose tracker loaded in under 9 s, and the mirror view and its toggle worked.
+It found one fault: at 1262x648 the framing card, with a two-line hint, covered the top 30 px of the mirror. As layout-only decision D18 the large mirror now measures the card's real bottom edge and fits below it with a 1.5vh gap, falling back to the step size below 0.30H (fitBelow in src/game/mirrorLayout.ts, src/ui/mirrorController.ts, src/main.ts).
+A local preview at 1262x648, 1366x650 and 1920x1080 shows no overlap; the mirror is 0.39H to 0.44H tall. Headless Chrome here has three local en-US voices, so speech was not silent.
+npm test: 126 files, 2241 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 184: Spec 5 task 4.2, player-feedback closed
+
+Player-feedback task 4.2 closes spec 5: the mirror camera view, spoken guidance with local voices only, and the form meter with the lunge back-leg hint are built and deployed.
+The framing fix from the live check (D18) is committed with this entry and deploys with it. Decisions D13 to D18 are in the design. src/detector, the thresholds, targets and timers are unchanged.
+npm test: 126 files, 2241 passed, 23 skipped. Typecheck, lint and build pass.

@@ -140,6 +140,32 @@ function step(vm: MirrorSource, viewportW: number, viewportH: number): MirrorPla
   return { mode: 'step', box: { x0: cx - width / 2, x1: cx + width / 2, y0: y1 - height, y1 } };
 }
 
+/** Gap kept between the lowest visible text and a Large_Mode Mirror_View, in vh (design D18). */
+export const LARGE_TEXT_GAP_VH = 1.5;
+/** A measured Large_Mode box shorter than this share of the viewport height falls back to Step_Mode (D18). */
+export const LARGE_MEASURED_MIN_FRACTION = 0.3;
+
+/**
+ * Refits a planned Large_Mode box below the text's real bottom edge, measured from the DOM
+ * (`textBottomPx`, viewport pixels). Keeps the planned box's bottom edge, 4:3 and the horizontal centre; the
+ * height is the planned height, or less when the space under the text plus the gap is smaller. Returns
+ * `undefined` when that height is under 0.30H: the caller then uses the Step_Mode box (D18).
+ */
+export function fitBelow(box: Rect, textBottomPx: number, viewportW: number, viewportH: number): Rect | undefined {
+  const bottom = viewportH - (LARGE_INSET_BOTTOM_VH / PERCENT) * viewportH;
+  const top = textBottomPx + (LARGE_TEXT_GAP_VH / PERCENT) * viewportH;
+  const height = Math.min(box.y1 - box.y0, bottom - top, viewportW / MIRROR_ASPECT);
+  if (!(height >= LARGE_MEASURED_MIN_FRACTION * viewportH)) return undefined;
+  const width = height * MIRROR_ASPECT;
+  const cx = viewportW / 2;
+  return { x0: cx - width / 2, x1: cx + width / 2, y0: bottom - height, y1: bottom };
+}
+
+/** The Step_Mode plan for a screen, used when a measured Large_Mode box does not fit (D18). */
+export function stepPlan(vm: MirrorSource, viewportW: number, viewportH: number): MirrorPlan {
+  return step(vm, viewportW, viewportH);
+}
+
 const HIDDEN: MirrorPlan = { mode: 'hidden', box: undefined };
 
 /**

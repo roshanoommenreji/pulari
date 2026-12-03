@@ -3,7 +3,7 @@ import type { UiAction } from '../session/viewModel';
 import { CAMERA_VIEW_LABEL, CAMERA_VIEW_TITLE } from '../session/texts';
 import { BUTTON_MIN_HEIGHT_EM, MUTE_INSET_VH, cssClamp } from './hudLayout';
 import type { Rect } from './hudLayout';
-import { MIRROR_LARGE_ATTR, MIRROR_LARGE_VALUE } from './overlayStyles';
+import { CLS, MIRROR_LARGE_ATTR, MIRROR_LARGE_VALUE } from './overlayStyles';
 import { COLORS } from './theme';
 
 /**
@@ -42,6 +42,10 @@ export interface MirrorJoints {
 export interface MirrorKit {
   /** Where the view goes for this state at this viewport size (`mirrorRect`, already told the play mode). */
   plan(state: RenderState, viewportW: number, viewportH: number): MirrorPlanLike;
+  /** Refits a Large_Mode box below the measured text bottom (`fitBelow`); `undefined` means use `step`. */
+  fit?(box: Rect, textBottomPx: number, viewportW: number, viewportH: number): Rect | undefined;
+  /** The Step_Mode plan for this state, the fallback when `fit` returns `undefined`. */
+  step?(state: RenderState, viewportW: number, viewportH: number): MirrorPlanLike;
   /** The bones to draw for these joint alphas (`mirrorBones`). */
   bones(jointAlphas: ReadonlyArray<number>): ReadonlyArray<MirrorBoneLike>;
   /** The skeleton's CSS colour. */
@@ -294,11 +298,52 @@ export function createMirrorController(
     ctx.globalAlpha = 1;
   }
 
+  // D18: the real bottom edge of the visible text, from layout boxes only (no video pixels).
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => remeasure());
+  let measuredBottom = Number.NaN;
+
+  function textZones(): HTMLElement[] {
+    const zones = Array.from(host.querySelectorAll<HTMLElement>(`.${CLS.zone}[data-region]`));
+    return zones.filter(
+      (z) =>
+        !z.hidden &&
+        ['card', 'left', 'right'].includes(z.dataset['region'] ?? '') &&
+        !z.classList.contains(CLS.figureOnly),
+    );
+  }
+
+  function measureTextBottom(): number {
+    let bottom = 0;
+    for (const zone of textZones()) {
+      observer?.observe(zone);
+      const r = zone.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) bottom = Math.max(bottom, r.bottom);
+    }
+    return bottom;
+  }
+
+  function remeasure(): void {
+    if (host.getAttribute(MIRROR_LARGE_ATTR) !== MIRROR_LARGE_VALUE) return;
+    if (measureTextBottom() !== measuredBottom) layout();
+  }
+
+  /** Large_Mode: place the box under the measured text, or fall back to Step_Mode. */
+  function refine(state: RenderState, plan: MirrorPlanLike): MirrorPlanLike {
+    if (plan.mode !== 'large' || plan.box === undefined || kit.fit === undefined) return plan;
+    setLarge(true); // the text moves to the top first, then it is measured
+    measuredBottom = measureTextBottom();
+    const { w, h } = size();
+    const fitted = kit.fit(plan.box, measuredBottom, w, h);
+    if (fitted !== undefined) return { mode: 'large', box: fitted };
+    return kit.step === undefined ? plan : kit.step(state, w, h);
+  }
+
   function layout(): void {
     button.setAttribute('aria-pressed', String(on));
     const state = lastState;
     // Keyboard_Mode has no camera: the view is hidden whatever the planner says (Requirement 2.6).
-    const plan = state === undefined || !on || state.mode !== 'camera' ? undefined : kit.plan(state, size().w, size().h);
+    const planned = state === undefined || !on || state.mode !== 'camera' ? undefined : kit.plan(state, size().w, size().h);
+    const plan = state === undefined || planned === undefined ? undefined : refine(state, planned);
     const box = plan === undefined ? undefined : shownBox(plan);
     if (plan === undefined || box === undefined) {
       park();
@@ -327,6 +372,7 @@ export function createMirrorController(
       return on;
     },
     destroy(): void {
+      observer?.disconnect();
       park();
       wrapper.remove();
       button.remove();

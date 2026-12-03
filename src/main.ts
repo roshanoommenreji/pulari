@@ -6,7 +6,7 @@ import { toViewModel } from './session/viewModel';
 import { meterSpaceFor } from './ui/hudLayout';
 import type { UiAction } from './session/viewModel';
 import { mirrorBones, mirrorSkeleton } from './game/mirrorDraw';
-import { mirrorRect } from './game/mirrorLayout';
+import { fitBelow, mirrorRect, stepPlan } from './game/mirrorLayout';
 import { SHADOW_COLOUR } from './game/shadowDraw';
 import { createMirrorController } from './ui/mirrorController';
 import type { MirrorKit } from './ui/mirrorController';
@@ -38,13 +38,17 @@ const SKELETON_CSS_COLOUR = `#${SHADOW_COLOUR.toString(16).padStart(6, '0')}`;
  * The Mirror_View's planner and skeleton helpers, built from `src/game` for `src/ui` (which may not
  * import it). The play mode is read from the state: `mirrorRect` hides the view in Keyboard_Mode.
  */
+function mirrorSource(state: Parameters<typeof toViewModel>[0]): ReturnType<typeof toViewModel> & { meter: ReturnType<typeof meterSpaceFor> | undefined } {
+  const item = state.move === undefined ? undefined : ROUTINE.find((r) => r.moveId === state.move?.moveId);
+  const meter = item === undefined ? undefined : meterSpaceFor(item.kind, item.moveId === 'ashva-vadivu');
+  return { ...toViewModel(state), meter };
+}
+
 const mirrorKit: MirrorKit = {
   // The Right_Panel is planned with the Form_Meter's worst-case room, so the Step_Mode box keeps clear of it (D17).
-  plan: (state, w, h) => {
-    const item = state.move === undefined ? undefined : ROUTINE.find((r) => r.moveId === state.move?.moveId);
-    const meter = item === undefined ? undefined : meterSpaceFor(item.kind, item.moveId === 'ashva-vadivu');
-    return mirrorRect(state.screen, { ...toViewModel(state), meter }, w, h, state.mode === 'camera' ? 'camera' : 'keyboard');
-  },
+  plan: (state, w, h) => mirrorRect(state.screen, mirrorSource(state), w, h, state.mode === 'camera' ? 'camera' : 'keyboard'),
+  fit: fitBelow,
+  step: (state, w, h) => stepPlan(mirrorSource(state), w, h),
   bones: mirrorBones,
   colour: SKELETON_CSS_COLOUR,
 };
