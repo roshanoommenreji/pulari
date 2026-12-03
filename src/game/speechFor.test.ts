@@ -5,7 +5,7 @@ import type { RenderState } from '../session/renderState';
 import * as texts from '../session/texts';
 import { INTRO_TEXTS, HINT_TEXTS, SPEECH_COUNT_WORDS, SPEECH_HOW_TO } from '../session/texts';
 import { moveRender, state } from './cues.testSupport';
-import { EMPTY_SPEECH_MEMORY, HINT_REPEAT_MS, speechFor, speechForDawn } from './speechFor';
+import { EMPTY_SPEECH_MEMORY, HINT_REPEAT_MS, lungeHintVisible, speechFor, speechForDawn } from './speechFor';
 import type { SpeechMemory } from './speechFor';
 
 const RUNS = { numRuns: 100 };
@@ -186,5 +186,75 @@ describe('speech lines', () => {
   });
   it('spoken framing and calibrating words match the spec', () => {
     expect(texts.SPEECH_FRAMING).toBe('Step back until your whole body is in view.');
+  });
+});
+
+describe('the Lunge_Hint', () => {
+  const s = state();
+  const words15 = (t: string) => t.trim().split(/\s+/).length <= 15;
+
+  it('is in texts.ts and at most 15 words', () => {
+    expect(texts.LUNGE_HINT).toBe('Keep your back leg long.');
+    expect(words15(texts.LUNGE_HINT)).toBe(true);
+  });
+
+  it('with no signal, or an unchanged one, says nothing (Property 4)', () => {
+    expect(speechFor(s, s, 0, M).utterances).toEqual([]);
+    expect(speechFor(s, s, 0, M, { prevBlocked: true, blocked: true }).utterances).toEqual([]);
+    expect(speechFor(s, s, 0, M, { prevBlocked: false, blocked: false }).utterances).toEqual([]);
+  });
+
+  it('speaks on the rising edge, then not within 8000 ms, and shows for 3000 ms', () => {
+    const first = speechFor(s, s, 1000, M, { prevBlocked: false, blocked: true });
+    expect(first.utterances).toEqual([{ kind: 'hint', text: texts.LUNGE_HINT }]);
+    expect(lungeHintVisible(first.memory, 1000)).toBe(true);
+    expect(lungeHintVisible(first.memory, 3999)).toBe(true);
+    expect(lungeHintVisible(first.memory, 4000)).toBe(false);
+    const again = speechFor(s, s, 5000, first.memory, { prevBlocked: false, blocked: true });
+    expect(again.utterances).toEqual([]);
+    const later = speechFor(s, s, 9000, first.memory, { prevBlocked: false, blocked: true });
+    expect(later.utterances).toHaveLength(1);
+  });
+
+  // Feature: player-feedback, Property 11: the Lunge_Hint is shown and spoken at most once per 8000 ms
+  it('Property 11: over a long run of blocked frames it is shown and spoken at most once per 8000 ms', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.integer({ min: 1, max: 500 }), fc.boolean()), { minLength: 50, maxLength: 600 }),
+        (steps) => {
+          let mem: SpeechMemory = M;
+          let now = 0;
+          let wasBlocked = false;
+          let shownBefore = false;
+          const spoken: number[] = [];
+          const shownStarts: number[] = [];
+          // A long continuous block first, then arbitrary flicker.
+          const run = [...Array.from({ length: 300 }, () => [33, true] as const), ...steps];
+          for (const [gap, blocked] of run) {
+            now += gap;
+            const r = speechFor(s, s, now, mem, { prevBlocked: wasBlocked, blocked });
+            mem = r.memory;
+            if (r.utterances.length > 0) spoken.push(now);
+            const shown = lungeHintVisible(mem, now);
+            if (shown && !shownBefore) shownStarts.push(now);
+            shownBefore = shown;
+            wasBlocked = blocked;
+          }
+          expect(spoken.length).toBeGreaterThanOrEqual(1);
+          for (const list of [spoken, shownStarts]) {
+            for (let i = 1; i < list.length; i++) {
+              expect((list[i] ?? 0) - (list[i - 1] ?? 0)).toBeGreaterThanOrEqual(HINT_REPEAT_MS);
+            }
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('does not alter the state it reads', () => {
+    const before = JSON.stringify(s);
+    speechFor(s, s, 0, M, { prevBlocked: false, blocked: true });
+    expect(JSON.stringify(s)).toBe(before);
   });
 });

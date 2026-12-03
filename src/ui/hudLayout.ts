@@ -1,3 +1,4 @@
+import { LUNGE_HINT, METER_ADJUST, METER_IN_POSITION } from '../session/texts';
 import type { OverlayLayout, OverlayViewModel } from '../session/viewModel';
 
 /**
@@ -202,7 +203,7 @@ export function panelMaxWidth(region: 'left' | 'right', viewportW: number, viewp
 // ------------------------------------------------------------- Regions
 
 /** The parts of the overlay. Which region holds which part depends on the layout. */
-export const PARTS = ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hud', 'countdown', 'hint', 'buttons'] as const;
+export const PARTS = ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hud', 'meter', 'countdown', 'hint', 'buttons'] as const;
 export type Part = (typeof PARTS)[number];
 /**
  * `card`: the centred card. `left`, `right`: the two Compact_Step panels.
@@ -247,7 +248,7 @@ export function partsOf(layout: HudLayout, region: Region): ReadonlyArray<Part> 
       return region === 'card' ? ['headline', 'linesMain', 'hud', 'countdown', 'hint', 'buttons'] : [];
     case 'compact':
       if (region === 'left') return ['headline', 'linesMain', 'countdown', 'hint', 'buttons'];
-      return region === 'right' ? ['hud'] : [];
+      return region === 'right' ? ['hud', 'meter'] : [];
     case 'intro':
       return region === 'intro' ? ['headline', 'linesMain', 'targetRow', 'linesExtra', 'hint', 'buttons'] : [];
   }
@@ -272,7 +273,29 @@ export type TextBlock =
   | { readonly kind: 'countdown'; readonly text: string }
   | { readonly kind: 'hint'; readonly text: string }
   /** The Intro_Card's target line with the countdown on the same row. */
-  | { readonly kind: 'row'; readonly texts: ReadonlyArray<string> };
+  | { readonly kind: 'row'; readonly texts: ReadonlyArray<string> }
+  /** The Form_Meter's thin track (rep moves), `FILL_BAR_VH` high. It carries no text. */
+  | { readonly kind: 'meterBar' };
+
+/**
+ * What the Form_Meter draws under the count of the Right_Panel, as plain data for the layout:
+ * whether a rep bar shows and the plain lines under it (the hold word, the Lunge_Hint).
+ * The overlay draws the same things from `meterPlan` and `setLungeHint`.
+ */
+export interface MeterSpace {
+  readonly bar: boolean;
+  readonly lines: ReadonlyArray<string>;
+}
+
+/**
+ * The widest the meter can be for a move: a rep move has the bar and, for the lunge, the Lunge_Hint
+ * line; a hold move has the longer of its two words. Layout checks use this worst case so the panel
+ * and the Mirror_View keep the same size while the meter changes.
+ */
+export function meterSpaceFor(kind: 'reps' | 'hold', lungeHint: boolean): MeterSpace {
+  if (kind === 'hold') return { bar: false, lines: [METER_IN_POSITION.length >= METER_ADJUST.length ? METER_IN_POSITION : METER_ADJUST] };
+  return { bar: true, lines: lungeHint ? [LUNGE_HINT] : [] };
+}
 
 export interface RegionPlan {
   readonly region: Region;
@@ -285,7 +308,11 @@ export interface RegionPlan {
  * What `planRegions` reads: an `OverlayViewModel`, or the display view model
  * of `overlayLogic.ts` whose layout may be `dock`.
  */
-export type PlanSource = Omit<OverlayViewModel, 'layout'> & { readonly layout: HudLayout };
+export type PlanSource = Omit<OverlayViewModel, 'layout'> & {
+  readonly layout: HudLayout;
+  /** The Form_Meter's room in the Right_Panel. Absent: no meter is planned. */
+  readonly meter?: MeterSpace | undefined;
+};
 
 /** What each region of a view model holds. Regions with nothing to show are left out. */
 export function planRegions(vm: PlanSource): RegionPlan[] {
@@ -307,6 +334,14 @@ export function planRegions(vm: PlanSource): RegionPlan[] {
         return (intro?.gentler ?? []).filter(nonEmpty).map((text) => ({ kind: 'line', text, reserve: true }));
       case 'hud':
         return vm.hud === undefined ? [] : [{ kind: 'count', text: vm.hud.countText }];
+      case 'meter':
+        // Drawn from the separate meter argument, not the view model: planned only when the caller names its space.
+        return vm.meter === undefined
+          ? []
+          : [
+              ...(vm.meter.bar ? [{ kind: 'meterBar' } as const] : []),
+              ...vm.meter.lines.map((text) => ({ kind: 'line', text, reserve: false }) as const),
+            ];
       case 'countdown':
         return vm.countdown === undefined || vm.layout === 'intro' ? [] : [{ kind: 'countdown', text: vm.countdown.label }];
       case 'hint':

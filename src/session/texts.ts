@@ -362,3 +362,12 @@ export const SPEECH_SIDE_LEFT = 'Now the left side.';
 export const SPEECH_SKIP_OFFER = 'No rush. Moving on soon.';
 export const SPEECH_BREATHE_IN = 'Breathe in.';
 export const SPEECH_BREATHE_OUT = 'Breathe out.';
+
+// ----------------------------------------------------------- Form meter
+
+/** Composed, player-feedback Requirement 4.3. Shown in gold when a hold pose is right. A plain statement, no praise or grade. */
+export const METER_IN_POSITION = 'In position';
+/** Composed, player-feedback Requirement 4.3. Shown in the plain colour otherwise. An invitation to move, not a fault. */
+export const METER_ADJUST = 'Adjust';
+/** Verbatim, player-feedback Requirement 4.5. The Lunge_Hint, shown and spoken when the other knee is also bent. */
+export const LUNGE_HINT = 'Keep your back leg long.';

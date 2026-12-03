@@ -60,6 +60,7 @@ const PURE_RENDER_MODULES = [
   "src/game/mirrorDraw.ts",
   "src/game/mirrorLayout.ts",
   "src/game/speechFor.ts",
+  "src/game/formMeter.ts",
   "src/ui/hudLayout.ts",
   "src/ui/layoutEstimate.ts",
   "src/ui/overlayLogic.ts",

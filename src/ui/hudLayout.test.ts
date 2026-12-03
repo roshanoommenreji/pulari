@@ -172,7 +172,8 @@ describe('region plan', () => {
   });
 
   it('puts the count in the Right_Panel and the name, side line and buttons in the Left_Panel', () => {
-    expect(partsOf('compact', 'right')).toEqual(['hud']);
+    // The Form_Meter sits under the count (player-feedback D10).
+    expect(partsOf('compact', 'right')).toEqual(['hud', 'meter']);
     expect(partsOf('compact', 'left')).toContain('headline');
     expect(partsOf('compact', 'left')).toContain('linesMain');
     expect(partsOf('compact', 'left')).toContain('buttons');

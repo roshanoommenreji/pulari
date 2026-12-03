@@ -98,6 +98,7 @@ describe("ESLint boundaries", () => {
       "src/game/mirrorDraw.ts",
       "src/game/mirrorLayout.ts",
       "src/game/speechFor.ts",
+      "src/game/formMeter.ts",
     ];
     const PURE_UI = [
       "src/ui/hudLayout.ts",

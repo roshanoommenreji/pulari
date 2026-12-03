@@ -5,6 +5,8 @@ import { partsOf, regionsOf, splitIntroLines } from './hudLayout';
 import type { Part, Region } from './hudLayout';
 import { createFigureSvg, sizeFigureSvg, updateFigureSvg } from './figureSvg';
 import type { FigureShape, IntroFigureBoxFn, MoveFigureSource } from './figureSvg';
+import { meterPlan } from './meterView';
+import type { MeterInput } from './meterView';
 import { CLS, overlayCss } from './overlayStyles';
 import { displayViewModel, dockKindOf, fillWidth, isToggleAction, structureKey } from './overlayLogic';
 import type { DisplayViewModel } from './overlayLogic';
@@ -19,9 +21,15 @@ import type { DisplayViewModel } from './overlayLogic';
  * Not unit-tested (no DOM test environment); checked by hand in a browser.
  */
 export interface OverlayController {
-  render(state: RenderState): void;
+  /**
+   * `meter` is the Form_Meter's view, a separate argument and not a RenderState field
+   * (player-feedback Requirement 4.9). Undefined in Keyboard_Mode.
+   */
+  render(state: RenderState, meter?: MeterInput): void;
   /** Sets the Mute_Button's state (it is not part of the RenderState). */
   setMuted(muted: boolean): void;
+  /** Shows the Lunge_Hint under the meter, or hides it with undefined (player-feedback R4.5). */
+  setLungeHint(text: string | undefined): void;
   destroy(): void;
 }
 
@@ -128,6 +136,25 @@ export function createOverlayController(
   const hudBar = doc.createElement('span');
   hudTrack.append(hudBar);
 
+  // The Form_Meter: a track with a fill and a marker (rep moves) or one status word (hold moves).
+  // Built once; `renderMeter` fills it from the separate `meter` argument.
+  const meterEl = doc.createElement('div');
+  meterEl.className = CLS.meter;
+  const meterTrack = doc.createElement('span');
+  meterTrack.className = CLS.meterTrack;
+  meterTrack.setAttribute('aria-hidden', 'true');
+  const meterFill = doc.createElement('span');
+  meterFill.className = CLS.meterFill;
+  const meterMarker = doc.createElement('span');
+  meterMarker.className = CLS.meterMarker;
+  meterTrack.append(meterFill, meterMarker);
+  const meterWord = doc.createElement('p');
+  meterWord.className = CLS.meterWord;
+  // The Lunge_Hint line sits under the meter, in the plain colour, set by `setLungeHint`.
+  const lungeHintEl = doc.createElement('p');
+  lungeHintEl.className = CLS.meterWord;
+  let lungeHintText: string | undefined;
+
   const buttons = doc.createElement('div');
   buttons.className = CLS.buttons;
 
@@ -137,6 +164,7 @@ export function createOverlayController(
     targetRow,
     linesExtra,
     hud,
+    meter: meterEl,
     countdown,
     hint,
     buttons,
@@ -159,6 +187,7 @@ export function createOverlayController(
 
   let lastKey: string | undefined;
   let lastState: RenderState | undefined;
+  let lastMeter: MeterInput | undefined;
   /** The sound's mute flag, set by the caller. Not session state. */
   let muted = false;
 
@@ -299,6 +328,36 @@ export function createOverlayController(
     }
   }
 
+  /** Copies the meter plan, then the Lunge_Hint if one is set, into the meter element. Nothing is drawn without a plan. */
+  function renderMeter(meter: MeterInput | undefined): void {
+    renderMeterPlan(meter);
+    if (lungeHintText !== undefined && meterPlan(meter) !== undefined) {
+      lungeHintEl.textContent = lungeHintText;
+      if (lungeHintEl.parentNode !== meterEl) meterEl.append(lungeHintEl);
+    } else if (lungeHintEl.parentNode === meterEl) {
+      lungeHintEl.remove();
+    }
+  }
+
+  function renderMeterPlan(meter: MeterInput | undefined): void {
+    const plan = meterPlan(meter);
+    if (plan === undefined) {
+      if (meterEl.firstChild !== null) meterEl.replaceChildren();
+      return;
+    }
+    if (plan.kind === 'word') {
+      if (meterEl.firstChild !== meterWord) meterEl.replaceChildren(meterWord);
+      meterWord.textContent = plan.text;
+      meterWord.classList.toggle(CLS.isGold, plan.gold);
+      return;
+    }
+    if (meterEl.firstChild !== meterTrack) meterEl.replaceChildren(meterTrack);
+    meterFill.style.transition = reducedMotion() ? 'none' : '';
+    meterFill.style.width = `${plan.fillPercent}%`;
+    meterFill.classList.toggle(CLS.isGold, plan.gold);
+    meterMarker.style.left = `${plan.markerPercent}%`;
+  }
+
   /** A region with nothing to show is hidden, so it draws no empty panel. */
   function hideEmptyZones(): void {
     for (const zone of zones.values()) {
@@ -313,10 +372,16 @@ export function createOverlayController(
     setMuted(next: boolean): void {
       if (next === muted) return;
       muted = next;
-      if (lastState !== undefined) this.render(lastState);
+      if (lastState !== undefined) this.render(lastState, lastMeter);
     },
-    render(state: RenderState): void {
+    setLungeHint(text: string | undefined): void {
+      if (text === lungeHintText) return;
+      lungeHintText = text;
+      if (lastState !== undefined) this.render(lastState, lastMeter);
+    },
+    render(state: RenderState, meter?: MeterInput): void {
       lastState = state;
+      lastMeter = meter;
       const vm = toViewModel(state, muted);
       muteButton.setAttribute('aria-label', vm.mute.label);
       muteIcon.classList.toggle(CLS.isMuted, vm.mute.muted);
@@ -333,6 +398,7 @@ export function createOverlayController(
       hudText.textContent = vm.hud?.countText ?? '';
       hudBar.style.width = fillWidth(vm.hud?.fillFraction ?? 0);
       updateMoveFigure(vm);
+      renderMeter(meter);
       hideEmptyZones();
     },
     destroy(): void {

@@ -1,7 +1,9 @@
 // Game entry. Keyboard mode and camera mode (the real camera, or a fixture replay in DEV).
-import { DEFAULT_THRESHOLDS, MoveDetector } from './detector';
+import { DEFAULT_THRESHOLDS, MoveDetector, resolveConfig } from './detector';
 import { createPoseAdapter } from './pose/poseAdapter';
+import { ROUTINE } from './session/routine';
 import { toViewModel } from './session/viewModel';
+import { meterSpaceFor } from './ui/hudLayout';
 import type { UiAction } from './session/viewModel';
 import { mirrorBones, mirrorSkeleton } from './game/mirrorDraw';
 import { mirrorRect } from './game/mirrorLayout';
@@ -21,7 +23,7 @@ import { EffectsGovernor } from './game/effectsGovernor';
 import { createPulariGame } from './game/pulariGame';
 import { connectEffects } from './game/reducedMotion';
 import { createDomReducedMotionHost } from './game/reducedMotionHost';
-import { loadDevReplayCamera, loadDevTools } from './game/sessionController';
+import { loadDevReplayCamera, loadDevTools, loadFormMeterLog } from './game/sessionController';
 import type { CameraFactory, MirrorTarget } from './game/sessionController';
 import { PulariScene } from './game/pulariScene';
 import { calibrationFigureShape, introFigureBox, moveFigureShape } from './game/figures';
@@ -37,7 +39,12 @@ const SKELETON_CSS_COLOUR = `#${SHADOW_COLOUR.toString(16).padStart(6, '0')}`;
  * import it). The play mode is read from the state: `mirrorRect` hides the view in Keyboard_Mode.
  */
 const mirrorKit: MirrorKit = {
-  plan: (state, w, h) => mirrorRect(state.screen, toViewModel(state), w, h, state.mode === 'camera' ? 'camera' : 'keyboard'),
+  // The Right_Panel is planned with the Form_Meter's worst-case room, so the Step_Mode box keeps clear of it (D17).
+  plan: (state, w, h) => {
+    const item = state.move === undefined ? undefined : ROUTINE.find((r) => r.moveId === state.move?.moveId);
+    const meter = item === undefined ? undefined : meterSpaceFor(item.kind, item.moveId === 'ashva-vadivu');
+    return mirrorRect(state.screen, { ...toViewModel(state), meter }, w, h, state.mode === 'camera' ? 'camera' : 'keyboard');
+  },
   bones: mirrorBones,
   colour: SKELETON_CSS_COLOUR,
 };
@@ -48,10 +55,15 @@ async function start(stage: HTMLElement): Promise<void> {
   // Mirror_View shows. Creating it opens no camera; `start()` does, once per camera session.
   const adapter = createPoseAdapter();
   /** The real camera. Called each time the player chooses Camera, after the notice. */
-  const realCamera: CameraFactory = (emit) => ({
-    source: createCameraPoseSource(adapter),
-    bridge: new DetectorBridge(new MoveDetector(), emit),
-  });
+  const realCamera: CameraFactory = (emit) => {
+    // One config, resolved once, for the detector and the bridge, so the Form_Meter reads exactly the
+    // thresholds the detector counts with (player-feedback D9). The values are the defaults, as before.
+    const thresholds = resolveConfig();
+    return {
+      source: createCameraPoseSource(adapter),
+      bridge: new DetectorBridge(new MoveDetector(thresholds), emit, thresholds),
+    };
+  };
   // Dev only: `?fixture=` swaps in a replay camera. Always undefined in a production build.
   const replayCamera = await loadDevReplayCamera(window.location.search, clock);
   const camera = replayCamera ?? realCamera;
@@ -106,6 +118,7 @@ async function start(stage: HTMLElement): Promise<void> {
   });
   // Dev only: a no-op in a production build.
   void loadDevTools(ref.app.controller);
+  void loadFormMeterLog(ref.app.controller, clock);
 }
 
 const stage = document.getElementById('app');

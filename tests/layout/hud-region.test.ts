@@ -13,10 +13,24 @@ import type { Box } from '../../src/game/assets/storyMath';
 import {
   COMPACT_BAND,
   INTRO_CARD_REGION,
+  MIN_TEXT_PX,
   compactBandRect,
   introRegionRect,
+  meterSpaceFor,
+  panelMaxWidth,
+  planRegions,
   toPixels,
+  typePx,
 } from '../../src/ui/hudLayout';
+import type { PlanSource, RegionPlan } from '../../src/ui/hudLayout';
+import { estimateRegion } from '../../src/ui/layoutEstimate';
+import { mirrorRect } from '../../src/game/mirrorLayout';
+import type { MoveId } from '../../src/detector';
+import type { RenderState } from '../../src/session/renderState';
+import { ROUTINE } from '../../src/session/routine';
+import type { RoutineItem } from '../../src/session/routine';
+import { INTRO_TEXTS } from '../../src/session/texts';
+import { toViewModel } from '../../src/session/viewModel';
 
 /**
  * The eight Fit_Sizes plus the two ends of the supported aspect range, 1.53 and 2.25
@@ -89,7 +103,110 @@ describe('the Compact_Band is not higher than the sun allows (R24.13)', () => {
   });
 });
 
+// The Right_Panel with the Form_Meter (player-feedback R2.9, R4.1, R4.3, R4.5, task 3.5). The panel sits in the
+// bottom-right corner of the Compact_Band, as wide as its widest line (at most 34%) and as tall as its estimate.
+function rightPanelRect(vm: PlanSource, w: number, h: number): Box {
+  const band = compactBandRect(w, h);
+  const plan = planRegions(vm).find((p) => p.region === 'right') as RegionPlan;
+  const e = estimateRegion('compact', plan, w, h);
+  const width = Math.min(panelMaxWidth('right', w, h), e.widestLinePx);
+  return { x0: band.x1 - width, x1: band.x1, y0: band.y1 - e.heightPx, y1: band.y1 };
+}
+
+/** A playing step of a move, as the real view model sees it. */
+function playingState(moveId: MoveId): RenderState {
+  const item = ROUTINE.find((r) => r.moveId === moveId);
+  if (item === undefined) throw new Error(moveId);
+  return {
+    screen: 'move',
+    mode: 'camera',
+    story: { sunHeight: 0, ghosts: [], phase: 'kalari' },
+    gentler: false,
+    supportAid: false,
+    move: {
+      moveId,
+      displayName: INTRO_TEXTS[moveId].displayName,
+      position: { index: 0, of: 9 },
+      subState: 'playing',
+      side: undefined,
+      progressFraction: 0.5,
+      reps: item.kind === 'reps' ? { done: 5, target: 5 } : undefined,
+      hold: item.kind === 'hold' ? { heldMs: 10000, targetMs: 10000 } : undefined,
+      introCountdownS: undefined,
+      getReadyCountdownS: undefined,
+      movingOnCountdownS: undefined,
+      showSupportToggle: false,
+    },
+    hint: undefined,
+    offerKeyboard: undefined,
+    breath: undefined,
+    streak: undefined,
+    stopVisible: true,
+    stoppedNotice: false,
+  };
+}
+
+function counted(): RenderState {
+  return playingState('gaja-vadivu');
+}
+
+describe.each(SIZES)('the Right_Panel with the meter at %s', (_label, w, h) => {
+  const meterCases = [
+    ['a rep move with the Lunge_Hint', 'ashva-vadivu'],
+    ['a rep move without a hint', 'gaja-vadivu'],
+    ['a hold move', 'vrikshasana'],
+  ] as const;
+
+  it.each(meterCases)('%s: fits its 34%% width, stays in the band and clear of the sun, the ghosts and the Mirror_View', (_n, moveId) => {
+    const item = ROUTINE.find((r) => r.moveId === moveId) as RoutineItem;
+    const state = playingState(moveId);
+    const vm: PlanSource = { ...toViewModel(state), meter: meterSpaceFor(item.kind, moveId === 'ashva-vadivu') };
+    const plan = planRegions(vm).find((p) => p.region === 'right') as RegionPlan;
+    // The meter is part of what is measured.
+    expect(plan.blocks.length).toBeGreaterThan(1);
+    const e = estimateRegion('compact', plan, w, h);
+    expect(e.fitsWidth, `widest line ${e.widestLinePx} of ${e.availableWidthPx}`).toBe(true);
+    expect(e.fitsHeight, `height ${e.heightPx} of ${e.availableHeightPx}`).toBe(true);
+
+    const panel = rightPanelRect(vm, w, h);
+    expect(inside(panel, w, h)).toBe(true);
+    for (const [name, box] of Object.entries(sceneBoxes(w, h))) {
+      expect(intersects(panel, box), `Right_Panel meets the ${name} box`).toBe(false);
+    }
+    const mirror = mirrorRect('move', vm, w, h);
+    expect(mirror.mode).toBe('step');
+    if (mirror.box !== undefined) {
+      expect(intersects(panel, mirror.box), 'Right_Panel meets the Mirror_View').toBe(false);
+      for (const [name, box] of Object.entries(sceneBoxes(w, h))) {
+        expect(intersects(mirror.box, box), `Mirror_View meets the ${name} box`).toBe(false);
+      }
+      // The Left_Panel text is also clear of the Mirror_View.
+      const left = planRegions(vm).find((p) => p.region === 'left') as RegionPlan;
+      const le = estimateRegion('compact', left, w, h);
+      const band = compactBandRect(w, h);
+      const leftBox: Box = {
+        x0: band.x0,
+        x1: band.x0 + Math.min(panelMaxWidth('left', w, h), le.widestLinePx),
+        y0: band.y1 - le.heightPx,
+        y1: band.y1,
+      };
+      expect(intersects(leftBox, mirror.box), 'Left_Panel meets the Mirror_View').toBe(false);
+    }
+  });
+
+  it('text keeps the 32 px floor: no text shrinks to make the meter fit', () => {
+    expect(typePx('body', h)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+    expect(typePx('count', h)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+  });
+});
+
 describe('controls: the checks can fail', () => {
+  it('a Right_Panel made taller than the band is reported as not fitting', () => {
+    const tall: PlanSource = { ...toViewModel(counted()), meter: { bar: true, lines: Array.from({ length: 12 }, () => 'Keep your back leg long.') } };
+    const plan = planRegions(tall).find((p) => p.region === 'right') as RegionPlan;
+    expect(estimateRegion('compact', plan, 1366, 768).fitsHeight).toBe(false);
+  });
+
   it('a band that starts too high (0.40) intersects the sun at 1366 by 768 and at every other size', () => {
     for (const [, w, h] of SIZES) {
       const tooHigh = toPixels({ ...COMPACT_BAND, y0: 0.4 }, w, h);

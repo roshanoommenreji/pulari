@@ -25,6 +25,10 @@ const DEV_IDENTIFIERS = [
   // The dev state page (task 6.7, requirement 20.4): its script and its state table.
   'shotSequence',
   'isShotState',
+  // The Form_Meter console log (player-feedback task 3.4, requirement 4.12).
+  'formMeterLog',
+  'createFormMeterLog',
+  'loadFormMeterLog',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr', 'unpkg', 'storage.googleapis'];
 

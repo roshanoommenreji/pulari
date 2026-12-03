@@ -62,33 +62,33 @@ All tests are required and carry no `*`. The design's correctness properties are
     - Ask the user if questions arise.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.7_
 
-- [ ] 3. Form meter (slice 3)
-  - [~] 3.1 Add the form meter function, the detector bridge getters and the live frame path
+- [x] 3. Form meter (slice 3)
+  - [x] 3.1 Add the form meter function, the detector bridge getters and the live frame path
     - Add `src/game/formMeter.ts` with `formMeter(moveId, mode, frame, thresholds, profile, phase, side, previous?)` returning `{ kind: 'rep' | 'hold' | 'none' }` views: rep moves from `getRepMove(...).sample`, `measureFrame`, the channel's enter threshold and the profile's `neutralAngles` baseline (D6), clamped to 0..1, a duplicated 3-line `crosses()` (D7), `lungeBlocked` for `ashva-vadivu` from `enterAllowed`; hold moves from `HOLD_EVALUATORS`; `none` for an unknown move; the previous view returned unchanged on a low-visibility frame
     - Add `DetectorBridge.holdPhase()` and `DetectorBridge.getThresholds()` (D8); have the `realCamera` factory in `main.ts` resolve one `ThresholdConfig` and pass it to both `MoveDetector` and `DetectorBridge` (D9)
     - Compute the meter in `SessionController.publish()` the same way `buildShadow()` is computed and hand it to the scene and overlay as a separate `meter?: FormMeterView` argument, never a `RenderState` field; no meter in Keyboard_Mode
     - Add `src/game/formMeter.test.ts`: Property 9 (clamped, 0 at baseline, 1 at the threshold, monotone), Property 10 (`lungeBlocked` exactly when the own knee is past `lunge.bentDeg` and the other knee also bent blocks entry, with no jump), Property 12 (a low-visibility frame holds the last view and adds no `passed`), hold `inPosition` with the entry and keep tolerances, `none` for unknown moves, no meter in Keyboard_Mode, and an update within 150 ms of a new frame (fake clock)
     - _Requirements: 1.1, 1.2, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.9, 4.10_
-  - [~] 3.2 Render the meter in the Right_Panel
+  - [x] 3.2 Render the meter in the Right_Panel
     - Add `'meter'` to the `right` case of `partsOf('compact', ...)` in `src/ui/hudLayout.ts`, after `'hud'` (D10); keep the existing shape of `partsOf` and `regionsOf`
     - Render a thin bar with a marker at the Enter_Threshold and a gold fill past it for rep moves, and "In position" in gold or "Adjust" in plain colour for hold moves, in `src/ui/overlayController.ts` and `src/ui/overlayStyles.ts`; use no red and no failure words, and follow the Flash_Rule with no pulsing
     - Add the meter strings ("In position", "Adjust", the Lunge_Hint "Keep your back leg long.") to `src/session/texts.ts`, following culture.md and safety.md
     - Add unit tests: bar fill follows the view, the marker and gold state, the hold words, nothing shown for `none` or in Keyboard_Mode, no red colour in the meter styles, and the meter adds no entry above 3 flashes per second to `flashBudget.ts`
     - _Requirements: 1.6, 4.1, 4.3, 4.8, 4.10, 4.13_
-  - [~] 3.3 Add the lunge hint with its rate limit, shown and spoken
+  - [x] 3.3 Add the lunge hint with its rate limit, shown and spoken
     - Show the Lunge_Hint in the Right_Panel when `lungeBlocked` is true, at most once per 8000 ms; add a `hint` utterance for it to `speechFor.ts` using the same per-kind memory, so the spoken and the shown hint share one limit
     - Add tests: Property 11 (over a long run of continuously blocked frames, the hint is shown and spoken at most once per 8000 ms of simulated time), the hint does not change what counts, and the hint text is in `texts.ts` and at most 15 words
     - _Requirements: 3.14, 4.5, 4.6_
-  - [~] 3.4 Add development logging and prove it is absent from `dist`
+  - [x] 3.4 Add development logging and prove it is absent from `dist`
     - Log the Meter_Value and the threshold once per second behind `if (import.meta.env.DEV)` in `src/game`, and for a lunge both knee angles and the blocked reason; load it by a dynamic import gated like `loadDevTools`; never log from `src/detector/`
     - Add `'formMeterLog'` (and any other new log identifier) to `DEV_IDENTIFIERS` in `tests/build/no-dev-code.test.ts`, so the test fails if the built JavaScript contains it
     - Add a unit test that the log fires once per second in a development build with a fake clock and stays silent when the DEV flag is false
     - _Requirements: 4.11, 4.12_
-  - [~] 3.5 Test the Right_Panel fit with the meter at the eight Fit_Sizes
+  - [x] 3.5 Test the Right_Panel fit with the meter at the eight Fit_Sizes
     - Extend `tests/layout/overflow.test.ts` and `tests/layout/hud-region.test.ts` so the Right_Panel count includes the meter line (rep bar, hold word and the Lunge_Hint text) at the eight Fit_Sizes and at aspects 1.53 and 2.25: the text fits its 34% width budget, does not intersect the Sun_Path, a Ghost_Box or the Mirror_View, and no text shrinks
     - If a size fails, fix the layout (not a threshold or fixture) and record the reason in `design.md` first
     - _Requirements: 2.9, 4.1, 4.3, 4.5_
-  - [~] 3.6 Checkpoint: slice 3 checks, commit, push, CI, deploy
+  - [x] 3.6 Checkpoint: slice 3 checks, commit, push, CI, deploy
     - Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`; commit only if all four pass
     - One commit with a summary line, a short list of what changed and the test counts; stage only intended files
     - Push to `origin main`, run `gh run watch` until CI and the deploy job are green, and report the result; fix a CI failure before starting group 4

@@ -21,8 +21,8 @@ import {
 import { toViewModel } from '../../src/session/viewModel';
 import type { OverlayLayout, OverlayViewModel } from '../../src/session/viewModel';
 import { LAMP, SUN_RADIUS, SUN_X, coverTransform, logicalToViewport, sunY } from '../../src/game/assets/storyMath';
-import { dockLimits, dockRect, planRegions } from '../../src/ui/hudLayout';
-import type { DockKind, RegionPlan } from '../../src/ui/hudLayout';
+import { dockLimits, dockRect, meterSpaceFor, planRegions } from '../../src/ui/hudLayout';
+import type { DockKind, MeterSpace, PlanSource, RegionPlan } from '../../src/ui/hudLayout';
 import { estimateRegion, estimateText, wrapLines } from '../../src/ui/layoutEstimate';
 
 /** The eight fit sizes (R24.15). The band is 0.38 of the height (y0 0.60). */
@@ -179,7 +179,7 @@ function moveCases(
 }
 /** Every string of a region plan, so a failure names the exact text. */
 function stringsOf(plan: RegionPlan): string {
-  const blocks = plan.blocks.map((b) => (b.kind === 'row' ? b.texts.join(' | ') : b.text));
+  const blocks = plan.blocks.map((b) => (b.kind === 'row' ? b.texts.join(' | ') : b.kind === 'meterBar' ? '(meter bar)' : b.text));
   return [...blocks, ...plan.buttons.map((b) => `[${b}]`)].map((s) => JSON.stringify(s)).join(' ');
 }
 
@@ -187,10 +187,20 @@ interface Overflow {
   readonly where: string;
 }
 
+/**
+ * The Form_Meter's worst-case room in the Right_Panel of a Compact_Step (player-feedback D10, D17):
+ * the bar for a rep move, the longer hold word for a hold move, plus the Lunge_Hint line for the lunge.
+ */
+function meterOf(state: RenderState): MeterSpace | undefined {
+  if (state.screen !== 'move' || state.move === undefined) return undefined;
+  const item = ROUTINE.find((r) => r.moveId === state.move?.moveId);
+  return item === undefined ? undefined : meterSpaceFor(item.kind, item.moveId === 'ashva-vadivu');
+}
+
 function overflowsOf(cases: ReadonlyArray<Case>, sizes = FIT_SIZES): Overflow[] {
   const out: Overflow[] = [];
   for (const { label, state } of cases) {
-    const vm = toViewModel(state);
+    const vm: PlanSource = { ...toViewModel(state), meter: meterOf(state) };
     const plans = planRegions(vm);
     for (const [w, h] of sizes) {
       for (const plan of plans) {
@@ -276,6 +286,44 @@ describe('the overflow estimate (R24.15, R24.19)', () => {
   });
 });
 
+// The Form_Meter in the Right_Panel (player-feedback Requirements 2.9, 4.1, 4.3, 4.5, task 3.5): the rep bar,
+// the hold words and the Lunge_Hint line under the count, at the eight Fit_Sizes and at aspects 1.53 and 2.25.
+// The text keeps its 32 px floor (typePx), so "no text shrinks" is the fit check passing with the real sizes.
+const METER_SIZES: ReadonlyArray<readonly [number, number]> = [...FIT_SIZES, [1530, 1000], [1800, 800]];
+
+describe('the Form_Meter fits the Right_Panel (player-feedback R2.9, R4.1, R4.3, R4.5)', () => {
+  const steps: ReadonlyArray<MoveRenderSubState> = ['playing', 'hinted'];
+
+  it('plans the meter bar and the Lunge_Hint line for the lunge, the hold word for a hold, and nothing for no meter', () => {
+    const lunge = planRegions({ ...toViewModel(moveState('ashva-vadivu', 'playing', false, undefined)), meter: meterOf(moveState('ashva-vadivu', 'playing', false, undefined)) });
+    const right = lunge.find((p) => p.region === 'right') as RegionPlan;
+    expect(right.blocks.map((b) => b.kind)).toEqual(['count', 'meterBar', 'line']);
+    expect(stringsOf(right)).toContain('Keep your back leg long.');
+    const hold = moveState('vrikshasana', 'playing', false, undefined);
+    const holdRight = planRegions({ ...toViewModel(hold), meter: meterOf(hold) }).find((p) => p.region === 'right') as RegionPlan;
+    expect(stringsOf(holdRight)).toContain('In position');
+    const none = planRegions(toViewModel(moveState('ashva-vadivu', 'playing', false, undefined))).find((p) => p.region === 'right') as RegionPlan;
+    expect(none.blocks.map((b) => b.kind)).toEqual(['count']);
+  });
+
+  it('every Right_Panel with the meter fits its 34% width and the band height at the ten sizes', () => {
+    expect(overflowsOf(moveCases('compact', 'none', steps), METER_SIZES).map((o) => o.where)).toEqual([]);
+    expect(overflowsOf(moveCases('compact', 'hinted', steps), METER_SIZES).map((o) => o.where)).toEqual([]);
+  });
+
+  it('every other Compact_Step with the meter space fits at the ten sizes', () => {
+    const others: ReadonlyArray<MoveRenderSubState> = ['getReady', 'recalibrating', 'offer'];
+    expect(overflowsOf(moveCases('compact', 'none', others), METER_SIZES).map((o) => o.where)).toEqual([]);
+  });
+
+  it('the Right_Panel with the meter is taller than without it (control: the estimate sees the meter)', () => {
+    const state = moveState('ashva-vadivu', 'playing', false, undefined);
+    const vm = toViewModel(state);
+    const pick = (v: PlanSource) => estimateRegion('compact', planRegions(v).find((p) => p.region === 'right') as RegionPlan, 1366, 768);
+    expect(pick({ ...vm, meter: meterOf(state) }).heightPx).toBeGreaterThan(pick(vm).heightPx);
+  });
+});
+
 // Hint placement on the get-ready, recalibrating, offer and Intro_Card steps: Requirement 24,
 // criteria 20 to 22 (design D77). The hint replaces the text it competes with.
 describe('hints on the get-ready, recalibrating, offer and Intro_Card steps (R24.20 to R24.22)', () => {
@@ -324,7 +372,7 @@ function dockPlanOf(state: RenderState, extraTitle: boolean): RegionPlan {
   const plan = planRegions(vm).find((p) => p.region === 'dock');
   if (plan === undefined) throw new Error(`no dock plan for ${state.screen}`);
   if (!extraTitle) return plan;
-  const texts = plan.blocks.flatMap((b) => (b.kind === 'row' ? b.texts : [b.text]));
+  const texts = plan.blocks.flatMap((b) => (b.kind === 'row' ? b.texts : b.kind === 'meterBar' ? [] : [b.text]));
   const blocks = [...plan.blocks];
   if (!texts.includes(TITLE_MALAYALAM)) blocks.splice(1, 0, { kind: 'headline', text: TITLE_MALAYALAM });
   if (!texts.includes(TITLE_HOOK)) blocks.splice(2, 0, { kind: 'line', text: TITLE_HOOK, reserve: false });

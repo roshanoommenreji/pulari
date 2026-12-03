@@ -1,5 +1,8 @@
+import { resolveConfig } from '../detector';
 import type {
+  CalibrationProfile,
   DetectorEvent,
+  ThresholdConfig,
   GuidanceKind,
   HoldMoveId,
   HoldStartOptions,
@@ -53,6 +56,8 @@ interface ActiveHold {
   lastMs: number;
   /** All sides done: later events are ignored. */
   finished: boolean;
+  /** The detector has credited hold time since the last (re)start or break: the keep tolerance applies. */
+  keeping: boolean;
 }
 
 interface ActiveReps {
@@ -73,10 +78,38 @@ export class DetectorBridge {
   private watchingBody = false;
   private framesSeen = false;
 
-  constructor(detector: BridgeDetector, emit: (input: SessionInput) => void) {
+  private readonly thresholds: ThresholdConfig;
+
+  /**
+   * `thresholds` is the config the detector was built with (player-feedback D9), so the Form_Meter
+   * reads the values the detector counts with. Without it the defaults apply, as `new MoveDetector()` does.
+   */
+  constructor(detector: BridgeDetector, emit: (input: SessionInput) => void, thresholds?: ThresholdConfig) {
     this.detector = detector;
     this.emit = emit;
+    this.thresholds = thresholds ?? resolveConfig();
     detector.setPlayMode('standing');
+  }
+
+  /** The thresholds the detector was built with (read-only, player-feedback D8). */
+  getThresholds(): ThresholdConfig {
+    return this.thresholds;
+  }
+
+  /** The detector's current Calibration_Profile, or undefined before the first one. */
+  getCalibrationProfile(): CalibrationProfile | undefined {
+    return this.detector.getCalibrationProfile();
+  }
+
+  /**
+   * Which tolerance set the hold in progress is on (player-feedback D8): `entry` while the detector
+   * is seeking the pose, `keep` once it has credited hold time. Undefined when no hold is active.
+   * It follows the detector's `hold-progress` and `hold-broken` events, so it is one frame behind the tracker.
+   */
+  holdPhase(): 'entry' | 'keep' | undefined {
+    const hold = this.hold;
+    if (hold === undefined || hold.finished) return undefined;
+    return hold.keeping ? 'keep' : 'entry';
   }
 
   /** Initial calibration (after framing). */
@@ -247,6 +280,7 @@ export class DetectorBridge {
       baseMs: 0,
       lastMs: 0,
       finished: false,
+      keeping: false,
     };
     this.hold = hold;
     this.startDetectorHold(hold, this.holdTargetMs(hold));
@@ -273,6 +307,7 @@ export class DetectorBridge {
   }
 
   private startDetectorHold(hold: ActiveHold, targetMs: number): void {
+    hold.keeping = false; // the detector starts the side seeking
     const opts: HoldStartOptions = { moveId: hold.moveId, targetMs };
     if (hold.side !== undefined) opts.side = hold.side;
     if (hold.item.balance) opts.supportAid = this.supportAid;
@@ -291,6 +326,7 @@ export class DetectorBridge {
     const hold = this.holdFor(event.moveId, event.side);
     if (hold === undefined) return;
     hold.lastMs = event.holdMs;
+    hold.keeping = true;
     this.emit({
       kind: 'holdProgress',
       ...(hold.side !== undefined ? { side: hold.side } : {}),
@@ -311,6 +347,7 @@ export class DetectorBridge {
     if (hold === undefined) return;
     hold.baseMs = 0;
     hold.lastMs = 0;
+    hold.keeping = false;
     this.emit({ kind: 'holdBroken', ...(hold.side !== undefined ? { side: hold.side } : {}) });
   }
 

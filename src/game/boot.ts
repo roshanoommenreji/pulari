@@ -1,4 +1,5 @@
 import { createInitialState } from '../session/sessionMachine';
+import { LUNGE_HINT } from '../session/texts';
 import { toRenderState } from '../session/renderState';
 import type { RenderState } from '../session/renderState';
 import type { DateClock, StreakStore } from '../session/streak';
@@ -12,7 +13,7 @@ import { KeyboardInputSource } from './input/keyboardInputSource';
 import { SessionController } from './sessionController';
 import type { CameraFactory, MirrorTarget, RenderTarget, SceneTarget } from './sessionController';
 import type { SpeechEngine } from './speechEngine';
-import { EMPTY_SPEECH_MEMORY, speechFor } from './speechFor';
+import { EMPTY_SPEECH_MEMORY, lungeHintVisible, speechFor } from './speechFor';
 import type { SpeechMemory } from './speechFor';
 import type { VisibilityHost } from './visibilityHost';
 
@@ -125,16 +126,29 @@ export function bootPulari(deps: BootDeps): PulariApp {
     sessionScreen = next.screen;
   });
   const speech = deps.speech;
-  if (speech !== undefined) {
-    deps.gestureHost?.onFirstGesture(() => speech.onFirstGesture());
+  if (speech !== undefined) deps.gestureHost?.onFirstGesture(() => speech.onFirstGesture());
+  // The planner runs even without a speech engine: its per-kind memory also limits how often the
+  // Lunge_Hint is shown (player-feedback R4.5, R4.6), so the spoken and shown hint share one limit.
+  {
     let memory: SpeechMemory = EMPTY_SPEECH_MEMORY;
     let before = controller.renderState;
-    controller.onRenderStateChanged((next) => {
+    let wasBlocked = false;
+    let hintShown = false;
+    controller.onRenderStateChanged((next, meter) => {
+      const nowMs = deps.clock.nowMs();
       // Stop or Esc back to the title ends the session: cancel any speech.
-      if (before.screen !== 'title' && next.screen === 'title') speech.cancel();
-      const result = speechFor(before, next, deps.clock.nowMs(), { ...memory, speaking: speech.isSpeaking });
+      if (before.screen !== 'title' && next.screen === 'title') speech?.cancel();
+      const blocked = meter?.kind === 'rep' && meter.lungeBlocked;
+      const lunge = meter === undefined ? undefined : { prevBlocked: wasBlocked, blocked };
+      const result = speechFor(before, next, nowMs, { ...memory, speaking: speech?.isSpeaking ?? false }, lunge);
       memory = result.memory;
-      for (const utterance of result.utterances) speech.say(utterance);
+      if (speech !== undefined) for (const utterance of result.utterances) speech.say(utterance);
+      const show = lungeHintVisible(memory, nowMs);
+      if (show !== hintShown) {
+        hintShown = show;
+        overlayRef.target?.setLungeHint?.(show ? LUNGE_HINT : undefined);
+      }
+      wasBlocked = blocked;
       before = next;
     });
   }

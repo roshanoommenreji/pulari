@@ -43,7 +43,7 @@ describe('the title screen view model', () => {
     const plan = planRegions(displayViewModel(toViewModel(render('title'))));
     expect(plan).toHaveLength(1);
     expect(plan[0]?.region).toBe('dock');
-    expect(plan[0]?.blocks.map((b) => (b.kind === 'row' ? '' : b.text))).toEqual([
+    expect(plan[0]?.blocks.map((b) => (b.kind === 'row' || b.kind === 'meterBar' ? '' : b.text))).toEqual([
       TITLE_HEADLINE,
       TITLE_MALAYALAM,
       TITLE_HOOK,

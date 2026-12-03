@@ -10,6 +10,9 @@ import type { MsClock } from './clock';
 import type { DetectorBridge } from './detectorBridge';
 import type { InputSource } from './input/inputSource';
 import type { PoseSource, PoseSourceError } from './poseSource';
+import { formMeter } from './formMeter';
+import type { FormMeterView } from './formMeter';
+import type { FormMeterLogInput } from './formMeterLog';
 import { shadowFromPoseFrame } from './shadowLayout';
 import type { ShadowJoints } from './shadowLayout';
 import type { VisibilityHost } from './visibilityHost';
@@ -25,9 +28,15 @@ import type { VisibilityHost } from './visibilityHost';
 type Unsubscribe = () => void;
 
 export interface RenderTarget {
-  render(state: RenderState): void;
+  /**
+   * `meter` is the Form_Meter view, passed beside the RenderState and never inside it
+   * (player-feedback Requirement 1.1). Undefined in keyboard mode and off the playing steps.
+   */
+  render(state: RenderState, meter?: FormMeterView): void;
   /** The Mute_Button's state. Optional: only the real overlay draws a button. */
   setMuted?(muted: boolean): void;
+  /** The Lunge_Hint text to show in the Right_Panel, or undefined to hide it. Optional like `setMuted`. */
+  setLungeHint?(text: string | undefined): void;
 }
 
 export interface SceneTarget {
@@ -36,7 +45,7 @@ export interface SceneTarget {
    * RenderState so `src/session` never carries pose data (haunted-ui-and-audio
    * Requirement 12.1). Undefined in keyboard mode and when no frame has come.
    */
-  applyRenderState(state: RenderState, shadow?: ShadowJoints): void;
+  applyRenderState(state: RenderState, shadow?: ShadowJoints, meter?: FormMeterView): void;
 }
 
 /**
@@ -61,7 +70,9 @@ export type CameraBridge = Pick<
   | 'processFrame'
   | 'tick'
   | 'reset'
->;
+> &
+  /** What the Form_Meter reads. Optional so a camera without them (a replay, a test fake) simply has no meter. */
+  Partial<Pick<DetectorBridge, 'holdPhase' | 'getThresholds' | 'getCalibrationProfile'>>;
 
 export interface CameraParts {
   readonly source: PoseSource;
@@ -77,6 +88,8 @@ interface CameraSession {
   /** The latest frame and when it arrived, for the player Shadow. */
   latestFrame?: PoseFrame;
   latestFrameAtMs?: number;
+  /** The last Form_Meter view and its Move, so a frame that cannot be measured keeps it. */
+  lastMeter?: { readonly moveId: MoveId; readonly view: FormMeterView };
 }
 
 export interface SessionControllerOptions {
@@ -161,6 +174,17 @@ export async function loadDevTools(controller: SessionController): Promise<void>
   }
 }
 
+/**
+ * Dev only: turns on the once-per-second Form_Meter console log. `./formMeterLog` is reached
+ * only through this dynamic import behind `import.meta.env.DEV`, so a production build drops it.
+ */
+export async function loadFormMeterLog(controller: SessionController, clock: MsClock): Promise<void> {
+  if (import.meta.env.DEV) {
+    const dev = await import('./formMeterLog');
+    controller.setMeterLogger(dev.createFormMeterLog(clock));
+  }
+}
+
 /** The session input a UI action stands for in the current render, if any. */
 export function uiActionToInput(action: UiAction, render: RenderState): SessionInput | undefined {
   switch (action) {
@@ -213,10 +237,12 @@ export class SessionController {
   private session: CameraSession | undefined;
   /** Camera results waiting for the next update, in arrival order. */
   private readonly cameraQueue: SessionInput[] = [];
-  private readonly subscribers = new Set<(state: RenderState) => void>();
+  private readonly subscribers = new Set<(state: RenderState, meter?: FormMeterView) => void>();
   private readonly unsubscribes: Unsubscribe[];
   /** Dev only. Never set in production. */
   private capture: CaptureObserver | undefined;
+  /** Dev only. Never set in production. */
+  private meterLog: ((input: FormMeterLogInput) => void) | undefined;
 
   constructor(options: SessionControllerOptions) {
     this.options = options;
@@ -237,7 +263,8 @@ export class SessionController {
     return this.render;
   }
 
-  onRenderStateChanged(callback: (state: RenderState) => void): Unsubscribe {
+  /** `meter` is the same Form_Meter view the overlay got, passed beside the state (player-feedback R4.9). */
+  onRenderStateChanged(callback: (state: RenderState, meter?: FormMeterView) => void): Unsubscribe {
     this.subscribers.add(callback);
     return () => {
       this.subscribers.delete(callback);
@@ -256,6 +283,11 @@ export class SessionController {
     this.apply({ kind: 'tick' }, nowMs);
     this.render = toRenderState(this.state, nowMs);
     this.publish();
+  }
+
+  /** Dev only (see `loadFormMeterLog`). */
+  setMeterLogger(logger: ((input: FormMeterLogInput) => void) | undefined): void {
+    this.meterLog = logger;
   }
 
   /** Dev only (see `loadDevTools`). */
@@ -457,10 +489,48 @@ export class SessionController {
     mirror.update(this.render, frame, ageMs);
   }
 
+  /**
+   * The Form_Meter for this publish: camera mode, on a Move's running steps, from the latest frame
+   * and the thresholds, profile and hold phase the detector bridge is using (player-feedback D8, D9).
+   * Undefined in keyboard mode, before a frame, or when the bridge cannot say.
+   */
+  private buildMeter(): FormMeterView | undefined {
+    const session = this.session;
+    const move = this.render.move;
+    const bridge = session?.parts?.bridge;
+    if (this.render.mode !== 'camera' || session === undefined || move === undefined) return undefined;
+    if (move.subState !== 'playing' && move.subState !== 'hinted' && move.subState !== 'offer') return undefined;
+    const frame = session.latestFrame;
+    if (frame === undefined || bridge?.getThresholds === undefined) return undefined;
+    const previous = session.lastMeter?.moveId === move.moveId ? session.lastMeter.view : undefined;
+    const view = formMeter(
+      move.moveId,
+      'standing',
+      frame,
+      bridge.getThresholds(),
+      bridge.getCalibrationProfile?.(),
+      bridge.holdPhase?.(),
+      move.side,
+      previous,
+      this.render.supportAid,
+    );
+    session.lastMeter = { moveId: move.moveId, view };
+    this.meterLog?.({
+      moveId: move.moveId,
+      side: move.side,
+      frame,
+      thresholds: bridge.getThresholds(),
+      profile: bridge.getCalibrationProfile?.(),
+      view,
+    });
+    return view;
+  }
+
   private publish(): void {
-    this.options.overlay.render(this.render);
-    this.options.scene.applyRenderState(this.render, this.buildShadow());
+    const meter = this.buildMeter();
+    this.options.overlay.render(this.render, meter);
+    this.options.scene.applyRenderState(this.render, this.buildShadow(), meter);
     this.publishMirror();
-    for (const callback of [...this.subscribers]) callback(this.render);
+    for (const callback of [...this.subscribers]) callback(this.render, meter);
   }
 }

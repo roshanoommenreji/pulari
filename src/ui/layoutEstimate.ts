@@ -167,6 +167,8 @@ function estimateBlock(block: TextBlock, layout: HudLayout, viewportH: number, w
       const bar = (FILL_BAR_VH / PERCENT) * viewportH;
       return { heightPx: text.heightPx + gap + bar, widestLinePx: text.widestLinePx };
     }
+    case 'meterBar':
+      return { heightPx: (FILL_BAR_VH / PERCENT) * viewportH, widestLinePx: 0 };
     case 'hint': {
       const { fontPx, bold } = roleStyle('body', viewportH);
       const padX = 2 * HINT_PAD_X_EM * fontPx;

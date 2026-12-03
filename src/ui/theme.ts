@@ -28,6 +28,11 @@ export const COLORS = {
   fillTrack: '#2a2342',
   fillBar: '#ffd98a',
   focusRing: '#7fd1ff',
+  /** The Form_Meter: a pale lavender fill before the threshold, lamp gold past it. No red. */
+  meterTrack: '#2a2342',
+  meterFill: '#b7a6e6',
+  meterGold: '#ffd98a',
+  meterMarker: '#f7f1e3',
   /** The still calibration figure and its glow. Drawing only, no text on it. */
   figureLine: '#ffd98a',
   figureGlow: '#ffb347',

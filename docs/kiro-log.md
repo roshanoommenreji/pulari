@@ -778,3 +778,41 @@ npm test: 121 files, 2130 passed, 23 skipped. Typecheck, lint and build pass.
 
 Player-feedback task 2.4 ran the four checks for spoken guidance: npm test 121 files, 2130 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
 Slice 2 is one commit: the speech planner, the local-voice speech engine with ducking, the boot wiring, the README sentence and decision D14.
+
+## Entry 177: Spec 5 task 3.1, form meter function
+
+Player-feedback task 3.1 added the pure src/game/formMeter.ts with its tests. For rep moves it reads the detector's own sample() with the calibrated thresholds: 0 at the calibration neutral angle, 1 at the enter threshold, passed only past it with entry allowed. Holds use HOLD_EVALUATORS in the detector's phase. The lunge sets lungeBlocked when the other knee blocks entry.
+detectorBridge.ts gained read-only getters (thresholds, hold phase, calibration profile). main.ts now resolves one threshold config for the detector and the bridge; a test shows the detector's events are identical to before. sessionController.ts passes the meter as a separate argument in camera mode only. src/detector and src/session are unchanged.
+The meter reads the raw frame, the counter a smoothed one, so it can run slightly ahead of the count.
+npm test: 122 files, 2166 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 178: Spec 5 task 3.2, meter in the right panel
+
+Player-feedback task 3.2 drew the form meter under the count in the right panel (src/ui/hudLayout.ts, overlayController.ts, overlayStyles.ts, theme.ts, the new pure src/ui/meterView.ts). Rep moves get a thin bar with a threshold marker at 80% of its width and a gold fill past it; holds show 'In position' in gold or 'Adjust' in plain text. No red, no pulse, a 100 ms fill transition and none under reduced motion.
+Decision D15: the marker sits at 80% so the bar can show movement past the counting point. The meter adds no flash row, because its colour changes only on crossing the threshold.
+New strings METER_IN_POSITION, METER_ADJUST and LUNGE_HINT are in texts.ts; the hook review found no problem. hudLayout.test.ts now expects the meter part.
+npm test: 123 files, 2180 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 179: Spec 5 task 3.3, lunge back-leg hint
+
+Player-feedback task 3.3 shows 'Keep your back leg long.' under the meter for 3 s, and speaks it, when the lunge becomes blocked by the other knee. src/game/speechFor.ts takes an optional lunge signal and keeps the shown and spoken hint under one 8 s limit; boot.ts, sessionController.ts and overlayController.ts carry it.
+Decision D16: the hint fires on the change to blocked, like the other hints, so an unchanged state still says nothing. A real MoveDetector run gives identical events with and without the hint.
+npm test: 125 files, 2192 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 180: Spec 5 task 3.4, dev-only meter log
+
+Player-feedback task 3.4 added src/game/formMeterLog.ts, loaded only in development by a dynamic import behind import.meta.env.DEV, and hooked into sessionController.ts and main.ts. Once a second it logs the move, side, meter value, raw enter value, calibrated and default thresholds, both knee angles, and for the lunge a reason: counted, not deep enough, other knee bent, jumping or no reading.
+tests/build/no-dev-code.test.ts now fails if any of the three logger names reach the production build. src/detector is only read.
+Without a calibration profile the lunge samples nothing and the log says 'no reading', which a capture run can tell apart from a threshold problem.
+npm test: 124 files, 2186 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 181: Spec 5 task 3.5, right panel fit with the meter
+
+Player-feedback task 3.5 made the layout plan in src/ui/hudLayout.ts and layoutEstimate.ts count the meter bar and its line, so the gap and mirror box are computed for the panel as drawn. main.ts passes the worst case for the current move, so the mirror box does not change size as the meter changes.
+tests/layout/overflow.test.ts and hud-region.test.ts check a rep bar, a rep bar with the lunge hint, and a hold word at the eight Fit_Sizes and aspects 1.53 and 2.25. All fit the 34% budget, clear the sun path, ghosts and mirror view, and keep the 32 px floor, so no fix was needed (D17).
+npm test: 125 files, 2237 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 182: Spec 5 task 3.6, slice 3 checkpoint
+
+Player-feedback task 3.6 ran the four checks for the form meter: npm test 125 files, 2237 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
+Slice 3 is one commit: the pure form meter on the detector's own sample() and HOLD_EVALUATORS, the right-panel bar and hold words, the lunge back-leg hint, the dev-only log, and the layout fit at every tested size. The push deploys spec 5.

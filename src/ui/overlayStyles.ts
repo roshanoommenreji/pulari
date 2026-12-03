@@ -33,6 +33,12 @@ export const CLS = {
   hud: 'pulari-hud',
   hudText: 'pulari-hud-text',
   hudFill: 'pulari-hud-fill',
+  meter: 'pulari-meter',
+  meterTrack: 'pulari-meter-track',
+  meterFill: 'pulari-meter-fill',
+  meterMarker: 'pulari-meter-marker',
+  meterWord: 'pulari-meter-word',
+  isGold: 'is-gold',
   buttons: 'pulari-buttons',
   button: 'pulari-button',
   emphasised: 'is-emphasised',
@@ -67,6 +73,51 @@ export const MIRROR_LARGE_ATTR = 'data-pulari-mirror';
 export const MIRROR_LARGE_VALUE = 'large';
 
 const PERCENT = 100;
+
+/** The longest the meter fill takes to move, in ms (design D15; Requirement 4.7 allows 150 ms). */
+export const METER_TRANSITION_MS = 100;
+
+/**
+ * The Form_Meter's rules (design D15): a thin track, a marker, a fill that turns gold past the
+ * marker, and a status word. No red, no animation, no pulsing (Flash_Rule). The fill's width
+ * eases for at most `METER_TRANSITION_MS`, and not at all under reduced motion. The text keeps the
+ * body size (the 32 px floor).
+ */
+export function meterCss(): string {
+  const body = cssClamp('body');
+  return `
+.${CLS.meter} { display: flex; flex-direction: column; gap: ${BLOCK_GAP_VH}vh; min-width: 0; }
+.${CLS.meter}:empty { display: none; }
+.${CLS.meterTrack} {
+  position: relative;
+  display: block;
+  height: ${FILL_BAR_VH}vh;
+  border-radius: 0.25em;
+  background: ${COLORS.meterTrack};
+  overflow: hidden;
+}
+.${CLS.meterFill} {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: ${COLORS.meterFill};
+  transition: width ${METER_TRANSITION_MS}ms linear;
+}
+.${CLS.meterFill}.${CLS.isGold} { background: ${COLORS.meterGold}; }
+.${CLS.meterMarker} {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.2vh;
+  background: ${COLORS.meterMarker};
+}
+.${CLS.meterWord} { margin: 0; min-width: 0; font-size: ${body}; color: ${COLORS.text}; overflow-wrap: anywhere; }
+.${CLS.meterWord}.${CLS.isGold} { color: ${COLORS.meterGold}; }
+@media (prefers-reduced-motion: reduce) {
+  .${CLS.meterFill} { transition: none; }
+}
+`;
+}
 
 /** A number of vw or vh as a short CSS value. */
 function units(value: number, unit: 'vw' | 'vh'): string {
@@ -248,6 +299,7 @@ export function overlayCss(): string {
   width: 0;
   background: ${COLORS.fillBar};
 }
+${meterCss()}
 .${CLS.buttons} {
   display: flex;
   flex-wrap: wrap;
