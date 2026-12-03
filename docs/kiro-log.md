@@ -753,3 +753,28 @@ npm test: 118 files, 2071 passed, 23 skipped. Typecheck, lint and build pass.
 
 Player-feedback task 1.5 ran the four checks for the mirror camera view: npm test 118 files, 2071 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
 The commit also carries the new player-feedback and haunted-story specs (requirements, design, tasks), written in one pass with the scope the user approved, so the specs land before their code.
+
+## Entry 173: Spec 5 task 2.2, speech engine and ducking
+
+Player-feedback task 2.2 added src/game/speechEngine.ts: pickVoice uses local voices only (localService true), en-IN first then any English, and re-picks on voiceschanged. It speaks one utterance at a time, says nothing before the first gesture, and mute cancels and silences it. A missing speechSynthesis means silence while the game runs on.
+mix.ts gained DUCK_LEVEL 0.4 with a 0.12 s ramp and audioEngine.ts gained setDuck; the speech engine ducks through an injected port, so it never imports the audio engine. Optional rate and pitch are kept for spec 6's narration.
+Tests: 68 passed across the speech and audio files. The full run had one failure, in texts.test.ts, from task 2.1's side lines; it is resolved in task 2.1. Typecheck, lint and build pass.
+
+## Entry 174: Spec 5 task 2.1, speech planner and spoken lines
+
+Player-feedback task 2.1 added the spoken lines to src/session/texts.ts (each at most 15 words, with nine how-to lines) and the pure src/game/speechFor.ts with its property tests. An unchanged state says nothing, an instruction beats a count, and a hint is spoken at most once per 8 s. The dawn hook returns nothing until spec 6.
+The old game-session test for D69 banned 'Now the right side' in every string. As decision D14 the two spoken side lines are exempt by name: they are said once when the side changes and never shown, and a test checks src/ui never uses them.
+The texts hook found the new lines fine. It flagged the older forward-bend intro line, 'until your hands reach your knees or lower', as a possible push for depth; that is an instruction line, so it was left for the user.
+npm test: 120 files, 2125 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 175: Spec 5 task 2.3, speech wired into boot
+
+Player-feedback task 2.3 wired the speech planner and engine into src/game/boot.ts and src/main.ts. Each render-state change runs speechFor next to the sound cues, the engine starts on the first gesture, mute silences it, it ducks the audio engine while speaking, and Stop or Esc cancels it. speechEngine.ts gained a public cancel().
+README 'Art and sound sources' gained: 'Spoken prompts use the browser's built-in text-to-speech, with local voices only.'
+The new src/game/boot.speech.test.ts drives the real boot wiring with fakes.
+npm test: 121 files, 2130 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 176: Spec 5 task 2.4, slice 2 checkpoint
+
+Player-feedback task 2.4 ran the four checks for spoken guidance: npm test 121 files, 2130 passed, 23 skipped; typecheck, lint and build pass; src/detector unchanged.
+Slice 2 is one commit: the speech planner, the local-voice speech engine with ducking, the boot wiring, the README sentence and decision D14.

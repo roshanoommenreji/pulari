@@ -13,6 +13,12 @@ export const MAX_VOICES = 6;
 /** Master level when not muted. Leaves headroom before the limiter. */
 export const MASTER_LEVEL = 0.8;
 
+/** Master gain factor while an utterance is speaking (player-feedback, Requirement 3.19). */
+export const DUCK_LEVEL = 0.4;
+
+/** Seconds the master gain takes to move to or from the ducked level. */
+export const DUCK_RAMP_S = 0.12;
+
 /** Cue gain by phase: Kalari is the loudest, yoga and breath are calmer. */
 export const PHASE_GAIN: Readonly<Record<'kalari' | 'yoga' | 'breath', number>> = Object.freeze({
   kalari: 1.0,

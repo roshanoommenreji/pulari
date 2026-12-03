@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngine, LIMITER } from './audioEngine';
 import { makeFakeContext } from './fakeAudio.testSupport';
 import { createDomGestureHost } from './gestureHost';
-import { MASTER_LEVEL, MAX_VOICES, PHASE_GAIN, VOICE_BUDGET, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel } from './mix';
+import { DUCK_LEVEL, DUCK_RAMP_S, MASTER_LEVEL, MAX_VOICES, PHASE_GAIN, VOICE_BUDGET, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel } from './mix';
 
 const makeFake = makeFakeContext;
 
@@ -216,5 +216,44 @@ describe('gesture host', () => {
     keydown();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(handlers.size).toBe(0);
+  });
+});
+
+describe('speech ducking', () => {
+  it('ramps the master gain down to DUCK_LEVEL and back, never a jump', () => {
+    const s = setup();
+    s.engine.onFirstGesture();
+    const master = s.gains[0]!;
+    s.clock.time = 2;
+    s.engine.setDuck(true);
+    expect(master.gain.calls).toEqual([
+      { kind: 'set', value: MASTER_LEVEL, time: 2 },
+      { kind: 'linear', value: MASTER_LEVEL * DUCK_LEVEL, time: 2 + DUCK_RAMP_S },
+    ]);
+    expect(master.gain.value).toBe(MASTER_LEVEL);
+    master.gain.calls.length = 0;
+    s.clock.time = 5;
+    s.engine.setDuck(false);
+    expect(master.gain.calls[1]).toEqual({ kind: 'linear', value: MASTER_LEVEL, time: 5 + DUCK_RAMP_S });
+  });
+
+  it('ignores a repeated state, stays at 0 while muted, and honours a duck made before the context exists', () => {
+    const s = setup();
+    s.engine.setDuck(true);
+    s.engine.onFirstGesture();
+    const master = s.gains[0]!;
+    expect(master.gain.value).toBe(MASTER_LEVEL * DUCK_LEVEL);
+    s.engine.setDuck(true);
+    expect(master.gain.calls).toEqual([]);
+    s.engine.setMuted(true);
+    s.engine.setDuck(false);
+    expect(master.gain.value).toBe(0);
+    expect(master.gain.calls).toEqual([]);
+    s.engine.setMuted(false);
+    expect(master.gain.value).toBe(MASTER_LEVEL);
+  });
+
+  it('DUCK_LEVEL is 0.4', () => {
+    expect(DUCK_LEVEL).toBe(0.4);
   });
 });

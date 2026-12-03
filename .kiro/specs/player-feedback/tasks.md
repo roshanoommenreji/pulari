@@ -39,23 +39,23 @@ All tests are required and carry no `*`. The design's correctness properties are
     - Ask the user if questions arise.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.7_
 
-- [ ] 2. Spoken guidance (slice 2)
-  - [~] 2.1 Add the speech planner and its strings, and test it
+- [x] 2. Spoken guidance (slice 2)
+  - [x] 2.1 Add the speech planner and its strings, and test it
     - Add the speech lines to `src/session/texts.ts` (framing, calibrating, get-ready, "Next: <move name>." plus a how-to line per move, count words, "Hold.", "Done.", the two side lines, "No rush. Moving on soon.", "Breathe in.", "Breathe out."), each at most 15 words, with correct move names, no shame and a gentler option where one applies
     - Add `src/game/speechFor.ts` with `speechFor(prev, next, nowMs, memory)` returning at most one utterance and the new `SpeechMemory`: the trigger table of the design, the `SPEECH_PRIORITY` order (hold start and end, side change, screen and intro, hint, count), a count dropped when an instruction fires or `memory.speaking` is true, a per-kind hint limit of 8000 ms, a local breath-cycle check (D4), and a `speechForDawn` hook that always returns `undefined`
     - Add `src/game/speechFor.test.ts`: Property 4 (`speechFor(s, s, ...)` is empty and repeated calls are equal), Property 5 (instruction beats count), Property 6 (hint at most once per 8000 ms), one example test per listed transition, and a test that every line comes from `texts.ts` and is at most 15 words
     - _Requirements: 1.6, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16, 3.17_
-  - [~] 2.2 Add the speech engine, audio ducking and their tests
+  - [x] 2.2 Add the speech engine, audio ducking and their tests
     - Add `src/game/speechEngine.ts` with `pickVoice`, the `SpeechSynthesisLike` types and `SpeechEngine` (`say`, `setMuted`, `onFirstGesture`): local voices only, `en-IN` first, then any English; re-pick on `voiceschanged`; silent for good when no `speechSynthesis` or no local English voice; `say()` cancels then speaks, one utterance at a time; nothing before the first gesture; Mute cancels mid-utterance
     - Add `DUCK_LEVEL = 0.4` to `mix.ts` and `AudioEngine.setDuck(on)`; the engine calls an injected `{ setDuck(on) }` port on speak and on `onend`, so it never imports `AudioEngine`
     - Add `src/game/speechEngine.test.ts` with a fake `speechSynthesis`: Property 7 (never two utterances at once), Property 8 (`pickVoice` local-only, `en-IN` first), silence with no voice and the game still working, voices loading late, nothing before the first gesture, Mute on and cancel, ducking on and off, and no network request
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.18, 3.19, 3.20, 3.22_
-  - [~] 2.3 Wire speech into boot and update the README
+  - [x] 2.3 Wire speech into boot and update the README
     - In `boot.ts`, keep one `SpeechMemory`, call `speechFor(previous, next, clock.nowMs(), memory)` beside the existing `cues`/`audio.onCue` hook in `onRenderStateChanged`, store the returned memory and pass each utterance to `SpeechEngine.say`; call `SpeechEngine.onFirstGesture()` next to `audio.onFirstGesture()`, `SpeechEngine.setMuted` next to `audio.setMuted`, and give the engine the real `speechSynthesis` only in a browser
     - Add the sentence to the README section "Art and sound sources": spoken prompts use the browser's built-in text-to-speech, with local voices only
     - Add a unit test with a fake clock, fake `speechSynthesis` and a scripted `RenderState` sequence: the planner output reaches the engine, a muted game says nothing, and the README sentence is present
     - _Requirements: 3.4, 3.18, 3.21, 3.22_
-  - [~] 2.4 Checkpoint: slice 2 checks, commit, push, CI
+  - [x] 2.4 Checkpoint: slice 2 checks, commit, push, CI
     - Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`; commit only if all four pass
     - One commit with a summary line, a short list of what changed and the test counts; stage only intended files
     - Push to `origin main`, run `gh run watch`, and report the result; fix a CI failure before starting group 3

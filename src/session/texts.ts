@@ -316,3 +316,49 @@ export const CONTINUE_LABEL = 'Continue';
 export function streakLine(days: number): string {
   return days === 1 ? `Streak: ${days} day` : `Streak: ${days} days`;
 }
+
+// --------------------------------------------------------- Spoken lines
+
+/**
+ * Composed, player-feedback Requirement 3. Every spoken line is at most 15
+ * words. Hints are spoken with the same text that is shown (`HINT_TEXTS`).
+ */
+export const SPEECH_FRAMING = 'Step back until your whole body is in view.';
+export const SPEECH_CALIBRATING = 'Stand still, arms at your sides.';
+export const SPEECH_GET_READY = 'Get ready.';
+/** "Next: Gaja vadivu." The name is the short Move name, without its gloss. */
+export function speechNextMove(displayName: string): string {
+  return `Next: ${shortMoveName(displayName)}.`;
+}
+/** One short how-to line per Move, from the intro instruction lines. */
+export const SPEECH_HOW_TO: Readonly<Record<MoveId, string>> = Object.freeze({
+  'gaja-vadivu': 'Clasp your hands forward, bend both knees, then stand tall.',
+  'ashva-vadivu': 'Step forward into a short lunge, then step back. Left foot first.',
+  'kalari-leg-swing': 'Swing one straight leg forward to knee height, then lower it.',
+  'side-dodge': 'Step to one side, then come back to the same spot.',
+  pranamasana: 'Palms together at your chest. Hold, and breathe easily.',
+  'hasta-uttanasana': 'Reach both arms straight up overhead, and hold.',
+  'standing-forward-bend': 'Fold forward slowly and bend your knees as much as you like.',
+  'virabhadrasana-ii': 'Step wide, bend the front knee, arms out wide. A wall or chair is fine.',
+  vrikshasana: 'Foot on calf or inner thigh, never the knee. A wall or chair is fine.',
+});
+/** Count words; index 0 is the first rep. Enough for the largest rep target. */
+export const SPEECH_COUNT_WORDS: ReadonlyArray<string> = Object.freeze([
+  'One',
+  'Two',
+  'Three',
+  'Four',
+  'Five',
+  'Six',
+  'Seven',
+  'Eight',
+  'Nine',
+  'Ten',
+]);
+export const SPEECH_HOLD_START = 'Hold.';
+export const SPEECH_HOLD_END = 'Done.';
+export const SPEECH_SIDE_RIGHT = 'Now the right side.';
+export const SPEECH_SIDE_LEFT = 'Now the left side.';
+export const SPEECH_SKIP_OFFER = 'No rush. Moving on soon.';
+export const SPEECH_BREATHE_IN = 'Breathe in.';
+export const SPEECH_BREATHE_OUT = 'Breathe out.';

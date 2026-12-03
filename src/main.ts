@@ -15,6 +15,7 @@ import type { PulariApp } from './game/boot';
 import { createDateClock, createMsClock } from './game/clock';
 import { createCameraPoseSource } from './game/cameraPoseSource';
 import { DetectorBridge } from './game/detectorBridge';
+import { SpeechEngine, createBrowserSpeech } from './game/speechEngine';
 import { createDomKeyboardHost } from './game/input/keyboardHost';
 import { EffectsGovernor } from './game/effectsGovernor';
 import { createPulariGame } from './game/pulariGame';
@@ -55,6 +56,13 @@ async function start(stage: HTMLElement): Promise<void> {
   const replayCamera = await loadDevReplayCamera(window.location.search, clock);
   const camera = replayCamera ?? realCamera;
   const ref: { app?: PulariApp } = {};
+  const audio = new AudioEngine(createBrowserAudioContext, () => performance.now());
+  // The real speechSynthesis, only in a browser that has it. Local voices only (see speechEngine.ts).
+  const browserSpeech = createBrowserSpeech();
+  const speech =
+    browserSpeech !== undefined
+      ? new SpeechEngine(browserSpeech.synth, browserSpeech.makeUtterance, { setDuck: (on) => audio.setDuck(on) })
+      : undefined;
   // One update per Phaser frame; the controller reads its own clock (D25).
   const visibility = createDomVisibilityHost();
   // The effects level: read the reduced-motion setting now and on change, pause on a hidden tab.
@@ -78,7 +86,8 @@ async function start(stage: HTMLElement): Promise<void> {
         { now: () => performance.now(), reducedMotion: () => reducedMotionHost.matches() },
       ),
     camera,
-    audio: new AudioEngine(createBrowserAudioContext, () => performance.now()),
+    audio,
+    ...(speech !== undefined ? { speech } : {}),
     gestureHost: createDomGestureHost(),
     // A dev replay has no camera video, so it gets no Mirror_View.
     ...(replayCamera === undefined

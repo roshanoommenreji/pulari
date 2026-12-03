@@ -11,6 +11,9 @@ import type { KeyboardHost } from './input/keyboardHost';
 import { KeyboardInputSource } from './input/keyboardInputSource';
 import { SessionController } from './sessionController';
 import type { CameraFactory, MirrorTarget, RenderTarget, SceneTarget } from './sessionController';
+import type { SpeechEngine } from './speechEngine';
+import { EMPTY_SPEECH_MEMORY, speechFor } from './speechFor';
+import type { SpeechMemory } from './speechFor';
 import type { VisibilityHost } from './visibilityHost';
 
 /**
@@ -41,6 +44,8 @@ export interface BootDeps {
   readonly audio?: AudioEngine;
   /** Where the first gesture comes from. Needed with `audio`. */
   readonly gestureHost?: GestureHost;
+  /** The spoken-guidance engine. Built by the composition root; absent in tests and without a browser. */
+  readonly speech?: SpeechEngine;
   /**
    * The Camera_Source's existing video element (`adapter.video`), for the Mirror_View. It is only
    * handed on, never cloned, re-sourced or stopped here. Needed with `createMirror`.
@@ -67,6 +72,7 @@ export function bootPulari(deps: BootDeps): PulariApp {
   const overlayRef: { target?: RenderTarget } = {};
   const toggleMute = (): void => {
     muted = deps.audio !== undefined ? deps.audio.toggleMuted() : !muted;
+    deps.speech?.setMuted(muted);
     overlayRef.target?.setMuted?.(muted);
   };
 
@@ -118,6 +124,20 @@ export function bootPulari(deps: BootDeps): PulariApp {
     if (sessionScreen === 'title' && next.screen !== 'title') setMirror(true);
     sessionScreen = next.screen;
   });
+  const speech = deps.speech;
+  if (speech !== undefined) {
+    deps.gestureHost?.onFirstGesture(() => speech.onFirstGesture());
+    let memory: SpeechMemory = EMPTY_SPEECH_MEMORY;
+    let before = controller.renderState;
+    controller.onRenderStateChanged((next) => {
+      // Stop or Esc back to the title ends the session: cancel any speech.
+      if (before.screen !== 'title' && next.screen === 'title') speech.cancel();
+      const result = speechFor(before, next, deps.clock.nowMs(), { ...memory, speaking: speech.isSpeaking });
+      memory = result.memory;
+      for (const utterance of result.utterances) speech.say(utterance);
+      before = next;
+    });
+  }
   const audio = deps.audio;
   if (audio !== undefined) {
     // No context before the first click or key; a hidden tab suspends the sound.

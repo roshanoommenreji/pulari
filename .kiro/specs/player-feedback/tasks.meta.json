@@ -96,6 +96,16 @@
         "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796311560723
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317669336
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796318705435
       }
     ],
     "2.2 Add the speech engine, audio ducking and their tests": [
@@ -103,6 +113,16 @@
         "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796311560943
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796317669879
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796318244251
       }
     ],
     "2.3 Wire speech into boot and update the README": [
@@ -110,6 +130,16 @@
         "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796311561076
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796318736589
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796319224509
       }
     ],
     "2.4 Checkpoint: slice 2 checks, commit, push, CI": [
@@ -117,6 +147,16 @@
         "executionId": "0b0a63a0-bf1d-4309-87bb-2cb67ed75b55",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796311561217
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796319287228
+      },
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796319486894
       }
     ],
     "3.1 Add the form meter function, the detector bridge getters and the live frame path": [
@@ -180,6 +220,13 @@
         "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
         "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
         "timestamp": 1796317429942
+      }
+    ],
+    "2. Spoken guidance (slice 2)": [
+      {
+        "executionId": "9ebb0dae-a319-43c0-b293-a459a0692921",
+        "chatSessionId": "sess_940ee904-af37-4d5b-82b1-1fde35274faa",
+        "timestamp": 1796319487137
       }
     ]
   }

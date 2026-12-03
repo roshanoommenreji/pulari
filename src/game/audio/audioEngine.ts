@@ -7,7 +7,7 @@
  * mute lives in memory only.
  */
 import type { Cue, Phase } from '../cues';
-import { MASTER_LEVEL, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel, phaseGain } from './mix';
+import { DUCK_LEVEL, DUCK_RAMP_S, MASTER_LEVEL, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel, phaseGain } from './mix';
 import { buildAmbience, buildChirp, buildVoice } from './synth';
 import { DAWN_AMBIENCE, NIGHT_AMBIENCE, canChirp, chirpGapMs, voiceFor } from './voices';
 
@@ -16,6 +16,7 @@ export interface ParamLike {
   setValueAtTime(value: number, time: number): unknown;
   linearRampToValueAtTime(value: number, time: number): unknown;
   exponentialRampToValueAtTime(value: number, time: number): unknown;
+  cancelScheduledValues?(time: number): unknown;
 }
 
 export interface AudioNodeLike {
@@ -94,6 +95,7 @@ export class AudioEngine {
   private silent = false;
   private muted = false;
   private hidden = false;
+  private ducked = false;
   private readonly ledger = new VoiceLedger();
   private ambience: { night: GainNodeLike; dawn: GainNodeLike } | undefined;
   private heldCount = 0;
@@ -136,7 +138,7 @@ export class AudioEngine {
         limiter.ratio.value = LIMITER.ratio;
         limiter.attack.value = LIMITER.attackS;
         limiter.release.value = LIMITER.releaseS;
-        master.gain.value = this.muted ? 0 : MASTER_LEVEL;
+        master.gain.value = this.masterTarget();
         master.connect(limiter);
         limiter.connect(ctx.destination);
         this.ctx = ctx;
@@ -152,8 +154,38 @@ export class AudioEngine {
   /** Mute sets the master gain to 0 and blocks new voices. Never stored (Requirement 8.4). */
   setMuted(on: boolean): void {
     this.muted = on;
-    if (this.master !== undefined) this.master.gain.value = on ? 0 : MASTER_LEVEL;
+    if (this.master !== undefined) {
+      this.master.gain.cancelScheduledValues?.(this.ctx?.currentTime ?? 0);
+      this.master.gain.value = this.masterTarget();
+    }
     if (!on && !this.hidden) this.resume();
+  }
+
+  /**
+   * Lowers the master gain to DUCK_LEVEL while an utterance speaks and restores
+   * it afterwards, with a short linear ramp so the change is not a jump
+   * (player-feedback, Requirement 3.19). Does nothing audible while muted.
+   */
+  setDuck(on: boolean): void {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    const ctx = this.ctx;
+    const master = this.master;
+    if (this.silent || this.muted || ctx === undefined || master === undefined) return;
+    try {
+      const now = ctx.currentTime;
+      const gain = master.gain;
+      gain.cancelScheduledValues?.(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(this.masterTarget(), now + DUCK_RAMP_S);
+    } catch {
+      this.goSilent();
+    }
+  }
+
+  private masterTarget(): number {
+    if (this.muted) return 0;
+    return this.ducked ? MASTER_LEVEL * DUCK_LEVEL : MASTER_LEVEL;
   }
 
   toggleMuted(): boolean {

@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { MoveId } from '../detector';
 import { ROUTINE, targetsFor } from './routine';
@@ -235,9 +238,23 @@ describe('side hints are gone (R7.5, R7.12, R12.8, D69)', () => {
     expect(Object.keys(texts)).not.toContain('holdSideHint');
   });
 
-  it('no player-facing string tells the player which side to use except the side prompt line', () => {
+  it('no player-facing string tells the player which side to use except the side prompt line and the two spoken-only side-change lines (player-feedback D14)', () => {
+    const spokenOnly = new Set<string>([texts.SPEECH_SIDE_RIGHT, texts.SPEECH_SIDE_LEFT]);
+    expect(spokenOnly.size).toBe(2);
     for (const s of allStrings()) {
+      if (spokenOnly.has(s)) continue;
       expect(s).not.toMatch(/\bNow the (other|left|right) side\b/i);
+    }
+  });
+
+  it('the spoken-only side-change lines are not used by the overlay (player-feedback D14)', () => {
+    const uiDir = fileURLToPath(new URL('../ui/', import.meta.url));
+    const files = readdirSync(uiDir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const source = readFileSync(join(uiDir, f), 'utf8');
+      expect(source, f).not.toContain('SPEECH_SIDE_RIGHT');
+      expect(source, f).not.toContain('SPEECH_SIDE_LEFT');
     }
   });
 });
