@@ -34,9 +34,17 @@ export function titleLines(vm: Pick<OverlayViewModel, 'lines'>): ReadonlyArray<s
 }
 
 /** The view model the overlay draws. Everything else is passed through unchanged. */
-export function displayViewModel(vm: OverlayViewModel): DisplayViewModel {
+export function displayViewModel(vm: OverlayViewModel, dawnResult?: string): DisplayViewModel {
   if (dockKindOf(vm.screen) === undefined) return vm;
-  return { ...vm, layout: 'dock', lines: vm.screen === 'title' ? titleLines(vm) : vm.lines };
+  // The Dawn_Result sentence comes in as data (src/ui does not import src/game) and goes first, so
+  // the streak line, "Come back tomorrow" and Continue stay as they are (haunted-story R6.8, R6.10).
+  const lines =
+    vm.screen === 'title'
+      ? titleLines(vm)
+      : vm.screen === 'dawn' && dawnResult !== undefined
+        ? [dawnResult, ...vm.lines]
+        : vm.lines;
+  return { ...vm, layout: 'dock', lines };
 }
 
 /** Buttons that behave as on/off toggles (exposed with `aria-pressed`). */

@@ -27,8 +27,10 @@ import {
   PLAQUE_H,
   PLAQUE_W,
   SUN_RADIUS,
+  GHOST_BOXES,
   blendSky,
   captionBox,
+  leanGhostBox,
   ghostAlpha,
   lampScale,
   skyColor,
@@ -36,9 +38,12 @@ import {
 } from './assets/storyMath';
 import type { Box, GhostName } from './assets/storyMath';
 import { SUN_HALO_RADIUS, haloAlphaAt, sunColourHex } from './assets/sunLook';
-import { GHOST_FLEE_CAPTIONS } from '../session/texts';
+import { ESCAPE_CAPTION, GHOST_FLEE_CAPTIONS } from '../session/texts';
 import { CaptionQueue, captionAlpha } from './captionQueue';
 import { cues } from './cues';
+import type { Cue, Phase } from './cues';
+import { dawnCaptionBox } from './dawnLayout';
+import type { GhostFate } from './ghostFates';
 import { BIRD_SPAN, birdDraws, glowSwellMs, glowSwellScale } from './dawnMath';
 import type { EffectsGovernor } from './effectsGovernor';
 import type { EffectsLevel } from './effectsLevel';
@@ -49,6 +54,9 @@ import { GHOST_FADE_MS, OpeningGhostFades } from './storyOpening';
 import { GhostReactions } from './ghostReactions';
 import { GLOW_CENTRE_Y, lampGlow } from './lampMath';
 import { STARS, starAlpha } from './stars';
+import { LAMP_TICK_MS, NO_LEAN, houseLampAlpha, leanImageFit } from './leanController';
+import type { LeanView } from './leanController';
+import { leanPoseFor } from './leanIn';
 
 /**
  * The single Phaser scene. It only draws the story from the latest
@@ -65,8 +73,17 @@ const THARAVAD_POS = { x: 960, y: 880 };
 /** Placeholder lamp: centred on the lamp's box, used only when `lamp.webp` fails to load. */
 const LAMP_POS = { x: LAMP.centreX, y: LAMP.bottomY - LAMP.height / 2 };
 const LAMP_GLOW_KEY = 'lamp-glow';
+/** Where the four porch lamps hang in `tharavad-night*.webp` (1920x1080), and the radius of their Lean_In glow. */
+const HOUSE_LAMPS: ReadonlyArray<{ readonly x: number; readonly y: number }> = [
+  { x: 713, y: 850 },
+  { x: 985, y: 845 },
+  { x: 1126, y: 845 },
+  { x: 1401, y: 850 },
+];
+const HOUSE_GLOW_RADIUS = 70;
 
 const GHOST_NAMES: ReadonlyArray<GhostName> = ['yakshi', 'odiyan', 'chathan'];
+const ALL_BANISHED: Readonly<Record<GhostName, GhostFate>> = { yakshi: 'banished', odiyan: 'banished', chathan: 'banished' };
 
 const FULL_KEY: Readonly<Record<TimeOfDay, ArtKey>> = {
   night: 'art-tharavad-night',
@@ -121,6 +138,22 @@ export class PulariScene extends Phaser.Scene {
   private captionGfx: Phaser.GameObjects.Graphics | undefined;
   private lightGfx: Phaser.GameObjects.Graphics | undefined;
   private readonly reactions = new GhostReactions();
+  /** The fate of each ghost, passed in as data once the dawn begins (haunted-story R6.1). Cleared with the session. */
+  private ghostFates: Readonly<Record<GhostName, GhostFate>> | undefined;
+  /**
+   * The dawn's ghost cues, waiting for the fates. The controller hands the scene the dawn state before it
+   * tells the subscribers (where the fates are decided), so the reactions start when the fates arrive, in
+   * the same publish, with the time and the opacities taken at the transition.
+   */
+  private pendingDawn:
+    | {
+        readonly list: ReadonlyArray<Cue>;
+        readonly nowMs: number;
+        readonly phase: Phase;
+        readonly presence: Record<GhostName, number>;
+        readonly startAlpha: Record<GhostName, number>;
+      }
+    | undefined;
   private readonly ghostBaseScale = new Map<GhostName, number>();
   /**
    * The Story_Opening's alpha multiplier per ghost (haunted-story R2.4). `startMs` is undefined while
@@ -130,6 +163,10 @@ export class PulariScene extends Phaser.Scene {
   private openingClock: () => number = () => this.elapsedMs;
   private captionText: Phaser.GameObjects.Text | undefined;
   private latest: RenderState | undefined;
+  private lean: LeanView = NO_LEAN;
+  private houseGlows: Phaser.GameObjects.Image[] = [];
+  private lampTick = -1;
+  private lampStepPct = 0;
   private created = false;
   private readonly onUpdate: (() => void) | undefined;
   private readonly governor: EffectsGovernor | undefined;
@@ -213,6 +250,16 @@ export class PulariScene extends Phaser.Scene {
         .setVisible(false);
     }
     this.buildLampGlow();
+    // The four porch lamps of the night art (logical px), lit a little more by the Lean_In flicker.
+    this.houseGlows = HOUSE_LAMPS.map((p) =>
+      this.add
+        .image(p.x, p.y, LAMP_GLOW_KEY)
+        .setScale(HOUSE_GLOW_RADIUS / LAMP.glowRadius)
+        .setDepth(SCENE_DEPTH.frontLayer + 0.5)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0)
+        .setVisible(false),
+    );
     this.skyColours = this.sampleSky(usable);
     this.starGfx = this.add.graphics().setDepth(SCENE_DEPTH.stars);
     this.buildSun();
@@ -260,12 +307,15 @@ export class PulariScene extends Phaser.Scene {
     const target = this.latest?.story.sunHeight ?? 0;
     this.shownSunHeight = smoothedSunHeight(this.shownSunHeight, target, dt);
     this.elapsedMs += dt;
+    // No fates came with the dawn (a scene driven without `boot.ts`): every ghost is banished, as before.
+    if (this.pendingDawn !== undefined) this.startDawnReactions(this.ghostFates ?? ALL_BANISHED);
     if (this.created) {
       this.refreshLayers();
       this.drawStars();
       this.drawNightLife();
       this.moveGhosts();
       this.drawLampGlow();
+      this.drawHouseLamps();
       this.drawDawn();
       this.drawCaption();
     }
@@ -304,6 +354,38 @@ export class PulariScene extends Phaser.Scene {
     this.openingClock = now;
   }
 
+  /** The Lean_In of the current move's ghost (haunted-story R5). Set by `boot.ts` on every publish. */
+  setLean(view: LeanView): void {
+    this.lean = view;
+  }
+
+  /**
+   * The leaned ghost's image placement: the limited pose for this window (`leanPoseFor`), drawn so the
+   * image fills `leanGhostBox` of that pose. Returns the identity for a ghost that does not lean.
+   */
+  private leanFor(name: GhostName): { scale: number; dx: number; opacity: number } {
+    const view = this.lean;
+    if (view.ghost !== name) return { scale: 1, dx: 0, opacity: 1 };
+    const area = typeof window === 'undefined' ? { w: LOGICAL_WIDTH, h: LOGICAL_HEIGHT } : { w: window.innerWidth, h: window.innerHeight };
+    const pose = leanPoseFor(name, view.pose, area.w, area.h);
+    const box = leanGhostBox(name, pose);
+    const fit = leanImageFit(GHOST_BOXES[name], ghostAnchor(name).x, box, pose.growth);
+    return { scale: fit.scale, dx: fit.dx, opacity: pose.opacityMul };
+  }
+
+  /** The house-lamp glow of the Lean_In: four soft warm lights on the porch, stepped on a 500 ms tick (R5.4). */
+  private drawHouseLamps(): void {
+    const glows = this.houseGlows;
+    // The amount is sampled once per tick as well, so the glow changes at most twice a second.
+    const tick = Math.floor(this.elapsedMs / LAMP_TICK_MS);
+    if (tick !== this.lampTick) {
+      this.lampTick = tick;
+      this.lampStepPct = this.lean.pose.lampFlickerPct;
+    }
+    const alpha = houseLampAlpha(this.lampStepPct, tick * LAMP_TICK_MS);
+    for (const img of glows) img.setAlpha(alpha).setVisible(alpha > 0);
+  }
+
   /** The Story_Opening starts on a night with no ghosts: all three are held hidden until they are named. */
   hideGhostsForOpening(): void {
     this.openingFades.hide(GHOST_NAMES);
@@ -326,7 +408,7 @@ export class PulariScene extends Phaser.Scene {
   /**
    * The dawn begins and ends here. At the `dawn` Cue the sun's glow starts its swell (the
    * flash limiter decides whether it is the 3 s swell or the gentler 6 s one) and the
-   * Captions of the ghosts that had not yet fled are queued. Leaving the dawn screen
+   * Captions of the three ghosts are queued. Leaving the dawn screen
    * puts everything back.
    */
   private onTransition(prev: RenderState, next: RenderState): void {
@@ -334,6 +416,8 @@ export class PulariScene extends Phaser.Scene {
     if (list.some((c) => c.kind === 'sessionReset')) {
       this.endDawn();
       this.reactions.clear();
+      this.ghostFates = undefined;
+      this.pendingDawn = undefined;
       return;
     }
     if (prev.screen === 'dawn' && next.screen !== 'dawn') this.endDawn();
@@ -341,25 +425,60 @@ export class PulariScene extends Phaser.Scene {
       this.dawnStartMs = this.elapsedMs;
       this.dawnSwellMs = glowSwellMs(this.flashLimiter.request(this.elapsedMs), this.effectsLevel);
     }
-    // Reactions and flee Captions run in the routine as well as at dawn (Requirements 6.1 to 6.3).
+    // Reactions run in the routine; ghosts flee, and their Captions are queued, at dawn only
+    // (haunted-story Requirement 4.9: the presence floor keeps every ghost drawn until then).
     const presence = { yakshi: 0, odiyan: 0, chathan: 0 };
     const startAlpha = { yakshi: 0, odiyan: 0, chathan: 0 };
     for (const g of next.story.ghosts) presence[g.id] = g.presence;
     for (const g of prev.story.ghosts) startAlpha[g.id] = ghostAlpha(g.presence);
-    this.reactions.apply(list, {
-      nowMs: this.elapsedMs,
+    const batch = { list, nowMs: this.elapsedMs, phase: next.story.phase, presence, startAlpha };
+    if (list.some((c) => c.kind === 'dawn')) {
+      // The ghosts' fates decide how each one leaves. They arrive from `setGhostFates` in this same publish.
+      this.pendingDawn = batch;
+      if (this.ghostFates !== undefined) this.startDawnReactions(this.ghostFates);
+      return;
+    }
+    this.startReactions(batch, undefined);
+  }
+
+  /** The fates of the three ghosts, or undefined to clear them. Starts the dawn's flees and Captions if they wait. */
+  setGhostFates(fates: Readonly<Record<GhostName, GhostFate>> | undefined): void {
+    this.ghostFates = fates;
+    if (fates !== undefined) this.startDawnReactions(fates);
+  }
+
+  private startDawnReactions(fates: Readonly<Record<GhostName, GhostFate>>): void {
+    const batch = this.pendingDawn;
+    if (batch === undefined) return;
+    this.pendingDawn = undefined;
+    this.startReactions(batch, fates);
+  }
+
+  /**
+   * Starts the flees (a dissolve for a banished ghost, a retreat for an escaped one) and queues the Captions
+   * of the ghosts that leave. Every ghost present at dawn starts 700 ms after the one before, in the order
+   * Yakshi, Odiyan, Chathan.
+   */
+  private startReactions(
+    batch: NonNullable<PulariScene['pendingDawn']>,
+    fates: Readonly<Record<GhostName, GhostFate>> | undefined,
+  ): void {
+    this.reactions.apply(batch.list, {
+      nowMs: batch.nowMs,
       level: this.effectsLevel,
-      phase: next.story.phase,
-      presence,
-      startAlpha,
+      phase: batch.phase,
+      presence: batch.presence,
+      startAlpha: batch.startAlpha,
       request: (t) => this.flashLimiter.request(t),
+      ...(fates === undefined ? {} : { fates }),
     });
     const fled: GhostName[] = [];
-    for (const c of list) if (c.kind === 'ghostFlee') fled.push(c.ghost);
-    this.captions.enqueue(fled, this.elapsedMs);
+    for (const c of batch.list) if (c.kind === 'ghostFlee') fled.push(c.ghost);
+    this.captions.enqueue(fled, batch.nowMs, (g) => (fates?.[g] === 'escaped' ? 'escape' : 'banish'));
   }
 
   private endDawn(): void {
+    this.pendingDawn = undefined;
     this.dawnStartMs = undefined;
     this.captions.clear();
     this.dawnGfx?.clear();
@@ -397,13 +516,17 @@ export class PulariScene extends Phaser.Scene {
       return;
     }
     const alpha = captionAlpha(active.elapsedMs, active.fadeInMs);
-    const box = captionBox(active.ghost, this.visibleArea());
+    // At dawn the plaque stays above the dawn Dock_Panel (haunted-story design, "Dawn layout").
+    const box =
+      this.latest?.screen === 'dawn' && typeof window !== 'undefined'
+        ? dawnCaptionBox(active.ghost, window.innerWidth, window.innerHeight)
+        : captionBox(active.ghost, this.visibleArea());
     g.fillStyle(0x1a1224, 0.92 * alpha);
     g.fillRoundedRect(box.x0, box.y0, PLAQUE_W, PLAQUE_H, 16);
     g.lineStyle(4, 0xc9954a, alpha);
     g.strokeRoundedRect(box.x0, box.y0, PLAQUE_W, PLAQUE_H, 16);
     text
-      .setText(GHOST_FLEE_CAPTIONS[active.ghost])
+      .setText(active.kind === 'escape' ? ESCAPE_CAPTION : GHOST_FLEE_CAPTIONS[active.ghost])
       .setPosition((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
       .setAlpha(alpha)
       .setVisible(true);
@@ -532,21 +655,22 @@ export class PulariScene extends Phaser.Scene {
       const o = ghostOffset(name, this.elapsedMs, level);
       const pose = this.reactions.pose(name, this.elapsedMs);
       const presence = this.latest?.story.ghosts.find((x) => x.id === name)?.presence ?? 0;
-      const alpha = (pose.alpha ?? ghostAlpha(presence) * pose.alphaMul) * this.openingMul(name);
+      const lean = this.leanFor(name);
+      const alpha = (pose.alpha ?? ghostAlpha(presence) * pose.alphaMul) * this.openingMul(name) * lean.opacity;
       const img = this.ghostImages.get(name);
       const c = GHOST_CENTRES[name];
       if (img) {
         const a = ghostAnchor(name);
         img
-          .setPosition(a.x + o.dx + pose.dx, a.y + o.dy + pose.dy)
-          .setScale((this.ghostBaseScale.get(name) ?? 1) * pose.scale)
+          .setPosition(a.x + o.dx + pose.dx + lean.dx, a.y + o.dy + pose.dy)
+          .setScale((this.ghostBaseScale.get(name) ?? 1) * pose.scale * lean.scale)
           .setAlpha(alpha)
           .setVisible(alpha > 0);
       } else {
         const p = this.placed.get(GHOST_ASSET_ID[name]);
         p?.shape
-          .setPosition(c.x + o.dx + pose.dx, c.y + o.dy + pose.dy)
-          .setScale(pose.scale)
+          .setPosition(c.x + o.dx + pose.dx + lean.dx, c.y + o.dy + pose.dy)
+          .setScale(pose.scale * lean.scale)
           .setAlpha(alpha)
           .setVisible(alpha > 0);
       }

@@ -17,6 +17,7 @@ function setup(withAudio: boolean) {
     onVisibilityVisible: () => undefined,
     onCue: () => undefined,
     onAmbience: () => undefined,
+    onLean: () => undefined,
     toggleMuted: () => {
       toggles += 1;
       muted = !muted;

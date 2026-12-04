@@ -136,6 +136,17 @@ function screenFor(phase: SessionPhase): RenderScreen {
   return phase === 'kalari' || phase === 'yoga' ? 'move' : phase;
 }
 
+/**
+ * The faintest a ghost is published before the dawn (haunted-story Requirement 4.8, decision S3):
+ * no ghost dissolves during the routine. The machine's own `ghostPresence` is untouched.
+ */
+export const GHOST_PRESENCE_FLOOR = 0.3;
+
+/** The named presentation clamp: 0..1, and never under the floor. Dawn alone publishes 0. */
+function floorPresence(presence: number): number {
+  return Math.max(GHOST_PRESENCE_FLOOR, clamp01(presence));
+}
+
 function storyFor(state: SessionState): StoryState {
   const phase: StoryState['phase'] =
     state.phase === 'kalari' || state.phase === 'yoga' || state.phase === 'breath' || state.phase === 'dawn'
@@ -144,7 +155,7 @@ function storyFor(state: SessionState): StoryState {
   const atDawn = state.phase === 'dawn';
   const ghosts = GHOST_IDS.map((id, i) => ({
     id,
-    presence: atDawn ? 0 : clamp01(state.ghostPresence[i] ?? 1),
+    presence: atDawn ? 0 : floorPresence(state.ghostPresence[i] ?? 1),
   }));
   return { sunHeight: sunProgress(state), ghosts, phase };
 }

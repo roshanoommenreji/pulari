@@ -6,6 +6,7 @@ import {
   COMPACT_BAND,
   DOCK_INSET_BOTTOM_VH,
   DOCK_PANEL_BREATH_DAWN,
+  DOCK_PANEL_DAWN,
   DOCK_PANEL_TITLE,
   FIGURE_GAP_VH,
   FIGURE_RESERVE,
@@ -17,7 +18,14 @@ import {
   RIGHT_PANEL_MAX,
   cssClamp,
 } from './hudLayout';
+import {
+  PORTRAIT_INNER_GAP_EM,
+  PORTRAIT_LABEL_PX,
+  PORTRAIT_OUTER_GAP_EM,
+  PORTRAIT_ROW_PX,
+} from './dawnPortraits';
 import { INTRO_LIMB_VH } from './figureSvg';
+import { LINE_HEIGHT_EM } from './layoutEstimate';
 import { COLORS, FONT_STACK, WOOD_BACKGROUND, WOOD_BORDER, WOOD_SHADOW } from './theme';
 
 /** Class names shared by the stylesheet and the DOM layer. */
@@ -52,6 +60,7 @@ export const CLS = {
   isIntro: 'is-intro',
   isDock: 'is-dock',
   dockTitle: 'is-dock-title',
+  dockDawn: 'is-dock-dawn',
   malayalam: 'pulari-malayalam',
   col: 'pulari-col',
   figure: 'pulari-figure',
@@ -62,6 +71,11 @@ export const CLS = {
   figureSlot: 'pulari-figure-slot',
   figureReserve: 'pulari-figure-reserve',
   moveFigure: 'pulari-move-figure',
+  portraits: 'pulari-portraits',
+  portrait: 'pulari-portrait',
+  portraitShape: 'pulari-portrait-shape',
+  portraitLabel: 'pulari-portrait-label',
+  isEscaped: 'is-escaped',
 } as const;
 
 /**
@@ -116,6 +130,45 @@ export function meterCss(): string {
 @media (prefers-reduced-motion: reduce) {
   .${CLS.meterFill} { transition: none; }
 }
+`;
+}
+
+/**
+ * The Ghost_Portraits row of the dawn Dock_Panel (haunted-story R6.4): a shape and its label side by side,
+ * one line high, at the smallest text size. A banished ghost's shape is a gold outline with a soft fill; an
+ * escaped ghost's shape is a pale lavender dashed outline. The label carries the meaning. No red, no motion.
+ */
+export function portraitsCss(): string {
+  const em = PORTRAIT_LABEL_PX;
+  // A fixed size written as a clamp: the label stays at the 32 px floor, which is what `portraitsFit` measures.
+  const size = `clamp(${em}px, ${em}px, ${em}px)`;
+  return `
+.${CLS.portraits} {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: ${PORTRAIT_OUTER_GAP_EM * em}px;
+  min-width: 0;
+  font-size: ${size};
+  line-height: ${LINE_HEIGHT_EM};
+}
+.${CLS.portrait} { display: flex; align-items: center; gap: ${PORTRAIT_INNER_GAP_EM * em}px; min-width: 0; }
+.${CLS.portraitShape} {
+  flex: 0 0 auto;
+  width: ${PORTRAIT_ROW_PX}px;
+  height: ${PORTRAIT_ROW_PX}px;
+  fill: ${COLORS.countdownText};
+  fill-opacity: 0.3;
+  stroke: ${COLORS.countdownText};
+  stroke-width: 1.5;
+}
+.${CLS.portraitShape}.${CLS.isEscaped} {
+  fill: none;
+  stroke: ${COLORS.meterFill};
+  stroke-dasharray: 3 2;
+}
+.${CLS.portraitLabel} { font-size: ${size}; color: ${COLORS.text}; white-space: nowrap; }
 `;
 }
 
@@ -214,6 +267,10 @@ export function overlayCss(): string {
   text-align: center;
   align-items: center;
 }
+.${CLS.root}.${CLS.isDock}.${CLS.dockDawn} .${CLS.zone}[data-region="dock"] {
+  max-width: ${DOCK_PANEL_DAWN.maxWidthVw}vw;
+  max-height: ${DOCK_PANEL_DAWN.maxHeightVh}vh;
+}
 .${CLS.root}.${CLS.isDock}.${CLS.dockTitle} .${CLS.zone}[data-region="dock"] {
   max-width: ${DOCK_PANEL_TITLE.maxWidthVw}vw;
   max-height: ${DOCK_PANEL_TITLE.maxHeightVh}vh;
@@ -300,6 +357,7 @@ export function overlayCss(): string {
   background: ${COLORS.fillBar};
 }
 ${meterCss()}
+${portraitsCss()}
 .${CLS.buttons} {
   display: flex;
   flex-wrap: wrap;

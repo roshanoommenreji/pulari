@@ -859,3 +859,47 @@ npm test: 134 files, 2420 passed, 23 skipped. Typecheck, lint and build pass.
 
 Haunted-story task 1.5 ran the four checks for the story opening: npm test 134 files, 2420 passed, 23 skipped; typecheck, lint and build pass; src/detector and the session machine unchanged.
 Slice 4 is one commit: the seven story lines, the 30 s opening with typed subtitles, narration, named ghost fade-ins, drone and drum, Skip and Stop, the short repeat-session version, and the two phase lines.
+
+## Entry 190: Spec 6 task 2.1, earlier specs updated for the stakes
+
+Haunted-story task 2.1 edited the earlier specs before any slice 5 code. In game-session that is Requirement 16.4 and 13.3 to 13.4; in haunted-ui-and-audio it is Requirement 6.1, 6.3, 6.7 to 6.9, 7.7, 9.7, 15.4 and 16.5, plus a note in its design. Ghosts now flee only at dawn, stay drawn at 0.3 or more before it, and a skipped move no longer banishes its ghost.
+Each replaced criterion keeps its old text with the reason: the author asked for stakes in spec 6, and the kind limits still hold (no fail screen, no jump scare, no blame, the sun always rises). A missed rep still shows no red, shake or negative text, and the sun and streak are unchanged.
+All three files pass validate_spec_format. No code changed and no tests run.
+
+## Entry 191: Spec 6 task 2.3, lean-in and its measured limits
+
+Haunted-story task 2.3 added the pure src/game/leanIn.ts and leanGhostBox in storyMath.ts. After 8 s with no progress, the move's ghost eases closer and grows over about 6 s, at half speed in the balance holds, and opacity only under reduced motion. It eases back over 1.5 s.
+Measured at ten sizes against the sun path, both bottom panels with the meter, the mute and camera buttons, the step mirror and the other ghosts, the safe limits are smaller than the 25% and 15% asked for. Yakshi grows 12.5% (8.5% at 1280x800), Odiyan 9%, neither shifts, because their resting boxes are 16 px apart. Chathan grows the full 25% and shifts 4%, capped so the 1.5 s ease-back stays under the 4% per second speed limit. Recorded as S13 in the design.
+tests/layout/lean-in-box.test.ts fails if the limit table differs from what it measures. npm test: 136 files, 2596 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 192: Spec 6 task 2.2, completed or skipped, and ghost fates
+
+Haunted-story task 2.2 found that no RenderState shows a finished move, because the session finishes a move and enters the next in one dispatch, so a skip at 4 of 5 looks like a fifth rep. The user ruled out changing src/session. Decision S14: sessionController.ts passes the cause of the dispatch that left a move beside the state, and the pure src/game/moveOutcomes.ts calls a rep, held-second or target-change cause completed and a skip or Auto_Skip tick skipped.
+The pure src/game/ghostFates.ts banishes a ghost when at least 2 of its 3 moves were completed. renderState.ts draws ghosts no fainter than 0.3 before dawn (the only session change, S3), cues.ts fires ghostFlee only on the edge into dawn, and boot.ts decides the fates once there and clears them on any return to the title.
+Four tests that encoded the replaced flee rule were updated (cues, renderState, flashLimit); no fixture changed. Property tests play random routines through the real session machine.
+npm test: 139 files, 2621 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 193: Spec 6 task 2.4, lean-in wired
+
+Haunted-story task 2.4 added src/game/leanController.ts and wired it through boot.ts, sessionController.ts and pulariScene.ts. Only on the playing and hinted steps, in camera and keyboard mode, a move's ghost leans in after 8 s with no progress and eases back over 1.5 s on the next rep or held second. Progress is read from rising reps, held time or progress between consecutive states, because the dispatch cause is only set when a move is left.
+The night ambience, which holds the 55 Hz drone, rises by at most 3 dB (audioEngine.onLean), and four porch-lamp glows flicker at most 10% in 500 ms steps, with a flashBudget row and none at the still level. 'She's coming closer. Keep moving.' and the He's line are in texts.ts, said at most once per move, never in a balance hold, never when muted.
+Risks noted: the raised bed also lifts the crickets and wind, and the lamp positions were read by eye from the art.
+npm test: 142 files, 2654 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 194: Spec 6 task 2.5, dawn result and dawn speech
+
+Haunted-story task 2.5 added the pure src/game/dawnResult.ts, which builds the dawn sentence from the ghost fates (all gone, some fled with names joined in routine order, or none), and src/game/delayedSay.ts. boot.ts shows the sentence first in the dawn panel at once and speaks it 1.5 s after dawn; any other screen cancels it. The texts, ESCAPE_CAPTION and the portrait labels are in texts.ts; the hook found no problem.
+The sentence made the dawn panel overflow at every tested size, so as a layout-only fix the dawn panel alone may be 92vw by 58vh (was 50vw by 53vh), still clear of the sun at height 0.84 and with text at full size. That replaces haunted-ui-and-audio Requirement 14.4 for the dawn panel; the spec edit follows in task 2.6.
+npm test: 144 files, 2670 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 195: Spec 6 task 2.6, escape, escape caption and portraits
+
+Haunted-story task 2.6 finished the ending in pulariScene.ts, captionQueue.ts, ghostReactions.ts and boot.ts. At dawn every ghost gets the 700 ms stagger in routine order; a banished ghost dissolves as before, an escaped one drifts toward the trees and fades over 2.5 s (fade only at the still level) and says 'Tomorrow night, then.'.
+The new src/game/dawnLayout.ts moves the dawn caption plaques up to y 268 at the sizes where the wider dawn panel would cover them (layout-only). The new src/ui/dawnPortraits.ts draws three abstract SVG shapes labelled Banished or Slipped away, shown at six sizes and left out at 1366x650 and 1280x670. haunted-ui-and-audio Requirement 14.4 now records the 92vw by 58vh dawn panel.
+An earlier run aborted part-way; the resumed run kept its work and fixed the portrait label sizes to the clamp() form an existing test requires.
+npm test: 145 files, 2777 passed, 23 skipped. Typecheck, lint and build pass.
+
+## Entry 196: Spec 6 task 2.7, slice 5 checkpoint
+
+Haunted-story task 2.7 ran the four checks for stakes and the ending: npm test 145 files, 2777 passed, 23 skipped; typecheck, lint and build pass. src/detector is unchanged; src/session changed only in texts.ts and the named presence floor in renderState.ts (S3).
+Slice 5 is one commit: the earlier spec edits, completed-or-skipped by dispatch cause (S14), ghost fates, the measured lean-in with drone and lamp flicker, the dawn result spoken and shown, the escape retreat and caption, and the dawn portraits. Nothing from the cut list was cut.

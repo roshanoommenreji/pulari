@@ -8,13 +8,28 @@
  * hold or a hint produces no Cue, so nothing here reacts to them (Requirement 6.9),
  * and no reaction attacks or blames the player.
  */
+import { GHOST_CENTRES, LOGICAL_WIDTH } from './assets/storyMath';
 import type { GhostName } from './assets/storyMath';
 import type { Cue, Phase } from './cues';
 import { isCalmPhase } from './cues';
 import type { EffectsLevel } from './effectsLevel';
+import type { GhostFate } from './ghostFates';
 
 export const FLINCH_MS = 350;
 export const FLEE_MS = 1600;
+/** An escaped ghost retreats into the trees over this long (haunted-story Requirement 6.2). */
+export const RETREAT_MS = 2500;
+/**
+ * How far an escaped ghost drifts toward its nearest scene edge, in logical px, per level. A smooth ease,
+ * so the peak speed is 1.5 times the average (at most 144 px/s, 7.5% of the scene width per second).
+ * Zero at `still` (Reduced_Motion): the ghost only fades.
+ */
+export const RETREAT_DRIFT: Readonly<Record<EffectsLevel, number>> = Object.freeze({
+  full: 240,
+  reduced: 180,
+  minimal: 120,
+  still: 0,
+});
 /** At dawn the flees start this far apart, one ghost after the other (Requirement 6.7). */
 export const FLEE_STAGGER_MS = 700;
 /** The panic is the first quarter of the 1.6 s; the shrink and fade take the rest. */
@@ -132,6 +147,38 @@ export function fleeCurve(elapsedMs: number, mode: FleeMode): FleePose {
   };
 }
 
+export interface RetreatMode {
+  /** Horizontal drift in logical px toward the nearest scene edge (0 for a fade only). */
+  readonly drift: number;
+}
+
+/** How a retreat looks: a slow drift and fade, with no shake, swell or light. Fade only at `still`. */
+export function retreatMode(level: EffectsLevel): RetreatMode {
+  return { drift: RETREAT_DRIFT[level] };
+}
+
+/** The side of the scene a ghost retreats toward: its nearest edge, -1 left or 1 right. */
+export function retreatDirection(ghost: GhostName): -1 | 1 {
+  return GHOST_CENTRES[ghost].x < LOGICAL_WIDTH / 2 ? -1 : 1;
+}
+
+export interface RetreatPose {
+  /** Sideways offset in logical px, toward the edge (signed by `dir`). */
+  readonly dx: number;
+  /** Opacity as a share of the opacity the ghost had at dawn, 1 down to 0. */
+  readonly alphaMul: number;
+}
+
+/**
+ * The retreat timeline: one smooth ease from rest to the end, drifting toward the edge while the ghost
+ * fades out. No jump anywhere; at `RETREAT_MS` the ghost is gone.
+ */
+export function retreatCurve(elapsedMs: number, mode: RetreatMode, dir: -1 | 1): RetreatPose {
+  const t = Number.isFinite(elapsedMs) ? elapsedMs : 0;
+  const e = smoothstep(Math.min(Math.max(t / RETREAT_MS, 0), 1));
+  return { dx: dir * mode.drift * e, alphaMul: 1 - e };
+}
+
 export interface GhostPose {
   readonly scale: number;
   readonly dx: number;
@@ -149,11 +196,15 @@ interface FlinchState {
   readonly startMs: number;
   readonly mode: FlinchMode;
 }
-interface FleeState {
-  readonly startMs: number;
-  readonly mode: FleeMode;
-  readonly startAlpha: number;
-}
+type FleeState =
+  | { readonly kind: 'banish'; readonly startMs: number; readonly mode: FleeMode; readonly startAlpha: number }
+  | {
+      readonly kind: 'escape';
+      readonly startMs: number;
+      readonly mode: RetreatMode;
+      readonly dir: -1 | 1;
+      readonly startAlpha: number;
+    };
 
 export interface ReactionContext {
   readonly nowMs: number;
@@ -165,6 +216,8 @@ export interface ReactionContext {
   readonly startAlpha: Readonly<Record<GhostName, number>>;
   /** The shared flash limiter: true when a flash may start now. */
   readonly request: (nowMs: number) => boolean;
+  /** The fate of each ghost at dawn. A ghost without one is banished (the dissolve). */
+  readonly fates?: Readonly<Record<GhostName, GhostFate>>;
 }
 
 /** Per-ghost flinch and flee state. The only mutable part; every curve above is pure. */
@@ -178,14 +231,30 @@ export class GhostReactions {
     const calm = isCalmPhase(ctx.phase);
     const dawn = list.some((c) => c.kind === 'dawn');
     let fleeIndex = 0;
-    for (const c of list) {
-      if (c.kind !== 'ghostFlee' || this.flees.has(c.ghost)) continue;
-      const granted = ctx.request(ctx.nowMs);
-      this.flees.set(c.ghost, {
-        startMs: ctx.nowMs + (dawn ? fleeIndex * FLEE_STAGGER_MS : 0),
-        mode: fleeMode(granted, ctx.level, calm),
-        startAlpha: ctx.startAlpha[c.ghost],
-      });
+    // At dawn every ghost present starts 700 ms after the one before, in the order Yakshi, Odiyan, Chathan.
+    const fleeing = list.filter((c): c is Extract<Cue, { kind: 'ghostFlee' }> => c.kind === 'ghostFlee');
+    if (dawn) fleeing.sort((a, b) => GHOST_ORDER.indexOf(a.ghost) - GHOST_ORDER.indexOf(b.ghost));
+    for (const c of fleeing) {
+      if (this.flees.has(c.ghost)) continue;
+      const startMs = ctx.nowMs + (dawn ? fleeIndex * FLEE_STAGGER_MS : 0);
+      if (ctx.fates?.[c.ghost] === 'escaped') {
+        // A retreat is not a flash: it asks the limiter for nothing.
+        this.flees.set(c.ghost, {
+          kind: 'escape',
+          startMs,
+          mode: retreatMode(ctx.level),
+          dir: retreatDirection(c.ghost),
+          startAlpha: ctx.startAlpha[c.ghost],
+        });
+      } else {
+        const granted = ctx.request(ctx.nowMs);
+        this.flees.set(c.ghost, {
+          kind: 'banish',
+          startMs,
+          mode: fleeMode(granted, ctx.level, calm),
+          startAlpha: ctx.startAlpha[c.ghost],
+        });
+      }
       this.flinches.delete(c.ghost);
       fleeIndex++;
     }
@@ -222,6 +291,11 @@ export class GhostReactions {
     if (flee !== undefined) {
       const elapsed = nowMs - flee.startMs;
       if (elapsed < 0) return { ...NEUTRAL, alpha: flee.startAlpha };
+      if (flee.kind === 'escape') {
+        if (elapsed >= RETREAT_MS) return { ...NEUTRAL, alpha: 0 };
+        const r = retreatCurve(elapsed, flee.mode, flee.dir);
+        return { ...NEUTRAL, dx: r.dx, alpha: flee.startAlpha * r.alphaMul };
+      }
       if (elapsed >= FLEE_MS) return { ...NEUTRAL, scale: 0, alpha: 0 };
       const f = fleeCurve(elapsed, flee.mode);
       return { scale: f.scale, dx: f.dx, dy: f.dy, alphaMul: 1, alpha: flee.startAlpha * f.alphaMul, glow: f.glow };

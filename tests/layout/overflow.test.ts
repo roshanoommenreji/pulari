@@ -18,6 +18,8 @@ import {
   TITLE_HOOK,
   TITLE_MALAYALAM,
 } from '../../src/session/texts';
+import { dawnResult } from '../../src/game/dawnResult';
+import { displayViewModel } from '../../src/ui/overlayLogic';
 import { toViewModel } from '../../src/session/viewModel';
 import type { OverlayLayout, OverlayViewModel } from '../../src/session/viewModel';
 import { LAMP, SUN_RADIUS, SUN_X, coverTransform, logicalToViewport, sunY } from '../../src/game/assets/storyMath';
@@ -36,6 +38,15 @@ const FIT_SIZES: ReadonlyArray<readonly [number, number]> = [
   [1920, 945],
   [1280, 670],
 ];
+
+/** The eight Dawn_Result texts, one per combination of fates. */
+const DAWN_RESULTS: readonly string[] = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) =>
+  dawnResult({
+    yakshi: bits & 1 ? 'banished' : 'escaped',
+    odiyan: bits & 2 ? 'banished' : 'escaped',
+    chathan: bits & 4 ? 'banished' : 'escaped',
+  }),
+);
 
 const SUB_STATES: ReadonlyArray<MoveRenderSubState> = [
   'intro',
@@ -367,8 +378,9 @@ interface DockCase {
   readonly plan: RegionPlan;
 }
 
-function dockPlanOf(state: RenderState, extraTitle: boolean): RegionPlan {
-  const vm = { ...toViewModel(state), layout: 'dock' } as unknown as OverlayViewModel;
+function dockPlanOf(state: RenderState, extraTitle: boolean, dawnResult?: string): RegionPlan {
+  const base = dawnResult === undefined ? toViewModel(state) : displayViewModel(toViewModel(state), dawnResult);
+  const vm = { ...base, layout: 'dock' } as unknown as OverlayViewModel;
   const plan = planRegions(vm).find((p) => p.region === 'dock');
   if (plan === undefined) throw new Error(`no dock plan for ${state.screen}`);
   if (!extraTitle) return plan;
@@ -390,6 +402,12 @@ function dockCases(): DockCase[] {
     },
     { label: 'dawn', kind: 'dawn', plan: dockPlanOf({ ...BASE, screen: 'dawn', streak: { days: 100 } }, false) },
     { label: 'dawn without streak', kind: 'dawn', plan: dockPlanOf({ ...BASE, screen: 'dawn' }, false) },
+    // The Dawn_Result line joins the dawn Dock_Panel (haunted-story R6.7, R6.9), for each of its texts.
+    ...DAWN_RESULTS.map((text, i): DockCase => ({
+      label: `dawn with result ${i}`,
+      kind: 'dawn',
+      plan: dockPlanOf({ ...BASE, screen: 'dawn', streak: { days: 100 } }, false, text),
+    })),
   ];
 }
 
@@ -403,10 +421,10 @@ describe('the Dock_Panel fit at the eight fit sizes (R14.4, R14.5)', () => {
     expect(cases.every((c) => c.plan.buttons.length > 0)).toBe(true);
   });
 
-  it('uses the limits of the requirement: 60vw by 62vh for the title, 50vw by 53vh for breath and dawn', () => {
+  it('uses the limits: 60vw by 62vh for the title, 50vw by 53vh for breath, 92vw by 58vh for dawn (haunted-story task 2.5)', () => {
     expect(dockLimits('title')).toEqual({ maxWidthVw: 60, maxHeightVh: 62 });
     expect(dockLimits('breath')).toEqual({ maxWidthVw: 50, maxHeightVh: 53 });
-    expect(dockLimits('dawn')).toEqual({ maxWidthVw: 50, maxHeightVh: 53 });
+    expect(dockLimits('dawn')).toEqual({ maxWidthVw: 92, maxHeightVh: 58 });
     const r = dockRect('title', 1920, 1080);
     expect(r.y1).toBeCloseTo(1080 * 0.98, 6);
     expect(r.y1 - r.y0).toBeCloseTo(1080 * 0.62, 6);

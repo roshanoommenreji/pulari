@@ -210,7 +210,7 @@ function holdTimeline(seconds: number, startAt: number, phase: StoryState['phase
 describe('flash limit, combined over the Cue vocabulary (16.4)', () => {
   // Reps at the 400 ms minimum, small drops so all three ghosts stay present and flinch.
   const slowDrop = repTimeline(40, 0.01, 0);
-  // Reps with big drops so ghosts leave at once: a flee (dissolve + Caption) lands on a rep.
+  // Reps with big drops: the busiest rep cadence (a ghost no longer flees mid-routine, only at dawn).
   const fastFlee = repTimeline(9, 0.34, 0);
   // Reps followed straight by hold ticks, then dawn with three ghosts still present.
   const mixed: Step[] = [
@@ -266,7 +266,9 @@ describe('flash limit, combined over the Cue vocabulary (16.4)', () => {
         screen: 'breath',
         move: undefined,
         breath: { remainingS: 1, progressFraction: ms / BREATH_MS },
-        story: { sunHeight: 0.9, ghosts: presenceOf([0, 0, 0]), phase: 'breath' },
+        // Ghosts are drawn at the 0.3 floor until dawn, so the dawn is where every ghostFlee comes
+        // from (haunted-story Requirement 4.8, 4.9). It was [0, 0, 0] when ghosts could flee mid-routine.
+        story: { sunHeight: 0.9, ghosts: presenceOf([0.3, 0.3, 0.3]), phase: 'breath' },
       });
     const sided = (index: number, side: 'left' | 'right'): RenderState =>
       state({

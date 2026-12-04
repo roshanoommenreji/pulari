@@ -1,19 +1,28 @@
 import { createInitialState } from '../session/sessionMachine';
-import { LUNGE_HINT, PHASE_BREATH_LINE, PHASE_YOGA_LINE } from '../session/texts';
+import { DAWN_PORTRAIT_LABEL, LEAN_LINE, LUNGE_HINT, PHASE_BREATH_LINE, PHASE_YOGA_LINE } from '../session/texts';
 import { toRenderState } from '../session/renderState';
-import type { RenderState } from '../session/renderState';
+import type { GhostId, RenderState } from '../session/renderState';
 import type { DateClock, StreakStore } from '../session/streak';
 import type { UiAction } from '../session/viewModel';
 import type { AudioEngine } from './audio/audioEngine';
 import type { GestureHost } from './audio/gestureHost';
 import type { MsClock } from './clock';
+import type { EffectsLevel } from './effectsLevel';
+import { LeanController, NO_LEAN } from './leanController';
+import type { LeanView } from './leanController';
 import { cues } from './cues';
+import { GHOST_ORDER, ghostFates as computeGhostFates } from './ghostFates';
+import type { GhostFate } from './ghostFates';
+import { EMPTY_MOVE_OUTCOMES, NO_CAUSE, moveOutcomes as foldMoveOutcomes } from './moveOutcomes';
+import type { MoveOutcomeMemory } from './moveOutcomes';
 import type { KeyboardHost } from './input/keyboardHost';
 import { KeyboardInputSource } from './input/keyboardInputSource';
 import { SessionController } from './sessionController';
 import type { CameraFactory, MirrorTarget, RenderTarget, SceneTarget } from './sessionController';
 import type { SpeechEngine } from './speechEngine';
-import { EMPTY_SPEECH_MEMORY, lungeHintVisible, speechFor } from './speechFor';
+import { DAWN_SPEECH_DELAY_MS, EMPTY_SPEECH_MEMORY, lungeHintVisible, speechFor, speechForDawn } from './speechFor';
+import { DelayedSay } from './delayedSay';
+import { dawnResult } from './dawnResult';
 import type { SpeechMemory } from './speechFor';
 import type { VisibilityHost } from './visibilityHost';
 
@@ -54,6 +63,8 @@ export interface BootDeps {
   readonly mirrorVideo?: HTMLVideoElement;
   /** Builds the Mirror_View around `mirrorVideo`. `onAction` forwards its Camera view button. */
   readonly createMirror?: (video: HTMLVideoElement, onAction: (action: UiAction) => void) => MirrorTarget;
+  /** The current effects level, for the Lean_In (`still` under Reduced_Motion). Defaults to `full`. */
+  readonly effects?: () => EffectsLevel;
 }
 
 function isPhaseLine(text: string | undefined): boolean {
@@ -62,6 +73,13 @@ function isPhaseLine(text: string | undefined): boolean {
 
 export interface PulariApp {
   readonly controller: SessionController;
+  /** The moves completed or skipped so far this session (empty after a reset). */
+  moveOutcomes(): MoveOutcomeMemory;
+  /**
+   * The three Ghost_Fates, decided once on the edge into dawn. `undefined` before dawn and after
+   * any reset, Stop or Esc, so nothing before dawn has a fate (haunted-story Requirement 4.10).
+   */
+  ghostFates(): Readonly<Record<GhostId, GhostFate>> | undefined;
 }
 
 export function bootPulari(deps: BootDeps): PulariApp {
@@ -129,6 +147,35 @@ export function bootPulari(deps: BootDeps): PulariApp {
     if (sessionScreen === 'title' && next.screen !== 'title') setMirror(true);
     sessionScreen = next.screen;
   });
+  // The Move_Tracker (haunted-story Requirement 4, S14): one memory per session. The controller
+  // names the cause of the dispatch that left a move; the fates are decided once, on the edge into
+  // dawn, and dropped on any return to the title (reset, Stop, Esc), so nothing before dawn has one.
+  let outcomes: MoveOutcomeMemory = EMPTY_MOVE_OUTCOMES;
+  let fates: Readonly<Record<GhostId, GhostFate>> | undefined;
+  {
+    let last = controller.renderState;
+    controller.onRenderStateChanged((next, _meter, cause) => {
+      outcomes = foldMoveOutcomes(last, next, cause ?? NO_CAUSE, outcomes);
+      if (next.screen === 'title') {
+        fates = undefined;
+        deps.scene.setGhostFates?.(undefined);
+        overlayRef.target?.setDawnPortraits?.(undefined);
+        overlayRef.target?.setDawnResult?.(undefined);
+      } else if (next.screen === 'dawn' && last.screen !== 'dawn') {
+        const decided = computeGhostFates(outcomes);
+        fates = decided;
+        // The scene gets the fates as data: a banished ghost dissolves, an escaped one retreats (R6.1).
+        deps.scene.setGhostFates?.(decided);
+        // The portraits first, so the one redraw that the Dawn_Result causes draws both (R6.4).
+        overlayRef.target?.setDawnPortraits?.(
+          GHOST_ORDER.map((ghost) => ({ ghost, fate: decided[ghost], label: DAWN_PORTRAIT_LABEL[decided[ghost]] })),
+        );
+        // Shown at once, spoken or not (haunted-story R6.8).
+        overlayRef.target?.setDawnResult?.(dawnResult(decided));
+      }
+      last = next;
+    });
+  }
   const speech = deps.speech;
   if (speech !== undefined) deps.gestureHost?.onFirstGesture(() => speech.onFirstGesture());
   // The planner runs even without a speech engine: its per-kind memory also limits how often the
@@ -138,8 +185,15 @@ export function bootPulari(deps: BootDeps): PulariApp {
     let before = controller.renderState;
     let wasBlocked = false;
     let hintShown = false;
+    // The Dawn_Result is spoken 1.5 s after dawn starts, on the injected clock, and never after a
+    // reset, Stop or Esc (haunted-story R6.7, R6.13).
+    const dawnSay = new DelayedSay(speech, deps.clock);
     controller.onRenderStateChanged((next, meter) => {
       const nowMs = deps.clock.nowMs();
+      if (next.screen !== 'dawn') dawnSay.cancel();
+      const dawnLine = speechForDawn(before, next, fates);
+      if (dawnLine !== undefined) dawnSay.schedule(dawnLine, DAWN_SPEECH_DELAY_MS);
+      dawnSay.poll();
       // Stop or Esc back to the title ends the session: cancel any speech.
       if (before.screen !== 'title' && next.screen === 'title') speech?.cancel();
       const blocked = meter?.kind === 'rep' && meter.lungeBlocked;
@@ -164,6 +218,26 @@ export function bootPulari(deps: BootDeps): PulariApp {
       before = next;
     });
   }
+  // The Lean_In (haunted-story Requirement 5): the controller reads each published state, the scene
+  // draws the leaned ghost and the porch lamps, the audio raises the night drone, and a Lean_Line is
+  // spoken at most once per move. Mute and a missing voice skip only the line; the picture and the
+  // drone follow the same view. Stop and Esc reach the title, where the controller resets at once.
+  let leanView: LeanView = NO_LEAN;
+  {
+    const lean = new LeanController({
+      effects: deps.effects ?? (() => 'full'),
+      onLeanBegin: (ghost, _moveId, balanceHold) => {
+        if (balanceHold || muted || speech === undefined) return;
+        const utterance = { kind: 'instruction', text: LEAN_LINE[ghost] } as const;
+        if (isPhaseLine(speech.speakingText)) speech.sayAfterCurrent(utterance);
+        else speech.say(utterance);
+      },
+    });
+    controller.onRenderStateChanged((next) => {
+      leanView = lean.update(next, deps.clock.nowMs());
+      deps.scene.setLean?.(leanView);
+    });
+  }
   const audio = deps.audio;
   if (audio !== undefined) {
     // No context before the first click or key; a hidden tab suspends the sound.
@@ -175,9 +249,10 @@ export function bootPulari(deps: BootDeps): PulariApp {
     let previous = controller.renderState;
     controller.onRenderStateChanged((next) => {
       for (const cue of cues(previous, next)) audio.onCue(cue, next.story.phase);
+      audio.onLean(leanView.pose.droneDb);
       audio.onAmbience(next.story.sunHeight, next.story.phase);
       previous = next;
     });
   }
-  return { controller };
+  return { controller, moveOutcomes: () => outcomes, ghostFates: () => fates };
 }

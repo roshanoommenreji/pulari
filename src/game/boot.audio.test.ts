@@ -17,6 +17,7 @@ describe('bootPulari feeds the audio engine', () => {
       onVisibilityVisible: () => undefined,
       onCue: (c: Cue, p: Phase) => void cueCalls.push([c, p]),
       onAmbience: (h: number, p: Phase) => void ambienceCalls.push([h, p]),
+      onLean: () => undefined,
     } as unknown as AudioEngine;
     const app = bootPulari({
       clock: { nowMs: () => now },

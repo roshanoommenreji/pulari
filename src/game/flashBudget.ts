@@ -27,6 +27,8 @@ const MS_PER_SECOND = 1000;
 const FLINCH_GAP_MS = 350;
 const CAPTION_STAGGER_MS = 700;
 const LAMP_FLICKER_HZ = 4;
+/** The lean-in lamp flicker steps on a 500 ms tick (`LAMP_TICK_MS` in `leanController.ts`). */
+const LEAN_LAMP_TICK_HZ = 2;
 const STAR_TWINKLE_HZ = 1;
 const FIREFLY_GLOW_HZ = 0.15;
 /** Largest firefly glow change in 100 ms, rounded up (fireflies.test.ts checks it against the real curve). */
@@ -49,6 +51,12 @@ export const FLASH_EFFECTS: readonly FlashEffect[] = [
     maxChangePct: 8,
     ratePerSecond: { full: LAMP_FLICKER_HZ, reduced: LAMP_FLICKER_HZ, minimal: LAMP_FLICKER_HZ, still: 0 },
     note: 'Flicker on the glow alpha only, at most 8%.',
+  },
+  {
+    id: 'leanLampFlicker',
+    maxChangePct: 10,
+    ratePerSecond: { full: LEAN_LAMP_TICK_HZ, reduced: LEAN_LAMP_TICK_HZ, minimal: LEAN_LAMP_TICK_HZ, still: 0 },
+    note: 'Lean-in house-lamp glow (haunted-story R5.4, cuttable): at most 10% per step, stepped on a 500 ms tick, so at most 2 steps per second. 10% is not above the flash threshold. Off at the still level and under Reduced_Motion.',
   },
   {
     id: 'starTwinkle',

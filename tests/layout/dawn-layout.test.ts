@@ -12,7 +12,19 @@ import {
 } from '../../src/game/assets/storyMath';
 import type { Box, GhostName } from '../../src/game/assets/storyMath';
 import { BIRD_BOB, BIRD_Y_MAX, birdDraws } from '../../src/game/dawnMath';
-import { compactBandRect, dockRect, muteRect } from '../../src/ui/hudLayout';
+import { compactBandRect, dockRect, muteRect, planRegions } from '../../src/ui/hudLayout';
+import { dawnCaptionBox, dawnPanelTopY } from '../../src/game/dawnLayout';
+import { dawnResult } from '../../src/game/dawnResult';
+import { SUN_RADIUS, SUN_X, sunY } from '../../src/game/assets/storyMath';
+import { estimateRegion } from '../../src/ui/layoutEstimate';
+import { PORTRAITS_MIN_VIEWPORT_H, portraitsFit } from '../../src/ui/dawnPortraits';
+import type { DawnPortrait } from '../../src/ui/dawnPortraits';
+import { displayViewModel } from '../../src/ui/overlayLogic';
+import { DAWN_PORTRAIT_LABEL } from '../../src/session/texts';
+import { toViewModel } from '../../src/session/viewModel';
+import type { RenderState } from '../../src/session/renderState';
+import type { OverlayViewModel } from '../../src/session/viewModel';
+import type { GhostFate } from '../../src/game/ghostFates';
 
 const SIZES: ReadonlyArray<readonly [number, number]> = [
   [1366, 768],
@@ -97,5 +109,95 @@ describe('captionBox', () => {
     const mute = { x0: 100, y0: 280, x1: 200, y1: 340 };
     const p = captionBox('yakshi', wide, mute);
     expect(intersects(p, mute)).toBe(false);
+  });
+});
+
+// Haunted story, task 2.6 (Requirements 6.1 to 6.4, 6.9, 6.10): the Dawn_Result, the Ghost_Portraits and the
+// Caption plaques against the dawn Dock_Panel (92vw by 58vh).
+const FIT_SIZES: ReadonlyArray<readonly [number, number]> = SIZES.slice(0, 8);
+const NO_PORTRAIT_SIZES = new Set(['1366x650', '1280x670']);
+const fateOf = (bit: number): GhostFate => (bit === 0 ? 'escaped' : 'banished');
+const DAWN_STATE: RenderState = {
+  screen: 'dawn',
+  mode: undefined,
+  story: { sunHeight: 0.84, ghosts: [], phase: 'dawn' },
+  gentler: false,
+  supportAid: false,
+  move: undefined,
+  hint: undefined,
+  offerKeyboard: undefined,
+  breath: undefined,
+  streak: { days: 100 },
+  stopVisible: false,
+  stoppedNotice: false,
+};
+const RESULTS = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) => {
+  const fates: Record<'yakshi' | 'odiyan' | 'chathan', GhostFate> = {
+    yakshi: fateOf(bits & 1),
+    odiyan: fateOf((bits >> 1) & 1),
+    chathan: fateOf((bits >> 2) & 1),
+  };
+  const portraits: DawnPortrait[] = (['yakshi', 'odiyan', 'chathan'] as const).map((ghost) => ({
+    ghost,
+    fate: fates[ghost],
+    label: DAWN_PORTRAIT_LABEL[fates[ghost]],
+  }));
+  return { text: dawnResult(fates), portraits };
+});
+
+function dawnView(text: string) {
+  return displayViewModel({ ...toViewModel(DAWN_STATE), layout: 'dock' } as unknown as OverlayViewModel, text);
+}
+
+describe.each(FIT_SIZES)('the dawn Dock_Panel at %i by %i', (w, h) => {
+  const t = coverTransform(w, h);
+
+  it.each(RESULTS.map((r, i) => [i, r] as const))(
+    'fits Dawn_Result %i with the headline, streak line and Continue, clear of the sun at height 0.84',
+    (_i, r) => {
+      const vm = dawnView(r.text);
+      const plan = planRegions(vm).find((p) => p.region === 'dock');
+      expect(plan).toBeDefined();
+      if (plan === undefined) return;
+      const e = estimateRegion('dock', plan, w, h, 'dawn');
+      expect(e.fitsHeight).toBe(true);
+      expect(e.fitsWidth).toBe(true);
+      // The panel hugs its text from the bottom, so its top is the bottom edge less the used height.
+      const dock = dockRect('dawn', w, h);
+      const top = dock.y1 - e.heightPx;
+      const sunLow = sunY(0.84) * t.scale + t.offsetY + SUN_RADIUS * t.scale;
+      const sunX0 = SUN_X * t.scale + t.offsetX - SUN_RADIUS * t.scale;
+      const sunX1 = SUN_X * t.scale + t.offsetX + SUN_RADIUS * t.scale;
+      const panelX0 = (w - e.widestLinePx) / 2;
+      const panelX1 = (w + e.widestLinePx) / 2;
+      expect(top >= sunLow || panelX1 <= sunX0 || panelX0 >= sunX1).toBe(true);
+    },
+  );
+
+  it('shows the Ghost_Portraits only where they fit, and not at 1366x650 or 1280x670', () => {
+    const key = `${w}x${h}`;
+    for (const r of RESULTS) {
+      const fits = portraitsFit(dawnView(r.text), r.portraits, w, h);
+      expect(fits).toBe(!NO_PORTRAIT_SIZES.has(key));
+    }
+    expect(NO_PORTRAIT_SIZES.has(key) ? h < PORTRAITS_MIN_VIEWPORT_H : h >= PORTRAITS_MIN_VIEWPORT_H).toBe(true);
+  });
+});
+
+describe.each(SIZES)('the dawn Caption plaques at %i by %i', (w, h) => {
+  const t = coverTransform(w, h);
+  const view = visibleRect(w, h);
+
+  it.each(GHOSTS)('keeps the %s plaque clear of the largest dawn Dock_Panel and the Mute_Button', (g) => {
+    const p = dawnCaptionBox(g, w, h);
+    expect(p.y1 - p.y0).toBe(PLAQUE_H);
+    expect(p.x0).toBeGreaterThanOrEqual(view.x0);
+    expect(p.x1).toBeLessThanOrEqual(view.x1);
+    expect(p.y0).toBeGreaterThanOrEqual(view.y0);
+    expect(p.x1 <= 840 || p.x0 >= 1080).toBe(true);
+    const vp = logicalToViewport(p, t);
+    expect(intersects(vp, dockRect('dawn', w, h))).toBe(false);
+    expect(vp.y1).toBeLessThanOrEqual(dawnPanelTopY(w, h) * t.scale + t.offsetY);
+    expect(intersects(vp, muteRect(w, h))).toBe(false);
   });
 });

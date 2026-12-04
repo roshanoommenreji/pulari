@@ -101,6 +101,38 @@ export const GHOST_BOXES: Readonly<Record<GhostName, Box>> = Object.freeze({
   chathan: ghostBox('chathan'),
 });
 
+/** The two numbers of a Lean_In pose that change a ghost's box (haunted-story, Requirement 5). */
+export interface LeanBoxPose {
+  /** Share the box grows by, 0 at rest. */
+  readonly growth: number;
+  /** Share of the scene width the box moves toward the horizontal centre, 0 at rest. */
+  readonly shiftFraction: number;
+}
+
+/**
+ * A ghost's box while it leans in (haunted-story design, "Lean-in"). `restBox` is the resting
+ * Ghost_Box. It grows about its bottom centre (the ghost's feet stay put) by `pose.growth`, then
+ * moves toward the horizontal centre of the scene by `pose.shiftFraction` of the scene width,
+ * never past the centre. Pure; a zero pose returns `restBox`'s numbers unchanged.
+ */
+export function leanGhostBox(ghost: GhostName, pose: LeanBoxPose, restBox: Box = GHOST_BOXES[ghost]): Box {
+  const growth = Math.max(0, Number.isFinite(pose.growth) ? pose.growth : 0);
+  const shift = Math.max(0, Number.isFinite(pose.shiftFraction) ? pose.shiftFraction : 0);
+  const k = 1 + growth;
+  const cx = (restBox.x0 + restBox.x1) / 2;
+  const halfW = ((restBox.x1 - restBox.x0) / 2) * k;
+  const height = (restBox.y1 - restBox.y0) * k;
+  const centre = LOGICAL_WIDTH / 2;
+  const toward = Math.sign(centre - cx);
+  const moved = cx + toward * Math.min(shift * LOGICAL_WIDTH, Math.abs(centre - cx));
+  return Object.freeze({
+    x0: moved - halfW,
+    y0: restBox.y1 - height,
+    x1: moved + halfW,
+    y1: restBox.y1,
+  });
+}
+
 /** The breath lamp: centre x, bottom y and height of the image, and its width (359 by 935 scaled to 560 high). */
 export const LAMP = Object.freeze({
   centreX: 1640,
@@ -222,10 +254,11 @@ export const PLAQUE_SUN_COLUMN = Object.freeze({ x0: 840, x1: 1080 });
 /**
  * Where a ghost's Caption_Plaque goes: 500 by 148 centred on the ghost's box (where
  * the ghost was), clamped inside `visible` inset by 16 px, pushed out of x 840 to
- * 1080 to the ghost's own side, and (when given) pushed down out of `mute`, the
- * Mute_Button in logical px. Pure.
+ * 1080 to the ghost's own side, (when given) moved up so that it ends 16 px above `ceilingY`,
+ * the top edge of the dawn Dock_Panel in logical px (haunted-story design, "Dawn layout"), and (when
+ * given) pushed down out of `mute`, the Mute_Button in logical px. Pure.
  */
-export function captionBox(ghost: GhostName, visible: Box, mute?: Box): Box {
+export function captionBox(ghost: GhostName, visible: Box, mute?: Box, ceilingY?: number): Box {
   const g = GHOST_BOXES[ghost];
   const cx = (g.x0 + g.x1) / 2;
   const cy = (g.y0 + g.y1) / 2;
@@ -236,6 +269,8 @@ export function captionBox(ghost: GhostName, visible: Box, mute?: Box): Box {
   const clampX = (x: number): number => Math.max(Math.min(x, maxX), minX);
   let x0 = clampX(cx - PLAQUE_W / 2);
   let y0 = Math.max(Math.min(cy - PLAQUE_H / 2, maxY), minY);
+  // At dawn the plaque stays above the dawn Dock_Panel: its bottom edge sits `ceilingY` less the inset at most.
+  if (ceilingY !== undefined) y0 = Math.max(Math.min(y0, ceilingY - PLAQUE_INSET - PLAQUE_H), minY);
   if (x0 < PLAQUE_SUN_COLUMN.x1 && x0 + PLAQUE_W > PLAQUE_SUN_COLUMN.x0) {
     x0 = clampX(cx < LOGICAL_WIDTH / 2 ? PLAQUE_SUN_COLUMN.x0 - PLAQUE_W : PLAQUE_SUN_COLUMN.x1);
   }

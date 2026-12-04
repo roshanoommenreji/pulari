@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BREATH_MS } from '../session/constants';
 import type { StoryState } from '../session/renderState';
+import { toRenderState } from '../session/renderState';
+import { ROUTINE } from '../session/routine';
+import { createInitialState, dispatch } from '../session/sessionMachine';
+import type { SessionInput } from '../session/types';
 import { CUE_KINDS, cues, isCalmPhase } from './cues';
 import type { Cue } from './cues';
 import { ghosts, moveRender, state } from './cues.testSupport';
@@ -50,29 +54,63 @@ describe('cues', () => {
     expect(kinds(cues(a, breath))).toEqual(['moveComplete', 'breathIn']);
   });
 
-  it('ghostFlee and phaseChange, in the fixed order', () => {
+  // Replaces 'ghostFlee and phaseChange, in the fixed order', which expected a ghostFlee when a
+  // presence fell to 0 in the routine. Ghosts now flee at dawn only (haunted-story Requirement 4.9).
+  it('phaseChange alone on the way to yoga: a presence at 0 mid-routine gives no ghostFlee', () => {
     const a = state({ story: { sunHeight: 0, ghosts: ghosts([0.1, 1, 1]), phase: 'kalari' } });
     const b = state({ story: { sunHeight: 0.3, ghosts: ghosts([0, 1, 1]), phase: 'yoga' } });
-    expect(cues(a, b)).toEqual([
-      { kind: 'ghostFlee', ghost: 'yakshi' },
-      { kind: 'phaseChange', phase: 'yoga' },
-    ]);
+    expect(cues(a, b)).toEqual([{ kind: 'phaseChange', phase: 'yoga' }]);
   });
 
-  it('dawn: one dawn Cue and a flee for each ghost still present', () => {
-    const a = state({ screen: 'breath', move: undefined, story: { sunHeight: 0.9, ghosts: ghosts([0, 0.2, 0.2]), phase: 'breath' } });
+  // Replaces 'dawn: ... a flee for each ghost still present', which expected a flee only for the
+  // ghosts above 0 (Yakshi had already "fled" in the routine). With the 0.3 floor all three are present.
+  it('dawn: one dawn Cue and one ghostFlee for each of the three ghosts', () => {
+    const a = state({ screen: 'breath', move: undefined, story: { sunHeight: 0.9, ghosts: ghosts([0.3, 0.3, 0.5]), phase: 'breath' } });
     const b = state({
       screen: 'dawn',
       move: undefined,
       story: { sunHeight: 1, ghosts: ghosts([0, 0, 0]), phase: 'dawn' },
     });
     expect(cues(a, b)).toEqual([
+      { kind: 'ghostFlee', ghost: 'yakshi' },
       { kind: 'ghostFlee', ghost: 'odiyan' },
       { kind: 'ghostFlee', ghost: 'chathan' },
       { kind: 'phaseChange', phase: 'dawn' },
       { kind: 'dawn' },
     ]);
     expect(cues(b, b)).toEqual([]);
+  });
+
+  it('ghostFlee comes only on the edge into dawn, over a whole routine played through the machine', () => {
+    let now = 1000;
+    let machine = createInitialState();
+    const send = (input: SessionInput): void => {
+      now += 500;
+      machine = dispatch(machine, input, now);
+    };
+    send({ kind: 'startSession' });
+    send({ kind: 'acknowledgeNotice' });
+    send({ kind: 'chooseMode', mode: 'keyboard' });
+    let prev = toRenderState(machine, now);
+    let flees = 0;
+    let dawns = 0;
+    const step = (input: SessionInput): void => {
+      send(input);
+      const next = toRenderState(machine, now);
+      const list = cues(prev, next);
+      const fleeing = list.filter((c) => c.kind === 'ghostFlee').length;
+      if (next.screen !== 'dawn') expect(fleeing).toBe(0);
+      flees += fleeing;
+      dawns += list.filter((c) => c.kind === 'dawn').length;
+      prev = next;
+    };
+    for (let i = 0; i < ROUTINE.length; i += 1) step({ kind: 'skip' });
+    expect(prev.screen).toBe('breath');
+    expect(flees).toBe(0);
+    step({ kind: 'skip' });
+    expect(prev.screen).toBe('dawn');
+    expect(flees).toBe(3);
+    expect(dawns).toBe(1);
   });
 
   it('breath: breathIn at the start, breathOut at 4 s, breathIn at 10 s, once per edge', () => {

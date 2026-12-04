@@ -1,7 +1,7 @@
 import type { MoveId, PoseFrame } from '../detector';
 import { createInitialState, dispatch as machineDispatch } from '../session/sessionMachine';
 import { toRenderState } from '../session/renderState';
-import type { RenderState } from '../session/renderState';
+import type { GhostId, RenderState } from '../session/renderState';
 import { readStreakRecord, recordSessionFinished } from '../session/streak';
 import type { DateClock, StreakStore } from '../session/streak';
 import type { SessionInput, SessionState } from '../session/types';
@@ -9,8 +9,13 @@ import type { UiAction } from '../session/viewModel';
 import type { MsClock } from './clock';
 import type { DetectorBridge } from './detectorBridge';
 import type { InputSource } from './input/inputSource';
+import type { DawnPortrait } from '../ui/dawnPortraits';
+import type { GhostFate } from './ghostFates';
+import { causeOf } from './moveOutcomes';
+import type { MoveCause } from './moveOutcomes';
 import type { PoseSource, PoseSourceError } from './poseSource';
 import { formMeter } from './formMeter';
+import type { LeanView } from './leanController';
 import type { FormMeterView } from './formMeter';
 import type { FormMeterLogInput } from './formMeterLog';
 import { shadowFromPoseFrame } from './shadowLayout';
@@ -27,6 +32,13 @@ import type { VisibilityHost } from './visibilityHost';
 
 type Unsubscribe = () => void;
 
+/**
+ * A render subscriber. `meter` is the Form_Meter view; `cause` is the cause of the dispatch that
+ * left the previous move, if one was left since the last publish (haunted-story S14). Both come
+ * beside the RenderState, never inside it.
+ */
+export type RenderSubscriber = (state: RenderState, meter?: FormMeterView, cause?: MoveCause) => void;
+
 export interface RenderTarget {
   /**
    * `meter` is the Form_Meter view, passed beside the RenderState and never inside it
@@ -37,6 +49,10 @@ export interface RenderTarget {
   setMuted?(muted: boolean): void;
   /** The Lunge_Hint text to show in the Right_Panel, or undefined to hide it. Optional like `setMuted`. */
   setLungeHint?(text: string | undefined): void;
+  /** The Dawn_Result sentence for the dawn Dock_Panel, or undefined to clear it (haunted-story R6.7, R6.8). */
+  setDawnResult?(text: string | undefined): void;
+  /** The Ghost_Portraits for the dawn Dock_Panel, or undefined to clear them (haunted-story R6.4). Set before the Dawn_Result. */
+  setDawnPortraits?(portraits: ReadonlyArray<DawnPortrait> | undefined): void;
 }
 
 export interface SceneTarget {
@@ -46,6 +62,13 @@ export interface SceneTarget {
    * Requirement 12.1). Undefined in keyboard mode and when no frame has come.
    */
   applyRenderState(state: RenderState, shadow?: ShadowJoints, meter?: FormMeterView): void;
+  /** The Lean_In of the current move's ghost (haunted-story R5). Optional: only the real scene draws it. */
+  setLean?(view: LeanView): void;
+  /**
+   * The fate of each ghost, given once when the dawn begins and cleared (undefined) on the return to the
+   * title (haunted-story R6.1). Optional: only the real scene draws the escape.
+   */
+  setGhostFates?(fates: Readonly<Record<GhostId, GhostFate>> | undefined): void;
 }
 
 /**
@@ -237,7 +260,12 @@ export class SessionController {
   private session: CameraSession | undefined;
   /** Camera results waiting for the next update, in arrival order. */
   private readonly cameraQueue: SessionInput[] = [];
-  private readonly subscribers = new Set<(state: RenderState, meter?: FormMeterView) => void>();
+  private readonly subscribers = new Set<RenderSubscriber>();
+  /**
+   * The cause of the first dispatch since the last publish that took the routine away from a move
+   * (haunted-story S14). Passed beside the RenderState on the next publish, then cleared.
+   */
+  private advanceCause: MoveCause | undefined;
   private readonly unsubscribes: Unsubscribe[];
   /** Dev only. Never set in production. */
   private capture: CaptureObserver | undefined;
@@ -264,7 +292,7 @@ export class SessionController {
   }
 
   /** `meter` is the same Form_Meter view the overlay got, passed beside the state (player-feedback R4.9). */
-  onRenderStateChanged(callback: (state: RenderState, meter?: FormMeterView) => void): Unsubscribe {
+  onRenderStateChanged(callback: RenderSubscriber): Unsubscribe {
     this.subscribers.add(callback);
     return () => {
       this.subscribers.delete(callback);
@@ -332,6 +360,14 @@ export class SessionController {
       next = { ...next, streak: record };
     }
     this.state = next;
+    // The first dispatch of this publish that leaves a move names why (S14).
+    if (
+      this.advanceCause === undefined &&
+      before.activeMove !== undefined &&
+      next.activeMove?.moveId !== before.activeMove.moveId
+    ) {
+      this.advanceCause = causeOf(input);
+    }
     this.syncCamera(before, next);
     this.observeMoves(before, next, input);
     // Stop (R27.6, R27.7, D58): leaving a session for the title with the notice set.
@@ -531,6 +567,11 @@ export class SessionController {
     this.options.overlay.render(this.render, meter);
     this.options.scene.applyRenderState(this.render, this.buildShadow(), meter);
     this.publishMirror();
-    for (const callback of [...this.subscribers]) callback(this.render, meter);
+    const cause = this.advanceCause;
+    this.advanceCause = undefined;
+    for (const callback of [...this.subscribers]) {
+      if (cause === undefined) callback(this.render, meter);
+      else callback(this.render, meter, cause);
+    }
   }
 }

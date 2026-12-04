@@ -159,8 +159,18 @@ describe('speechFor transitions', () => {
     );
     expect(out.utterances).toEqual([]);
   });
-  it('dawn hook says nothing', () => {
+  it('dawn hook says nothing without fates', () => {
     expect(speechForDawn(title, state({ screen: 'dawn', move: undefined }))).toBeUndefined();
+  });
+  it('dawn hook returns the Dawn_Result on the edge into dawn only (haunted-story R6.7)', () => {
+    const dawn = state({ screen: 'dawn', move: undefined });
+    const fates = { yakshi: 'banished', odiyan: 'escaped', chathan: 'banished' } as const;
+    expect(speechForDawn(title, dawn, fates)).toEqual({
+      kind: 'instruction',
+      text: 'First light. Yakshi and Chathan fled. Odiyan slipped into the trees, until tomorrow night.',
+    });
+    expect(speechForDawn(dawn, dawn, fates)).toBeUndefined();
+    expect(speechForDawn(title, title, fates)).toBeUndefined();
   });
 });
 

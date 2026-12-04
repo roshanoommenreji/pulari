@@ -123,6 +123,7 @@ async function start(stage: HTMLElement): Promise<void> {
       ),
     camera,
     audio,
+    effects: () => governor.level,
     ...(speech !== undefined ? { speech } : {}),
     gestureHost: createDomGestureHost(),
     // A dev replay has no camera video, so it gets no Mirror_View.

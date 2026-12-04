@@ -312,6 +312,21 @@ export const DAWN_HEADLINE = 'Dawn has come to the tharavad';
 export const DAWN_COME_BACK = 'Come back tomorrow';
 /** Verbatim, requirement 18.1. */
 export const CONTINUE_LABEL = 'Continue';
+/** Verbatim, haunted-story requirement 6.5. Every ghost was banished. */
+export const DAWN_ALL_BANISHED = 'First light. All three are gone. The tharavad is yours again.';
+/** Verbatim, haunted-story requirement 6.5. No ghost was banished. */
+export const DAWN_NONE_BANISHED = 'First light. They slipped into the trees, until tomorrow night.';
+/** Verbatim, haunted-story requirement 6.5. Some ghosts were banished, some escaped. Names are already joined. */
+export function dawnResultMixed(banishedNames: string, escapedNames: string): string {
+  return `First light. ${banishedNames} fled. ${escapedNames} slipped into the trees, until tomorrow night.`;
+}
+/** Verbatim, haunted-story requirement 6.1 and the Glossary. Shown for every escaped ghost, not spoken. */
+export const ESCAPE_CAPTION = 'Tomorrow night, then.';
+/** Verbatim, haunted-story requirement 6.4. The Ghost_Portrait labels, carried by text and not by colour. */
+export const DAWN_PORTRAIT_LABEL: Readonly<Record<'banished' | 'escaped', string>> = Object.freeze({
+  banished: 'Banished',
+  escaped: 'Slipped away',
+});
 /** Verbatim format, requirement 18.1: "Streak: 1 day", "Streak: 2 days". */
 export function streakLine(days: number): string {
   return days === 1 ? `Streak: ${days} day` : `Streak: ${days} days`;
@@ -362,6 +377,16 @@ export const SPEECH_SIDE_LEFT = 'Now the left side.';
 export const SPEECH_SKIP_OFFER = 'No rush. Moving on soon.';
 export const SPEECH_BREATHE_IN = 'Breathe in.';
 export const SPEECH_BREATHE_OUT = 'Breathe out.';
+/** Verbatim, haunted-story Glossary (Lean_Line). Spoken once per move at most when the ghost starts to lean in. */
+export const LEAN_LINE_SHE = "She's coming closer. Keep moving.";
+export const LEAN_LINE_HE = "He's coming closer. Keep moving.";
+/** The Lean_Line of each ghost: Yakshi is "She", Odiyan and Chathan share the "He" line. */
+export const LEAN_LINE: Readonly<Record<'yakshi' | 'odiyan' | 'chathan', string>> = Object.freeze({
+  yakshi: LEAN_LINE_SHE,
+  odiyan: LEAN_LINE_HE,
+  chathan: LEAN_LINE_HE,
+});
+
 /** Verbatim, haunted-story requirement 3.1. Spoken once when the routine enters the yoga phase. At most 15 words. */
 export const PHASE_YOGA_LINE = 'They are weakening. Now raise the sun.';
 /** Verbatim, haunted-story requirement 3.2. Spoken once when the routine enters the breath phase. At most 15 words. */

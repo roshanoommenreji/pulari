@@ -4,7 +4,7 @@
  * `speechSynthesis`; `speechEngine.ts` does. No Phaser, no DOM, no clock.
  */
 import { BREATH_MS } from '../session/constants';
-import type { RenderState } from '../session/renderState';
+import type { GhostId, RenderState } from '../session/renderState';
 import {
   SPEECH_BREATHE_IN,
   SPEECH_BREATHE_OUT,
@@ -24,6 +24,8 @@ import {
   speechNextMove,
 } from '../session/texts';
 import { BREATH_CYCLE_MS, BREATH_IN_MS } from './assets/storyMath';
+import { dawnResult } from './dawnResult';
+import type { GhostFate } from './ghostFates';
 
 /** The hint kind under which the Lunge_Hint is remembered, spoken and shown (Requirement 4.5, 4.6). */
 export const LUNGE_HINT_KIND = 'lunge-blocked';
@@ -79,12 +81,22 @@ export const SPEECH_PRIORITY = Object.freeze([
 ] as const);
 export type SpeechTrigger = (typeof SPEECH_PRIORITY)[number];
 
-/** Dawn hook (Requirement 3.17): no dawn line in this spec. */
-export function speechForDawn(prev: RenderState, next: RenderState): Utterance | undefined {
-  void prev;
-  void next;
-  return undefined;
+/**
+ * Dawn hook (player-feedback Requirement 3.17, filled by haunted-story Requirement 6.7): on the edge
+ * into dawn it returns the Dawn_Result. The caller speaks it 1.5 s later (`DAWN_SPEECH_DELAY_MS`).
+ * Without fates there is nothing to say.
+ */
+export function speechForDawn(
+  prev: RenderState,
+  next: RenderState,
+  fates?: Readonly<Record<GhostId, GhostFate>>,
+): Utterance | undefined {
+  if (fates === undefined || prev.screen === 'dawn' || next.screen !== 'dawn') return undefined;
+  return { kind: 'instruction', text: dawnResult(fates) };
 }
+
+/** The Dawn_Result is spoken this long after the dawn screen starts (haunted-story Requirement 6.7). */
+export const DAWN_SPEECH_DELAY_MS = 1500;
 
 /** Same two-step breath cycle as `cues.ts` (D4), kept local. */
 function breathKey(state: RenderState): number | undefined {

@@ -47,12 +47,12 @@ Rules that hold in every task: `src/detector/` is unchanged, `src/session/` chan
     - _Requirements: 1.4, 1.10_
 
 - [ ] 2. Slice 5: stakes and the ending
-  - [~] 2.1 Edit the game-session and haunted-ui-and-audio specs (before any slice 5 code)
+  - [x] 2.1 Edit the game-session and haunted-ui-and-audio specs (before any slice 5 code)
     - Edit `.kiro/specs/game-session/requirements.md` (Requirement 16 criterion 4; Requirement 13 criteria 3 and 4) and `.kiro/specs/haunted-ui-and-audio/requirements.md` (Requirement 6 criteria 1, 3, 7, 8, 9; Requirement 7 criterion 7; Requirement 9 criterion 7; Requirement 15 criterion 4; Requirement 16 criterion 5) as in design section 6
     - Each updated criterion carries the reason "The author asked for stakes in spec 6; the kind limits of haunted-story still hold: no fail screen, no jump scare, no blame, the sun always rises." and keeps that a missed rep or broken hold shows no red, no shake and no negative text
     - Run `validate_spec_format` on both files
     - _Requirements: 7.1, 7.2, 7.3, 7.4_
-  - [~] 2.2 Add the Move_Tracker, ghost fates and the presence floor
+  - [x] 2.2 Add the Move_Tracker, ghost fates and the presence floor
     - Add `src/game/moveOutcomes.ts` and `src/game/ghostFates.ts` as in the design (pure, `GHOST_GROUPS`, at most once per move, a Skipped_Move never counted)
     - Add the 0.3 floor in `renderState.ts`'s `storyFor` for every screen except dawn (a named presentation clamp; the machine's `ghostPresence` is untouched)
     - In `boot.ts`, hold one `MoveOutcomeMemory`, update it on each state change, compute `ghostFates` once on the edge into dawn, and reset it on session reset, Stop and Esc (no fate and no narration before dawn)
@@ -60,35 +60,35 @@ Rules that hold in every task: `src/detector/` is unchanged, `src/session/` chan
     - **Property 7, 8**
     - **Validates: Requirements 4.1, 4.2, 4.4, 4.5, 4.6**
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11_
-  - [~] 2.3 Add the pure Lean_In and record the measured limits
+  - [x] 2.3 Add the pure Lean_In and record the measured limits
     - Add `src/game/leanIn.ts` (`leanIn`, `easeBackTo`, the constants of the design, per-ghost shift multiplier with Odiyan at 0, half speed for a Balance_Hold, opacity-only under Reduced_Motion) and `leanGhostBox` in `assets/storyMath.ts`
     - Measure the grown and shifted ghost boxes against the protected regions at the eight Fit_Sizes, write any reduced limit per ghost and size into `design.md` with the reason before using it, and confirm numerically the open Property 11 speed-cap note
     - Tests: `src/game/leanIn.test.ts` (Properties 9 to 12, Reduced_Motion, Balance_Hold) and `tests/layout/lean-in-box.test.ts` (Property 13, against the Sun_Path, Compact_Band, Dock_Panel, Mute_Button and the other ghosts' resting boxes; the Mirror_View and Form_Meter checks are added when spec 5 is present)
     - **Property 9, 10, 11, 12, 13**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.7, 5.8, 5.9, 5.11, 5.14**
     - _Requirements: 1.3, 5.1, 5.2, 5.3, 5.4, 5.7, 5.8, 5.9, 5.10, 5.11, 5.14_
-  - [~] 2.4 Wire the Lean_In into the scene, the sound and the narration
+  - [x] 2.4 Wire the Lean_In into the scene, the sound and the narration
     - Add `src/game/leanController.ts` (the stateful part: time since the last Progress_Event, one lean per move, `onLeanBegin`), gated to the playing and hinted steps in camera and keyboard mode, with ease-back over 1.5 s on any other step
     - In `pulariScene.ts`, draw the leaned ghost box; in the Audio_Engine, raise the drone by at most 3 dB over the lean and lower it over 1.5 s on a Progress_Event, within the Voice_Budget
     - Lamp flicker (cuttable): at most 10% per update, stepped on a 500 ms tick, with a `flashBudget.ts` row
     - Add the three `LEAN_LINE` texts to `texts.ts`; in `boot.ts` speak a Lean_Line at most once per move, never for a Balance_Hold, never when muted (the picture still runs)
     - Tests: controller tests (gating by step, a held second counts as a Progress_Event, keyboard mode, once per move, no line when muted or for a Balance_Hold), the flash-limit test still passes
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.10, 5.12, 5.13, 5.15_
-  - [~] 2.5 Add the Dawn_Result and the dawn speech
+  - [x] 2.5 Add the Dawn_Result and the dawn speech
     - Add `src/game/dawnResult.ts` and the three Dawn_Result texts, `ESCAPE_CAPTION` and `DAWN_PORTRAIT_LABEL` to `texts.ts`
     - Add `delayedSay` (1.5 s after dawn starts on the injected clock, cancelled on reset) and fill the `speechForDawn` hook in `boot.ts`; show the Dawn_Result in the dawn Dock_Panel content in `overlayLogic.ts` whether or not it is spoken
     - Tests: `src/game/dawnResult.test.ts` (Property 17 over all eight fate combinations, joining order, at most 25 words, the text denylist, texts unchanged for the streak line, "Come back tomorrow" and Continue), delayed speech timing and cancellation, no narration after Stop or Esc before dawn
     - **Property 17**
     - **Validates: Requirements 6.5, 6.6, 6.11**
     - _Requirements: 1.8, 6.5, 6.6, 6.7, 6.8, 6.10, 6.11, 6.12, 6.13_
-  - [~] 2.6 Draw the escape, the Escape_Caption and the Ghost_Portraits
+  - [x] 2.6 Draw the escape, the Escape_Caption and the Ghost_Portraits
     - In `pulariScene.ts`, `captions` and `ghostReactions.ts`, give every ghost present at dawn the 700 ms stagger in the order Yakshi, Odiyan, Chathan; a banished ghost keeps its existing dissolve and Caption, an escaped ghost retreats over `RETREAT_MS` 2500 and gets the single `ESCAPE_CAPTION`
     - Ghost_Portraits (cuttable): three small labelled placeholder shapes in the dawn Dock_Panel under the Dawn_Result, the label in text ("Banished" or "Slipped away"), no red, omitted at 1366x650 and 1280x670 (design decisions S4, S7 and D3)
     - Tests: caption and flee tests (Property 18), `tests/layout/dawn-layout.test.ts` extended (Dawn_Result fits at all eight Fit_Sizes without overlapping the sun, streak line or Continue; portraits fit at the other six sizes)
     - **Property 18**
     - **Validates: Requirements 6.1, 6.2, 6.3**
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.9, 6.10_
-  - [~] 2.7 Checkpoint - ensure all tests pass
+  - [-] 2.7 Checkpoint - ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
     - Run the four checks, one commit with the test counts, push to `origin main`, `gh run watch` green. Report anything cut and why.
     - _Requirements: 1.10, 8.3_

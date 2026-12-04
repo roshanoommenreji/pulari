@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GuidanceKind, MoveId } from '../detector';
 import { AUTO_SKIP_MS, BREATH_MS, INPUT_GUARD_MS, INTRO_AUTO_MS } from './constants';
-import { HINT_PRIORITY, toRenderState } from './renderState';
+import { GHOST_PRESENCE_FLOOR, HINT_PRIORITY, toRenderState } from './renderState';
 import { ROUTINE } from './routine';
 import { createInitialState, dispatch } from './sessionMachine';
 import { HINT_CAMERA_STOPPED, HINT_LAST_POSITION, HINT_TEXTS, INTRO_TEXTS } from './texts';
@@ -356,9 +356,25 @@ describe('story', () => {
     expect(story.phase).toBe('kalari');
   });
 
-  it('clamps out-of-range ghost presence into 0..1', () => {
+  // Replaces 'clamps out-of-range ghost presence into 0..1', which expected a published 0 for -0.2.
+  // Before the dawn no ghost is published fainter than the floor (haunted-story Requirement 4.8).
+  it('clamps out-of-range ghost presence into the floor..1 before dawn', () => {
     const state: SessionState = { ...createInitialState(), ghostPresence: [1.5, -0.2, 0.4] };
-    expect(toRenderState(state, 0).story.ghosts.map((g) => g.presence)).toEqual([1, 0, 0.4]);
+    expect(toRenderState(state, 0).story.ghosts.map((g) => g.presence)).toEqual([1, GHOST_PRESENCE_FLOOR, 0.4]);
+  });
+
+  it('never publishes a ghost under 0.3 in the routine, whatever the machine presence', () => {
+    expect(GHOST_PRESENCE_FLOOR).toBe(0.3);
+    const run = atPlaying('gaja-vadivu');
+    run.state = { ...run.state, ghostPresence: [0, 0.1, 0.29] };
+    const story = toRenderState(run.state, run.now).story;
+    expect(story.ghosts.map((g) => g.presence)).toEqual([0.3, 0.3, 0.3]);
+    for (const phase of ['kalari', 'yoga', 'breath'] as const) {
+      const s: SessionState = { ...run.state, phase, ghostPresence: [0, 0, 0] };
+      for (const g of toRenderState(s, run.now).story.ghosts) expect(g.presence).toBe(0.3);
+    }
+    // The machine's own presence is untouched.
+    expect(run.state.ghostPresence).toEqual([0, 0.1, 0.29]);
   });
 
   it('starts the night with full ghosts and no sun', () => {

@@ -17,8 +17,12 @@ export const CAPTION_GENTLE_FADE_MS = 1200;
 
 const ORDER: ReadonlyArray<GhostName> = ['yakshi', 'odiyan', 'chathan'];
 
+/** `banish`: the ghost's own line. `escape`: the one shared line of a ghost that slipped away (haunted-story R6.3). */
+export type CaptionKind = 'banish' | 'escape';
+
 interface Entry {
   readonly ghost: GhostName;
+  readonly kind: CaptionKind;
   readonly startMs: number;
   fadeInMs: number;
   started: boolean;
@@ -26,6 +30,7 @@ interface Entry {
 
 export interface ActiveCaption {
   readonly ghost: GhostName;
+  readonly kind: CaptionKind;
   readonly elapsedMs: number;
   readonly fadeInMs: number;
 }
@@ -46,14 +51,15 @@ export class CaptionQueue {
   /**
    * Queue the Captions of `ghosts`, sorted into Yakshi, Odiyan, Chathan order, after anything already queued.
    * A ghost that already had its Caption this session (until `clear`) is skipped.
+   * `kindOf` names the kind of each Caption (default `banish`).
    */
-  enqueue(ghosts: ReadonlyArray<GhostName>, nowMs: number): void {
+  enqueue(ghosts: ReadonlyArray<GhostName>, nowMs: number, kindOf: (ghost: GhostName) => CaptionKind = () => 'banish'): void {
     const sorted = ORDER.filter((g) => ghosts.includes(g) && !this.captioned.has(g));
     for (const ghost of sorted) {
       this.captioned.add(ghost);
       const last = this.entries[this.entries.length - 1];
       const startMs = last === undefined ? nowMs : Math.max(nowMs, last.startMs + CAPTION_SHOW_MS, last.startMs + CAPTION_STAGGER_MS);
-      this.entries.push({ ghost, startMs, fadeInMs: CAPTION_FADE_MS, started: false });
+      this.entries.push({ ghost, kind: kindOf(ghost), startMs, fadeInMs: CAPTION_FADE_MS, started: false });
     }
   }
 
@@ -76,7 +82,7 @@ export class CaptionQueue {
       }
     }
     const e = this.entries.find((x) => x.started && nowMs >= x.startMs);
-    return e === undefined ? undefined : { ghost: e.ghost, elapsedMs: nowMs - e.startMs, fadeInMs: e.fadeInMs };
+    return e === undefined ? undefined : { ghost: e.ghost, kind: e.kind, elapsedMs: nowMs - e.startMs, fadeInMs: e.fadeInMs };
   }
 
   /** Drop everything, including the memory of who was captioned (a new session). */

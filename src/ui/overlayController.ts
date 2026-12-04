@@ -7,6 +7,8 @@ import { createFigureSvg, sizeFigureSvg, updateFigureSvg } from './figureSvg';
 import type { FigureShape, IntroFigureBoxFn, MoveFigureSource } from './figureSvg';
 import { meterPlan } from './meterView';
 import type { MeterInput } from './meterView';
+import { PORTRAIT_SHAPES, PORTRAIT_VIEWBOX, portraitsFit } from './dawnPortraits';
+import type { DawnPortrait } from './dawnPortraits';
 import { CLS, overlayCss } from './overlayStyles';
 import { displayViewModel, dockKindOf, fillWidth, isToggleAction, structureKey } from './overlayLogic';
 import type { DisplayViewModel } from './overlayLogic';
@@ -30,11 +32,18 @@ export interface OverlayController {
   setMuted(muted: boolean): void;
   /** Shows the Lunge_Hint under the meter, or hides it with undefined (player-feedback R4.5). */
   setLungeHint(text: string | undefined): void;
+  /** Shows the Dawn_Result in the dawn Dock_Panel, or clears it with undefined (haunted-story R6.7). */
+  setDawnResult(text: string | undefined): void;
+  /**
+   * The Ghost_Portraits (haunted-story R6.4): one labelled placeholder shape per ghost under the Dawn_Result,
+   * or undefined to clear them. Drawn only where they fit (`portraitsFit`).
+   */
+  setDawnPortraits(portraits: ReadonlyArray<DawnPortrait> | undefined): void;
   destroy(): void;
 }
 
 const REGIONS: ReadonlyArray<Region> = ['card', 'left', 'right', 'intro', 'dock'];
-const LAYOUT_CLASSES = [CLS.isCard, CLS.isCompact, CLS.isIntro, CLS.isDock, CLS.dockTitle] as const;
+const LAYOUT_CLASSES = [CLS.isCard, CLS.isCompact, CLS.isIntro, CLS.isDock, CLS.dockTitle, CLS.dockDawn] as const;
 const LAYOUT_CLASS = { card: CLS.isCard, compact: CLS.isCompact, intro: CLS.isIntro, dock: CLS.isDock } as const;
 
 /** Drawings the overlay may show, passed in as plain data by the composition root. */
@@ -154,6 +163,9 @@ export function createOverlayController(
   const lungeHintEl = doc.createElement('p');
   lungeHintEl.className = CLS.meterWord;
   let lungeHintText: string | undefined;
+  let dawnResultText: string | undefined;
+  let dawnPortraits: ReadonlyArray<DawnPortrait> | undefined;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const buttons = doc.createElement('div');
   buttons.className = CLS.buttons;
@@ -213,7 +225,44 @@ export function createOverlayController(
     });
   }
 
-  function rebuild(vm: DisplayViewModel): void {
+  /** The Ghost_Portraits row: a placeholder shape and its text label for each ghost. The shape is decoration only. */
+  function portraitRow(portraits: ReadonlyArray<DawnPortrait>): HTMLElement {
+    const row = doc.createElement('div');
+    row.className = CLS.portraits;
+    row.setAttribute('role', 'list');
+    for (const p of portraits) {
+      const item = doc.createElement('div');
+      item.className = CLS.portrait;
+      item.setAttribute('role', 'listitem');
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', `${CLS.portraitShape}${p.fate === 'escaped' ? ` ${CLS.isEscaped}` : ''}`);
+      svg.setAttribute('viewBox', `0 0 ${PORTRAIT_VIEWBOX} ${PORTRAIT_VIEWBOX}`);
+      svg.setAttribute('aria-hidden', 'true');
+      const s = PORTRAIT_SHAPES[p.ghost];
+      const shape =
+        s.kind === 'ellipse'
+          ? doc.createElementNS(SVG_NS, 'ellipse')
+          : s.kind === 'circle'
+            ? doc.createElementNS(SVG_NS, 'circle')
+            : doc.createElementNS(SVG_NS, 'rect');
+      const attrs: Record<string, number> =
+        s.kind === 'ellipse'
+          ? { cx: s.cx, cy: s.cy, rx: s.rx, ry: s.ry }
+          : s.kind === 'circle'
+            ? { cx: s.cx, cy: s.cy, r: s.r }
+            : { x: s.x, y: s.y, width: s.w, height: s.h, rx: 2 };
+      for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, String(value));
+      svg.append(shape);
+      const label = doc.createElement('span');
+      label.className = CLS.portraitLabel;
+      label.textContent = p.label;
+      item.append(svg, label);
+      row.append(item);
+    }
+    return row;
+  }
+
+  function rebuild(vm: DisplayViewModel, portraits?: ReadonlyArray<DawnPortrait>): void {
     const focused = doc.activeElement;
     const focusedAction =
       focused instanceof HTMLElement && buttons.contains(focused) ? focused.dataset['action'] : undefined;
@@ -221,6 +270,7 @@ export function createOverlayController(
     root.classList.remove(...LAYOUT_CLASSES);
     root.classList.add(LAYOUT_CLASS[vm.layout]);
     if (dockKindOf(vm.screen) === 'title') root.classList.add(CLS.dockTitle);
+    if (dockKindOf(vm.screen) === 'dawn') root.classList.add(CLS.dockDawn);
 
     headline.textContent = vm.headline;
     headline.hidden = vm.headline === '';
@@ -232,7 +282,10 @@ export function createOverlayController(
       targetRow.replaceChildren(...paragraphs(intro.target), countdown);
       linesExtra.replaceChildren(...paragraphs(intro.gentler));
     } else {
-      linesMain.replaceChildren(...paragraphs(vm.lines, vm.screen === 'title'));
+      const lines = paragraphs(vm.lines, vm.screen === 'title');
+      // The portraits sit directly under the Dawn_Result, the first line, above the streak line (design D1).
+      if (portraits !== undefined) lines.splice(1, 0, portraitRow(portraits));
+      linesMain.replaceChildren(...lines);
       targetRow.replaceChildren();
       linesExtra.replaceChildren();
     }
@@ -374,6 +427,15 @@ export function createOverlayController(
       muted = next;
       if (lastState !== undefined) this.render(lastState, lastMeter);
     },
+    setDawnResult(text: string | undefined): void {
+      if (text === dawnResultText) return;
+      dawnResultText = text;
+      if (lastState !== undefined) this.render(lastState, lastMeter);
+    },
+    setDawnPortraits(portraits: ReadonlyArray<DawnPortrait> | undefined): void {
+      dawnPortraits = portraits;
+      if (lastState !== undefined) this.render(lastState, lastMeter);
+    },
     setLungeHint(text: string | undefined): void {
       if (text === lungeHintText) return;
       lungeHintText = text;
@@ -385,10 +447,15 @@ export function createOverlayController(
       const vm = toViewModel(state, muted);
       muteButton.setAttribute('aria-label', vm.mute.label);
       muteIcon.classList.toggle(CLS.isMuted, vm.mute.muted);
-      const view = displayViewModel(vm);
-      const key = structureKey(view);
+      const view = displayViewModel(vm, dawnResultText);
+      const win = doc.defaultView;
+      const portraits =
+        dawnPortraits !== undefined && dawnResultText !== undefined && win !== null && portraitsFit(view, dawnPortraits, win.innerWidth, win.innerHeight)
+          ? dawnPortraits
+          : undefined;
+      const key = structureKey(view) + (portraits === undefined ? '' : JSON.stringify(portraits));
       if (key !== lastKey) {
-        rebuild(view);
+        rebuild(view, portraits);
         lastKey = key;
       }
       // In-place updates for the parts that change every tick or rep.

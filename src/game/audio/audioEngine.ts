@@ -7,6 +7,7 @@
  * mute lives in memory only.
  */
 import type { Cue, Phase } from '../cues';
+import { LEAN_DRONE_MAX_DB } from '../leanIn';
 import { DUCK_LEVEL, DUCK_RAMP_S, MASTER_LEVEL, VoiceLedger, dawnAmbienceLevel, nightAmbienceLevel, phaseGain } from './mix';
 import { buildAmbience, buildChirp, buildVoice } from './synth';
 import { DAWN_AMBIENCE, NIGHT_AMBIENCE, OPENING_DRONE, canChirp, chirpGapMs, voiceFor } from './voices';
@@ -83,6 +84,11 @@ export const LIMITER = Object.freeze({
   releaseS: 0.1,
 });
 
+/** The gain factor of a rise of `db` decibels: 10^(db/20). 1 at 0 dB, about 1.41 at 3 dB. */
+export function leanGainFactor(db: number): number {
+  return Math.pow(10, Math.max(0, Number.isFinite(db) ? db : 0) / 20);
+}
+
 /** Called by a voice builder to wire its nodes into the voice's gain node. */
 export type VoiceBuilder = (ctx: AudioContextLike, out: GainNodeLike) => void;
 
@@ -98,6 +104,7 @@ export class AudioEngine {
   private ducked = false;
   private readonly ledger = new VoiceLedger();
   private ambience: { night: GainNodeLike; dawn: GainNodeLike } | undefined;
+  private leanDb = 0;
   private heldCount = 0;
   private lastHeldAtMs = Number.NEGATIVE_INFINITY;
   private chirpEnds: number[] = [];
@@ -285,12 +292,23 @@ export class AudioEngine {
       const calm = phaseGain(phase);
       const nightLevel = nightAmbienceLevel(sunHeight);
       const dawnLevel = dawnAmbienceLevel(sunHeight);
-      this.ambience.night.gain.value = NIGHT_AMBIENCE.peakGain * nightLevel * calm;
+      this.ambience.night.gain.value = NIGHT_AMBIENCE.peakGain * nightLevel * calm * leanGainFactor(this.leanDb);
       this.ambience.dawn.gain.value = DAWN_AMBIENCE.peakGain * dawnLevel * calm;
       this.maybeChirp(dawnLevel, calm);
     } catch {
       this.goSilent();
     }
+  }
+
+  /**
+   * The Lean_In's drone rise in dB (haunted-story Requirement 5.3), 0 to `LEAN_DRONE_MAX_DB`. The
+   * sustained night drone is the night ambience bed, which already runs from the first gesture; the
+   * rise scales its gain on the next `onAmbience`. The caller (`boot.ts`) passes the controller's
+   * eased value every update, so the 1.5 s ease-back on a Progress_Event is the caller's curve.
+   * Nothing is audible before the first gesture, while muted or while hidden.
+   */
+  onLean(db: number): void {
+    this.leanDb = Math.min(LEAN_DRONE_MAX_DB, Math.max(0, Number.isFinite(db) ? db : 0));
   }
 
   private maybeChirp(dawnLevel: number, calm: number): void {

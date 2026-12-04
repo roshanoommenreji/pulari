@@ -99,10 +99,14 @@ export function cues(prev: RenderState, next: RenderState): Cue[] {
     out.push({ kind: 'moveComplete' });
   }
 
-  for (const after of next.story.ghosts) {
-    const before = prev.story.ghosts.find((g) => g.id === after.id);
-    if (before !== undefined && before.presence > 0 && after.presence === 0) {
-      out.push({ kind: 'ghostFlee', ghost: after.id });
+  // Ghosts flee at dawn only (haunted-story Requirement 4.9): one Cue for each ghost still present
+  // when the dawn begins, and none on any earlier transition.
+  if (next.screen === 'dawn' && prev.screen !== 'dawn') {
+    for (const after of next.story.ghosts) {
+      const before = prev.story.ghosts.find((g) => g.id === after.id);
+      if (before !== undefined && before.presence > 0 && after.presence === 0) {
+        out.push({ kind: 'ghostFlee', ghost: after.id });
+      }
     }
   }
 

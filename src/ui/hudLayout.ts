@@ -70,12 +70,18 @@ export const CARD = Object.freeze({ maxWidthVw: 80, maxHeightVh: 96 });
 export type DockKind = 'title' | 'breath' | 'dawn';
 export const DOCK_PANEL_TITLE = Object.freeze({ maxWidthVw: 60, maxHeightVh: 62 });
 export const DOCK_PANEL_BREATH_DAWN = Object.freeze({ maxWidthVw: 50, maxHeightVh: 53 });
+/**
+ * The dawn Dock_Panel since haunted-story task 2.5: wider and taller than breath, because the Dawn_Result
+ * sentence joins the headline, the streak line, "Come back tomorrow" and Continue at the fixed type sizes.
+ * Layout only; no text is shrunk or dropped. Measured in the haunted-story design ("Dawn dock size").
+ */
+export const DOCK_PANEL_DAWN = Object.freeze({ maxWidthVw: 92, maxHeightVh: 58 });
 /** The gap between the Dock_Panel and the bottom edge of the viewport, in vh. */
 export const DOCK_INSET_BOTTOM_VH = 2;
 
 /** The limits of a Dock_Panel kind. */
 export function dockLimits(kind: DockKind): { readonly maxWidthVw: number; readonly maxHeightVh: number } {
-  return kind === 'title' ? DOCK_PANEL_TITLE : DOCK_PANEL_BREATH_DAWN;
+  return kind === 'title' ? DOCK_PANEL_TITLE : kind === 'dawn' ? DOCK_PANEL_DAWN : DOCK_PANEL_BREATH_DAWN;
 }
 
 /** Padding inside a panel or card, and the gap between its blocks, in vh. */
